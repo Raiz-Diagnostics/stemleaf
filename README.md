@@ -1,11 +1,16 @@
 # Stemleaf
 
-![The Stemleaf Home tile](docs/screens/home.png)
+**Demo (2.5 minutes, synthetic data):**
+
+https://github.com/user-attachments/assets/d66f4131-cb85-4d9d-8227-636aca36b3f3
 
 Interactive statistics inside Claude. Stemleaf is an MCP App server (Node and R) that gives Claude 33 statistics
 "tiles": live, linked reports (distributions, models, assay-validation studies, expression analysis, classifiers) that
 open in the conversation. Each analysis is computed in R, and each tile also has a JavaScript port of its R code,
 checked against R, so that saved HTML documents keep working without R.
+
+![The Stemleaf Home tile](docs/screens/home.png)
+
 
 Claude's role is plain: it calls the tools, you look at and click on the result, and it explains what you see. It does
 not compute the statistics. The numbers come from R and from ports that are compared with R by tests you can run.
