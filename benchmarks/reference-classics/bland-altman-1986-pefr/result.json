@@ -1,0 +1,69 @@
+{
+  "id": "bland-altman-1986-pefr",
+  "runs": {
+    "primary": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "bias": -2.11764705882353,
+        "sd_diff": 38.7651298736074,
+        "se_bias": 9.40192500350999,
+        "bias_lower": -22.0488376966452,
+        "bias_upper": 17.8135435789981,
+        "loa_lower": -78.097301611094,
+        "loa_upper": 73.8620074934469,
+        "se_loa": 16.3951079847145,
+        "loa_lower_lo": -112.853377909195,
+        "loa_lower_hi": -43.341225312993,
+        "loa_upper_lo": 39.1059311953459,
+        "loa_upper_hi": 108.618083791548,
+        "r": 0.943279446890946,
+        "z_used": 1.96
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 17,
+          "ncol": 5,
+          "rows_used": 17,
+          "sha256": "10e5f076c51996c962dcb02e8473608027e0fbd580eb83e50c48f7676d96d392"
+        }
+      }
+    },
+    "limits at 2 SD": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "bias": -2.11764705882353,
+        "sd_diff": 38.7651298736074,
+        "se_bias": 9.40192500350999,
+        "bias_lower": -22.0488376966452,
+        "bias_upper": 17.8135435789981,
+        "loa_lower": -79.6479068060383,
+        "loa_upper": 75.4126126883912,
+        "se_loa": 16.6204123154732,
+        "loa_lower_lo": -114.881606948852,
+        "loa_lower_hi": -44.4142066632245,
+        "loa_upper_lo": 40.1789125455775,
+        "loa_upper_hi": 110.646312831205,
+        "r": 0.943279446890946,
+        "z_used": 2
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 17,
+          "ncol": 5,
+          "rows_used": 17,
+          "sha256": "10e5f076c51996c962dcb02e8473608027e0fbd580eb83e50c48f7676d96d392"
+        }
+      }
+    }
+  }
+}

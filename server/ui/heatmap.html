@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clustered Heatmap</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.hm-opts { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.hm-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.hm-opts select { font: inherit; padding: 1px 2px; }
+.hm-opts input[type=number] { width: 52px; font: inherit; padding: 1px 3px; text-align: center; }
+.hm-opts input[type=text] { width: 86px; font: inherit; padding: 1px 3px; }
+.hm-opts .sl-toolbar { margin: 0; }
+.hm-opts button.on { background: var(--sl-sel-bg, #cdebfa); border-color: var(--sl-sel, #2f6189); }
+.hm-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.hm-layout > .sl-filter { flex: 0 0 220px; }
+.hm-report { flex: 1 1 400px; min-width: 0; }
+.hm-note { margin: 2px 0 6px; font-size: 12px; }
+.hm-hint { font-size: 11px; color: var(--sl-muted, #555); margin: 2px 0 4px; }
+.hm-err { color: #b40000; padding: 6px 2px; }
+.hm-warn { margin: 2px 0 6px; padding: 3px 6px; font-size: 12px; background: #fff8e1; border: 1px solid #e6c866; }
+.hm-wrap { position: relative; overflow-x: auto; max-width: 100%; }
+.hm-wrap svg { display: block; max-width: 100%; height: auto; }
+.hm-tip { position: absolute; z-index: 6; pointer-events: none; font-size: 11px; line-height: 1.35; padding: 3px 6px; background: rgba(255, 255, 255, .96); border: 1px solid #888; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); white-space: nowrap; display: none; }
+.sl-svg .hm-t { font-size: 10px; }
+.sl-svg .hm-tb { font-size: 10px; font-weight: bold; }
+.sl-svg .hm-ts { font-size: 9px; }
+.sl-svg .hm-hit { fill: transparent; cursor: crosshair; }
+.sl-svg .hm-hit.zoom { cursor: zoom-in; }
+.sl-svg .hm-frame { fill: none; stroke: #999; stroke-width: .7; }
+.hm-ct { border-collapse: collapse; font-size: 11px; }
+.hm-ct td, .hm-ct th { padding: 1px 8px; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const S = K.svg;
+  const root = document.getElementById('root');
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const MISSING = '#e3e3e3', GRAY = '#6f6f6f';
+  const METHODS = [['ward', 'Ward'], ['average', 'Average'], ['complete', 'Complete'], ['single', 'Single'], ['centroid', 'Centroid']];
+  const DISTANCES = [['euclidean', 'Euclidean'], ['pearson', '1 - Pearson r'], ['spearman', '1 - Spearman rho']];
+  const SCALES = [['row', 'Row z-score'], ['center', 'Row centering'], ['none', 'None']];
+  const CELL_LIMIT = 12000; // more cells than this are drawn on a canvas and placed in the figure as an image
+  const view = { zoom: null, zoomMode: false, kRows: undefined, kCols: undefined, limit: null, vmin: null, vmax: null, launch: false };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const CPAL = ['#e41a1c', '#377eb8', '#4daf4a', '#984ea3', '#ff7f00', '#a65628', '#f781bf', '#999999', '#66c2a5', '#ffd92f'];
+  const cpal = (i) => CPAL[((i % CPAL.length) + CPAL.length) % CPAL.length];
+  const pal = (i) => PALETTE[((i % PALETTE.length) + PALETTE.length) % PALETTE.length];
+
+  let ctx = null, last = null, D = null, changedFlag = false, geo = null, seq = 0, noteTimer = null;
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  let selBar = null, askBtn = null, fsBtn = null, refs = {}, drawMs = 0;
+
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+
+  // ---------- derived structure ----------
+  function treeOf(merge, heights, order) {
+    const n = order.length, rank = new Int32Array(n); order.forEach((leaf, r) => { rank[leaf] = r; });
+    const m = n - 1, ctr = new Float64Array(m), lo = new Int32Array(m), hi = new Int32Array(m), hd = new Float64Array(m), rep = new Int32Array(m), parent = new Int32Array(m).fill(-1);
+    let mx = 0;
+    const cOf = (v) => (v < 0 ? rank[-v - 1] : ctr[v - 1]), loOf = (v) => (v < 0 ? rank[-v - 1] : lo[v - 1]), hiOf = (v) => (v < 0 ? rank[-v - 1] : hi[v - 1]);
+    for (let s = 0; s < m; s++) {
+      const [a, b] = merge[s];
+      ctr[s] = (cOf(a) + cOf(b)) / 2; lo[s] = Math.min(loOf(a), loOf(b)); hi[s] = Math.max(hiOf(a), hiOf(b));
+      mx = Math.max(mx, heights[s]); hd[s] = mx; rep[s] = a < 0 ? -a - 1 : rep[a - 1];
+      if (a > 0) parent[a - 1] = s; if (b > 0) parent[b - 1] = s;
+    }
+    return { n, merge, heights, order, rank, ctr, lo, hi, hd, rep, parent, maxH: Math.max(mx, 1e-9) };
+  }
+  /** Cluster number (1-based, by first appearance down the leaf order) of every leaf after the first n - k merges. */
+  function cutAt(T, k) {
+    const n = T.n, parent = Int32Array.from({ length: n }, (_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const repOf = (v) => (v < 0 ? -v - 1 : T.rep[v - 1]);
+    for (let s = 0; s < n - k; s++) parent[find(repOf(T.merge[s][1]))] = find(repOf(T.merge[s][0]));
+    const ids = new Map(), cl = new Int32Array(n);
+    for (let r = 0; r < n; r++) { const rt = find(T.order[r]); if (!ids.has(rt)) ids.set(rt, ids.size + 1); }
+    for (let i = 0; i < n; i++) cl[i] = ids.get(find(i));
+    return cl;
+  }
+  function leavesOfNode(T, s) { const out = [], st = [s + 1]; while (st.length) { const v = st.pop(); if (v < 0) out.push(-v - 1); else st.push(T.merge[v - 1][0], T.merge[v - 1][1]); } return out; }
+  function prep(sc) {
+    const rowTree = sc.row_merge ? treeOf(sc.row_merge, sc.row_heights, sc.row_order) : null;
+    const colTree = sc.col_merge ? treeOf(sc.col_merge, sc.col_heights, sc.col_order) : null;
+    return { rowTree, colTree, nF: sc.p, nS: sc.n, cache: new Map() };
+  }
+  const kRowsNow = () => (view.kRows === undefined ? last.k_rows ?? null : view.kRows);
+  const kColsNow = () => (view.kCols === undefined ? last.k_cols ?? null : view.kCols);
+  function clusters(axis) {
+    const T = axis === 'row' ? D.rowTree : D.colTree, k = axis === 'row' ? kRowsNow() : kColsNow();
+    if (!T || !k) return null;
+    const key = axis + k; if (!D.cache.has(key)) D.cache.set(key, cutAt(T, Math.min(k, T.n)));
+    return D.cache.get(key);
+  }
+
+  // ---------- colors ----------
+  const DIV_NEG = [33, 102, 172], DIV_POS = [178, 24, 43], VIRIDIS = [[68, 1, 84], [59, 82, 139], [33, 144, 141], [93, 200, 99], [253, 231, 37]];
+  function colorScale(sc) {
+    const scaled = sc.scale !== 'none';
+    const lim = view.limit != null ? view.limit : sc.limit, lo = scaled ? -lim : (view.vmin != null ? view.vmin : sc.vmin), hi = scaled ? lim : (view.vmax != null ? view.vmax : sc.vmax);
+    const lut = [], N = 511;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N; let rgb;
+      if (scaled) { const u = Math.abs(2 * t - 1), c = t >= 0.5 ? DIV_POS : DIV_NEG; rgb = [0, 1, 2].map((q) => Math.round(255 + (c[q] - 255) * u)); }
+      else { const f = t * (VIRIDIS.length - 1), j = Math.min(VIRIDIS.length - 2, Math.floor(f)), u = f - j; rgb = [0, 1, 2].map((q) => Math.round(VIRIDIS[j][q] + (VIRIDIS[j + 1][q] - VIRIDIS[j][q]) * u)); }
+      lut.push(rgb);
+    }
+    const idx = (v) => Math.round(clamp((v - lo) / (hi - lo), 0, 1) * N);
+    return { scaled, lo, hi, lut, idx, css: (v) => { const c = lut[idx(v)]; return `rgb(${c[0]},${c[1]},${c[2]})`; } };
+  }
+
+  // ---------- tracks (annotations, cluster cut, row state colors) ----------
+  function trackList(sc) {
+    const tracks = [];
+    const colors = sc._row_states && sc._row_states.colors ? sc._row_states.colors : {};
+    if (Object.keys(colors).length) tracks.push({ name: 'Row color', type: 'color', color: (i) => colors[i] || MISSING });
+    const cc = clusters('col');
+    if (cc) { const kk = kColsNow(); tracks.push({ name: `Cluster (k=${kk})`, type: 'nominal', cluster: true, levels: Array.from({ length: kk }, (_, j) => String(j + 1)), color: (i) => cpal(cc[i] - 1), value: (i) => String(cc[i]) }); }
+    for (const a of sc.annotations || []) {
+      if (a.type === 'nominal') { const ix = new Map(a.levels.map((l, i) => [l, i])); tracks.push({ name: a.name, type: 'nominal', levels: a.levels, color: (i) => (a.values[i] == null ? MISSING : pal(ix.get(a.values[i]))), value: (i) => (a.values[i] == null ? 'missing' : a.values[i]) }); }
+      else {
+        const span = (a.max - a.min) || 1;
+        tracks.push({ name: a.name, type: 'continuous', min: a.min, max: a.max, color: (i) => { const v = a.values[i]; if (v == null) return MISSING; const t = (v - a.min) / span, c0 = [247, 252, 245], c1 = [0, 68, 27]; return `rgb(${[0, 1, 2].map((q) => Math.round(c0[q] + (c1[q] - c0[q]) * t)).join(',')})`; }, value: (i) => (a.values[i] == null ? 'missing' : K.fmt.best(+a.values[i].toPrecision(5))) });
+      }
+    }
+    return tracks;
+  }
+
+  // ---------- drawing ----------
+  const f1 = (v) => (Math.round(v * 10) / 10);
+  function treePaths(T, cl, k, vis, o) {
+    // vis: [start, end) of visible leaf ranks; o: { cell, len, axisIsX, base, size } ; returns { color: d }
+    const paths = new Map(), m = T.n - 1, { cell, len, axisIsX, base, size } = o;
+    const A = (c) => clamp((c - vis[0] + 0.5) * cell, -2, len + 2);
+    const Hc = (hv) => (axisIsX ? base - (hv / T.maxH) * size : base - (hv / T.maxH) * size);
+    const P = (a, hh) => (axisIsX ? `${f1(a)} ${f1(hh)}` : `${f1(hh)} ${f1(a)}`);
+    for (let s = 0; s < m; s++) {
+      if (T.hi[s] < vis[0] || T.lo[s] >= vis[1]) continue;
+      const [a, b] = T.merge[s], ha = a < 0 ? 0 : T.hd[a - 1], hb = b < 0 ? 0 : T.hd[b - 1], hs = T.hd[s];
+      const ca = a < 0 ? T.rank[-a - 1] : T.ctr[a - 1], cb = b < 0 ? T.rank[-b - 1] : T.ctr[b - 1];
+      const d = `M${P(A(ca), Hc(ha))}L${P(A(ca), Hc(hs))}L${P(A(cb), Hc(hs))}L${P(A(cb), Hc(hb))}`;
+      const col = cl && s < T.n - k ? cpal(cl[T.rep[s]] - 1) : GRAY;
+      paths.set(col, (paths.get(col) || '') + d);
+    }
+    return paths;
+  }
+  function runs(len, fn) { // consecutive ranks with the same key: [{from, to, key}]
+    const out = []; let cur = null;
+    for (let i = 0; i < len; i++) { const key = fn(i); if (cur && cur.key === key) cur.to = i + 1; else { cur = { from: i, to: i + 1, key }; out.push(cur); } }
+    return out;
+  }
+  /** Raster of the visible block at about twice its on-screen size: area averages when cells are smaller than pixels, nearest cell when larger. */
+  function rasterUrl(sc, cs, r0, r1, c0, c1, wpx, hpx) {
+    const nR = r1 - r0, nC = c1 - c0, W = Math.max(1, Math.min(4096, Math.round(wpx * 2))), H = Math.max(1, Math.min(4096, Math.round(hpx * 2)));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), img = g.createImageData(W, H), px = img.data, M = sc.matrix;
+    const cx0 = new Int32Array(W), cx1 = new Int32Array(W);
+    for (let x = 0; x < W; x++) { cx0[x] = c0 + Math.floor(x * nC / W); cx1[x] = c0 + Math.max(Math.floor(x * nC / W) + 1, Math.ceil((x + 1) * nC / W)); }
+    for (let y = 0; y < H; y++) {
+      const ra = r0 + Math.floor(y * nR / H), rb = r0 + Math.max(Math.floor(y * nR / H) + 1, Math.ceil((y + 1) * nR / H));
+      for (let x = 0; x < W; x++) {
+        let sum = 0, cnt = 0;
+        for (let r = ra; r < rb; r++) { const row = M[r]; for (let c = cx0[x]; c < cx1[x]; c++) { sum += row[c]; cnt++; } }
+        const col = cs.lut[cs.idx(sum / cnt)], o = (y * W + x) * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return cv.toDataURL('image/png');
+  }
+  function drawFigure() {
+    const t0 = performance.now(), sc = last, M = sc.matrix, nF = D.nF, nS = D.nS;
+    const z = view.zoom || { r0: 0, r1: nF, c0: 0, c1: nS };
+    const r0 = z.r0, r1 = z.r1, c0 = z.c0, c1 = z.c1, nR = r1 - r0, nC = c1 - c0, zoomed = !!view.zoom;
+    const cs = colorScale(sc), tracks = trackList(sc);
+    const rowCl = clusters('row'), colCl = clusters('col'), kR = kRowsNow(), kC = kColsNow();
+    const W = 780, showRowTree = !!D.rowTree, showColTree = !!D.colTree;
+    const L = 112, TH = 11, treeH = showColTree ? 64 : 0;
+    const cellH = clamp(600 / nR, 0.3, 18), HH = cellH * nR;
+    const labelsR = cellH >= 8.5, maxFeat = labelsR ? Math.min(22, Math.max(...Array.from({ length: nR }, (_, i) => sc.features[sc.row_order[r0 + i]].length))) : 0;
+    const R = labelsR ? 12 + maxFeat * 5.6 : 10;
+    let cellW = (W - L - R) / nC; if (cellW > 30) cellW = 30;
+    const HW = cellW * nC, labelsB = cellW >= 8.5, maxSamp = labelsB ? Math.min(20, Math.max(...Array.from({ length: nC }, (_, i) => String(sc.labels[sc.col_order[c0 + i]]).length))) : 0;
+    const top = 8 + treeH + (showColTree ? 4 : 0), trackTop = top, heatTop = trackTop + tracks.length * (TH + 2) + (tracks.length ? 3 : 0);
+    const bottomPad = labelsB ? maxSamp * 5.6 + 12 : 8, heatBottom = heatTop + HH;
+    // legend layout
+    const legendTop = heatBottom + bottomPad + 8;
+    const legend = []; let ly = legendTop;
+    const barX = L, barW = 170;
+    legend.push({ kind: 'bar', y: ly }); ly += 30;
+    for (const t of tracks) {
+      if (t.type === 'color') continue;
+      if (t.type === 'continuous') { legend.push({ kind: 'cont', t, y: ly }); ly += 26; continue; }
+      const items = t.levels.slice(0, 16).map((l) => ({ l, w: 16 + String(l).length * 5.6 + 8 }));
+      let x = L + 100; const lines = [[]]; for (const it of items) { if (x + it.w > W - 6 && lines[lines.length - 1].length) { lines.push([]); x = L + 100; } lines[lines.length - 1].push(it); x += it.w; }
+      legend.push({ kind: 'nom', t, y: ly, lines, more: t.levels.length - items.length }); ly += lines.length * 15 + 7;
+    }
+    const H = ly + 4;
+    const svg = S.create(W, H, 'hm-fig');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Clustered heat map');
+    const plotLeft = L, plotRight = L + HW;
+    // dendrograms
+    if (showColTree) {
+      const g = S.el('g', { fill: 'none', 'stroke-width': clamp(cellW * 0.8, 0.35, 0.9), 'stroke-linejoin': 'round' });
+      for (const [col, d] of treePaths(D.colTree, colCl, kC, [c0, c1], { cell: cellW, len: HW, axisIsX: true, base: 8 + treeH, size: treeH - 2 })) { const p = S.el('path', { d, stroke: col }); g.append(p); }
+      g.setAttribute('transform', `translate(${L} 0)`); svg.append(g);
+    }
+    if (showRowTree) {
+      const g = S.el('g', { fill: 'none', 'stroke-width': clamp(cellH * 0.8, 0.35, 0.9), 'stroke-linejoin': 'round' });
+      const w = L - 22;
+      for (const [col, d] of treePaths(D.rowTree, rowCl, kR, [r0, r1], { cell: cellH, len: HH, axisIsX: false, base: w, size: w - 6 }, true)) { const p = S.el('path', { d, stroke: col }); g.append(p); }
+      g.setAttribute('transform', `translate(6 ${heatTop})`); svg.append(g);
+    }
+    // tracks
+    tracks.forEach((t, ti) => {
+      const y = trackTop + ti * (TH + 2), g = S.el('g', { 'shape-rendering': 'crispEdges' });
+      const lab = S.el('text', { x: L - 5, y: y + TH - 2, 'text-anchor': 'end', class: 'hm-t' }); lab.textContent = t.name.length > 17 ? t.name.slice(0, 16) + '…' : t.name; svg.append(lab);
+      for (const run of runs(nC, (i) => t.color(sc.col_order[c0 + i]))) g.append(S.el('rect', { x: f1(L + run.from * cellW), y, width: f1((run.to - run.from) * cellW + 0.4), height: TH, fill: run.key }));
+      svg.append(g);
+    });
+    // heat
+    const heatG = S.el('g');
+    const useCanvas = nR * nC > CELL_LIMIT;
+    if (useCanvas) {
+      const im = S.el('image', { x: L, y: heatTop, width: HW, height: HH, preserveAspectRatio: 'none' });
+      const url = rasterUrl(sc, cs, r0, r1, c0, c1, HW, HH); im.setAttribute('href', url); im.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url); heatG.append(im);
+    } else {
+      heatG.setAttribute('shape-rendering', 'crispEdges');
+      const ov = 0.35;
+      for (let r = 0; r < nR; r++) {
+        const row = M[r0 + r];
+        for (const run of runs(nC, (i) => cs.css(row[c0 + i]))) heatG.append(S.el('rect', { x: f1(L + run.from * cellW), y: f1(heatTop + r * cellH), width: f1((run.to - run.from) * cellW + ov), height: f1(cellH + ov), fill: run.key }));
+      }
+    }
+    svg.append(heatG);
+    svg.append(S.el('rect', { class: 'hm-frame', x: L, y: heatTop, width: HW, height: HH }));
+    // feature cluster strip
+    if (rowCl) {
+      const g = S.el('g', { 'shape-rendering': 'crispEdges' });
+      for (const run of runs(nR, (i) => rowCl[sc.row_order[r0 + i]])) g.append(S.el('rect', { x: L - 10, y: f1(heatTop + run.from * cellH), width: 8, height: f1((run.to - run.from) * cellH + 0.3), fill: cpal(run.key - 1) }));
+      svg.append(g);
+    }
+    // labels
+    if (labelsR) for (let r = 0; r < nR; r++) { const tx = S.el('text', { x: L + HW + 4, y: f1(heatTop + (r + 0.5) * cellH + 3.3), class: 'hm-t' }); const nm = sc.features[sc.row_order[r0 + r]]; tx.textContent = nm.length > 24 ? nm.slice(0, 23) + '…' : nm; svg.append(tx); }
+    if (labelsB) for (let c = 0; c < nC; c++) { const x = L + (c + 0.5) * cellW, tx = S.el('text', { x: 0, y: 0, 'text-anchor': 'end', class: 'hm-t', transform: `translate(${f1(x + 3.3)} ${f1(heatBottom + 6)}) rotate(-90)` }); const nm = String(sc.labels[sc.col_order[c0 + c]]); tx.textContent = nm.length > 22 ? nm.slice(0, 21) + '…' : nm; svg.append(tx); }
+    // legend
+    for (const e of legend) {
+      if (e.kind === 'bar') {
+        const t = S.el('text', { x: L, y: e.y + 8, class: 'hm-tb' }); t.textContent = cs.scaled ? (sc.scale === 'row' ? 'Row z-score' : 'Row-centered value') : 'Value'; svg.append(t);
+        const g = S.el('g', { 'shape-rendering': 'crispEdges' }), steps = 34;
+        for (let i = 0; i < steps; i++) g.append(S.el('rect', { x: barX + 100 + i * (barW / steps), y: e.y, width: barW / steps + 0.5, height: 11, fill: cs.css(cs.lo + (cs.hi - cs.lo) * (i + 0.5) / steps) }));
+        svg.append(g);
+        const lab = (x, txt, anchor) => { const q = S.el('text', { x, y: e.y + 23, 'text-anchor': anchor, class: 'hm-ts' }); q.textContent = txt; svg.append(q); };
+        lab(barX + 100, (cs.scaled ? '-' : '') + K.fmt.best(+Math.abs(cs.lo).toPrecision(3)) , 'start'); if (!cs.scaled) svg.lastChild.textContent = K.fmt.best(+cs.lo.toPrecision(3));
+        if (cs.scaled) lab(barX + 100 + barW / 2, '0', 'middle');
+        lab(barX + 100 + barW, (cs.scaled ? '+' : '') + K.fmt.best(+cs.hi.toPrecision(3)), 'end');
+        const note = S.el('text', { x: barX + 100 + barW + 12, y: e.y + 9, class: 'hm-ts' }); note.textContent = cs.scaled ? 'values beyond the limits are shown at the limit' : 'values outside the range are clipped'; svg.append(note);
+      } else if (e.kind === 'cont') {
+        const t = S.el('text', { x: L, y: e.y + 8, class: 'hm-tb' }); t.textContent = e.t.name.length > 18 ? e.t.name.slice(0, 17) + '…' : e.t.name; svg.append(t);
+        const g = S.el('g', { 'shape-rendering': 'crispEdges' });
+        for (let i = 0; i < 20; i++) { const u = (i + 0.5) / 20, c0 = [247, 252, 245], c1 = [0, 68, 27]; g.append(S.el('rect', { x: L + 100 + i * 4, y: e.y, width: 4.4, height: 10, fill: `rgb(${[0, 1, 2].map((q) => Math.round(c0[q] + (c1[q] - c0[q]) * u)).join(',')})` })); }
+        svg.append(g);
+        const a = S.el('text', { x: L + 100, y: e.y + 21, class: 'hm-ts' }); a.textContent = K.fmt.best(+e.t.min.toPrecision(3)); const b = S.el('text', { x: L + 180, y: e.y + 21, 'text-anchor': 'end', class: 'hm-ts' }); b.textContent = K.fmt.best(+e.t.max.toPrecision(3)); svg.append(a, b);
+      } else {
+        const t = S.el('text', { x: L, y: e.y + 9, class: 'hm-tb' }); t.textContent = e.t.name.length > 18 ? e.t.name.slice(0, 17) + '…' : e.t.name; svg.append(t);
+        e.lines.forEach((line, li) => { let x = L + 100; for (const it of line) { const idx = e.t.levels.indexOf(it.l); svg.append(S.el('rect', { x, y: e.y + li * 15, width: 10, height: 10, fill: e.t.cluster ? cpal(idx) : pal(idx) })); const q = S.el('text', { x: x + 14, y: e.y + li * 15 + 9, class: 'hm-ts' }); q.textContent = it.l; svg.append(q); x += it.w; } });
+        if (e.more > 0) { const q = S.el('text', { x: L + 100, y: e.y + e.lines.length * 15 + 8, class: 'hm-ts' }); q.textContent = `+ ${e.more} more levels (colors repeat after ${PALETTE.length})`; svg.append(q); }
+      }
+    }
+    // selection layer (not part of an exported figure) and hit area
+    const selG = S.el('g', { 'data-export-skip': '1' });
+    const hit = S.el('rect', { class: 'hm-hit' + (view.zoomMode ? ' zoom' : ''), x: L, y: trackTop, width: HW, height: heatBottom - trackTop, 'data-export-skip': '1' });
+    svg.append(selG, hit);
+    geo = { svg, selG, hit, W, H, L, HW, HH, cellW, cellH, trackTop, heatTop, heatBottom, treeH, r0, r1, c0, c1, nR, nC, cs, tracks, zoomed, useCanvas, showColTree, showRowTree, labelsR, labelsB };
+    bindFigure();
+    drawSel();
+    drawMs = performance.now() - t0;
+    return svg;
+  }
+
+  // ---------- selection, hover, zoom ----------
+  const sampleId = (idx) => idx; // data-i of a sample = its position among the kept rows, the same as in the Rows panel
+  function colAt(x) { return clamp(Math.floor((x - geo.L) / geo.cellW), 0, geo.nC - 1) + geo.c0; }
+  function rowAt(y) { return clamp(Math.floor((y - geo.heatTop) / geo.cellH), 0, geo.nR - 1) + geo.r0; }
+  function drawSel() {
+    if (!geo) return;
+    const sel = K.select.get(), g = geo.selG; g.replaceChildren();
+    if (!sel.size) return;
+    const sc = last, top = geo.trackTop, hgt = geo.heatBottom - top;
+    const rs = runs(geo.nC, (i) => sel.has(sampleId(sc.col_order[geo.c0 + i])));
+    for (const run of rs) {
+      const x = geo.L + run.from * geo.cellW, w = (run.to - run.from) * geo.cellW;
+      if (run.key) g.append(S.el('rect', { x, y: top - 1, width: w, height: hgt + 2, fill: 'none', stroke: '#111', 'stroke-width': 1.4 }));
+      else g.append(S.el('rect', { x, y: top, width: w, height: hgt, fill: '#fff', 'fill-opacity': 0.62, stroke: 'none' }));
+    }
+  }
+  function bindFigure() {
+    const { svg, hit } = geo, tip = refs.tip;
+    const pt = (ev) => { const r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left) * geo.W / r.width, y: (ev.clientY - r.top) * geo.H / r.height, px: ev.clientX - r.left, py: ev.clientY - r.top }; };
+    const inPlot = (p) => p.x >= geo.L && p.x <= geo.L + geo.HW && p.y >= geo.trackTop && p.y <= geo.heatBottom;
+    let gesture = null, mq = null;
+    svg.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      const p = pt(ev);
+      if (geo.showColTree && p.y < geo.trackTop - 4 && p.x >= geo.L && p.x <= geo.L + geo.HW && !view.zoomMode) { dendroClick(p, ev.shiftKey); return; }
+      if (!inPlot(p)) return;
+      gesture = { start: p, moved: false, additive: ev.shiftKey };
+      svg.setPointerCapture(ev.pointerId); ev.preventDefault();
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      const p = pt(ev);
+      if (gesture) {
+        if (Math.abs(p.x - gesture.start.x) + Math.abs(p.y - gesture.start.y) > 5) gesture.moved = true;
+        if (gesture.moved) {
+          if (!mq) { mq = S.el('rect', { class: 'sl-marquee', 'data-export-skip': '1' }); svg.append(mq); }
+          const x0 = Math.min(p.x, gesture.start.x), y0 = Math.min(p.y, gesture.start.y);
+          mq.setAttribute('x', x0); mq.setAttribute('width', Math.abs(p.x - gesture.start.x));
+          if (view.zoomMode) { mq.setAttribute('y', y0); mq.setAttribute('height', Math.abs(p.y - gesture.start.y)); } else { mq.setAttribute('y', geo.trackTop); mq.setAttribute('height', geo.heatBottom - geo.trackTop); }
+        }
+        tip.style.display = 'none'; return;
+      }
+      if (!inPlot(p)) { tip.style.display = 'none'; return; }
+      showTip(p, ev);
+    });
+    const finish = (ev) => {
+      if (!gesture) return; const g = gesture; gesture = null; if (mq) { mq.remove(); mq = null; }
+      const p = pt(ev), sc = last;
+      const cA = colAt(Math.min(p.x, g.start.x)), cB = colAt(Math.max(p.x, g.start.x));
+      if (view.zoomMode) {
+        if (!g.moved) return;
+        const rA = rowAt(Math.min(p.y, g.start.y)), rB = rowAt(Math.max(p.y, g.start.y));
+        view.zoom = { r0: rA, r1: rB + 1, c0: cA, c1: cB + 1 }; view.zoomMode = false; redrawFigure(); return;
+      }
+      const ids = []; for (let c = cA; c <= cB; c++) ids.push(sampleId(sc.col_order[c]));
+      if (!g.moved) K.select.toggle(ids.slice(0, 1), g.additive); else K.select.toggle(ids, g.additive);
+    };
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', () => { gesture = null; if (mq) { mq.remove(); mq = null; } });
+    svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    svg.addEventListener('dblclick', () => { if (view.zoom) { view.zoom = null; redrawFigure(); } });
+    function showTip(p, ev) {
+      const sc = last, c = colAt(p.x), r = rowAt(p.y);
+      if (p.y < geo.heatTop) { // a track cell
+        const ti = clamp(Math.floor((p.y - geo.trackTop) / 13), 0, geo.tracks.length - 1), t = geo.tracks[ti], si = sc.col_order[c];
+        if (!t) { tip.style.display = 'none'; return; }
+        tip.textContent = `${sc.labels[si]}: ${t.name} = ${t.value ? t.value(si) : t.type === 'color' ? 'row-state color' : ''}`;
+      } else {
+        const si = sc.col_order[c], fi = sc.row_order[r], v = sc.matrix[r][c];
+        const raw = sc.scale === 'row' ? ` (raw about ${K.fmt.best(+(v * sc.feature_sd[fi] + sc.feature_mean[fi]).toPrecision(5))})` : sc.scale === 'center' ? ` (raw about ${K.fmt.best(+(v + sc.feature_mean[fi]).toPrecision(5))})` : '';
+        const cls = (sc.annotations || []).find((a) => a.type === 'nominal'), extra = cls && cls.values[si] != null ? ` (${cls.name} ${cls.values[si]})` : '';
+        tip.replaceChildren(h('div', null, `Sample: ${sc.labels[si]}${extra}`), h('div', null, `Feature: ${sc.features[fi]}`), h('div', null, `${sc.scale === 'row' ? 'z-score' : sc.scale === 'center' ? 'centered' : 'value'}: ${K.fmt.best(+v.toPrecision(5))}${raw}`));
+      }
+      const wr = refs.wrap.getBoundingClientRect();
+      tip.style.display = 'block'; tip.style.left = Math.min(ev.clientX - wr.left + refs.wrap.scrollLeft + 14, Math.max(0, refs.wrap.scrollWidth - 220)) + 'px'; tip.style.top = (ev.clientY - wr.top + refs.wrap.scrollTop + 14) + 'px';
+    }
+    function dendroClick(p, additive) { // click at a height: select the samples of the subtree that is joined below that height
+      const T = D.colTree; if (!T) return;
+      const c = colAt(p.x), leaf = T.order[c];
+      const hv = clamp(((8 + geo.treeH - 2) - p.y) / (geo.treeH - 2), 0, 1) * T.maxH;
+      let node = -1, s = T.parent_of_leaf ? T.parent_of_leaf[leaf] : -1;
+      if (!T.parent_of_leaf) { T.parent_of_leaf = new Int32Array(T.n).fill(-1); T.merge.forEach(([a, b], st) => { if (a < 0) T.parent_of_leaf[-a - 1] = st; if (b < 0) T.parent_of_leaf[-b - 1] = st; }); s = T.parent_of_leaf[leaf]; }
+      while (s >= 0 && T.hd[s] <= hv) { node = s; s = T.parent[s]; }
+      const leaves = node >= 0 ? leavesOfNode(T, node) : [leaf];
+      K.select.toggle(leaves.map(sampleId), additive);
+    }
+  }
+  function redrawFigure() {
+    if (!refs.wrap) return;
+    const old = refs.wrap.querySelector('svg'); const fig = drawFigure();
+    if (old) old.replaceWith(fig); else refs.wrap.prepend(fig);
+    if (refs.zoomNote) refs.zoomNote.textContent = view.zoom ? `Zoomed to ${geo.nR} features by ${geo.nC} samples (the dendrograms show only the branches inside the block). Double-click the figure, or Reset zoom, to return.` : '';
+    if (refs.zoomBtn) refs.zoomBtn.classList.toggle('on', view.zoomMode);
+    updateStatus(); scheduleNote();
+  }
+
+  // ---------- clusters written back ----------
+  const idsOfCluster = (cl, j) => { const out = []; for (let i = 0; i < cl.length; i++) if (cl[i] === j) out.push(i); return out; };
+  const datasetRow = (pos) => (last._row_ids ? last._row_ids[pos] : pos);
+  async function colorByCluster() {
+    const cl = clusters('col'); if (!cl) { status('Set the number of sample clusters (k) first.'); return; }
+    if (!ctx || !ctx.callTool) { status('No host connection; cannot write row colors.'); return; }
+    try {
+      for (let j = 1; j <= kColsNow(); j++) { const rows = idsOfCluster(cl, j).map(datasetRow); if (rows.length) await ctx.callTool('row_states', { dataset: last.dataset, color: { rows, value: cpal(j - 1) } }); }
+      status(`Colored the samples by their ${kColsNow()} clusters (row states). Clear them from the Rows panel menu or with row_states.`);
+      await recall({}, false);
+    } catch (e) { status('Could not set row colors: ' + (e && e.message)); }
+  }
+  async function clusterColumn() {
+    const cl = clusters('col'); if (!cl) { status('Set the number of sample clusters (k) first.'); return; }
+    if (ctx && ctx.standalone) { status('Adding a column to the table needs the live tile: this saved document cannot change the table. Open the tile in Claude and use "Add cluster column" there, or ask Claude to run set_column.'); return; }
+    if (!ctx || !ctx.callTool) { status('No host connection; cannot add a column.'); return; }
+    const k = kColsNow(), total = last.nrow_total ?? last._nrow_total ?? last.n;
+    const values = new Array(total).fill(null);
+    for (let j = 1; j <= k; j++) for (const pos of idsOfCluster(cl, j)) values[datasetRow(pos)] = `C${j}`;
+    try {
+      const r = await ctx.callTool('set_column', { dataset: last.dataset, name: `heatmap_cluster_k${k}`, values, type: 'nominal', replace: true });
+      if (r && r.isError) throw new Error((r.content && r.content[0] && r.content[0].text) || 'set_column failed');
+      status(`Added nominal column heatmap_cluster_k${k} (C1 to C${k}) to the table. Samples outside the current filter or excluded are missing.`);
+      if (K.chat) K.chat.pushNote(`The user added column heatmap_cluster_k${k} to ${last.dataset}, the ${k}-cluster cut of the samples in the heat map.`, pushSpec(last), { n: last.n }, false);
+    } catch (e) { status('Could not add the column: ' + (e && e.message)); }
+  }
+
+  // ---------- options and launch panel ----------
+  function rowsPanel(sc) { return K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } }); }
+  function syncFilter(sc) {
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = K.filter.fromToolArg(sc._spec?.filter);
+    filterPanel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() {
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      const arg = K.filter.toToolArg(filterState);
+      if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; }
+      recall({ filter: arg }, true);
+    }, 250);
+  }
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; render(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; return; }
+    const my = ++seq;
+    try {
+      const args = { ...(last._spec || {}), ...(kColsNow() ? { k_cols: kColsNow() } : {}), ...(kRowsNow() ? { k_rows: kRowsNow() } : {}), ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      for (const k of Object.keys(args)) if (args[k] === undefined || args[k] === null || args[k] === '') delete args[k];
+      if (view.limit != null) args.limit = view.limit; if (view.vmin != null) args.vmin = view.vmin; if (view.vmax != null) args.vmax = view.vmax;
+      const res = await ctx.call(args);
+      if (my !== seq) return;
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      view.launch = false; filterBusy = false; changedFlag = Object.keys(patch).length > 0; load(sc, changedFlag);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; render(); return; } fail('call failed: ' + (e && e.message)); }
+  }
+  function launchPanel(sc) {
+    const cont = new Set((sc.available || []).filter((c) => c.type === 'continuous').map((c) => c.name));
+    return K.launch({
+      columns: sc.available || [],
+      roles: [{ key: 'features', label: 'Features', multiple: true }, { key: 'annotations', label: 'Annotation tracks', multiple: true }, { key: 'order_by', label: 'Order samples by' }, { key: 'label', label: 'Sample label' }],
+      values: { features: sc.features, annotations: (sc.annotations || []).map((a) => a.name) },
+      onOk: (v) => {
+        const feats = (v.features || []).filter((n) => cont.has(n));
+        if (feats.length && feats.length < 2) { status('Choose at least 2 continuous columns for Features.'); return; }
+        recall({ features: feats.length ? feats : undefined, feature_pattern: undefined, annotations: v.annotations || [], order_by: v.order_by && v.order_by[0], label: v.label && v.label[0] });
+      },
+      onCancel: () => { view.launch = false; render(); },
+    });
+  }
+  function optionsBar(sc) {
+    const select = (items, value, onChange) => { const s = h('select', null, ...items.map(([v, l]) => h('option', { value: v, text: l }))); s.value = value; s.addEventListener('change', () => onChange(s.value)); return s; };
+    const check = (label, checked, onChange) => { const cb = h('input', { type: 'checkbox' }); cb.checked = checked; cb.addEventListener('change', () => onChange(cb.checked)); return h('label', null, cb, label); };
+    const num = (value, min, max, step, onChange, title) => { const i = h('input', { type: 'number', min, max, step, title: title || '' }); i.value = value ?? ''; i.addEventListener('change', () => onChange(i.value === '' ? null : Number(i.value))); return i; };
+    const btn = (text, title, fn) => { const b = h('button', { class: 'sl-btn', type: 'button', text, title }); b.addEventListener('click', fn); return b; };
+    const columns = btn('Columns…', 'Choose the features, annotation tracks, label and order', () => { view.launch = !view.launch; render(); });
+    const pattern = h('input', { type: 'text', placeholder: 'prefix or glob', title: 'Features by prefix (gene_) or glob (ENSG*)', value: sc._spec?.feature_pattern || '' });
+    pattern.addEventListener('change', () => recall({ feature_pattern: pattern.value.trim() || undefined, features: pattern.value.trim() ? undefined : sc._spec?.features }));
+    const topN = num(sc.top_n ?? '', 2, 5000, 1, (v) => recall({ top_n: v ?? undefined }), 'Keep the n most variable features');
+    const topBy = select([['variance', 'variance'], ['mad', 'MAD']], sc.top_by, (v) => recall({ top_by: v }));
+    const limit = num(sc.scale === 'none' ? '' : (view.limit ?? sc.limit), 0, 100, 0.1, (v) => { view.limit = v; changedFlag = true; redrawFigure(); }, 'Color limit (the scale runs from -limit to +limit)');
+    const vmin = num(sc.scale === 'none' ? (view.vmin ?? sc.vmin) : '', null, null, 'any', (v) => { view.vmin = v; changedFlag = true; redrawFigure(); }, 'Lower end of the color range');
+    const vmax = num(sc.scale === 'none' ? (view.vmax ?? sc.vmax) : '', null, null, 'any', (v) => { view.vmax = v; changedFlag = true; redrawFigure(); }, 'Upper end of the color range');
+    const kC = num(kColsNow() ?? '', 1, Math.min(sc.n, 100), 1, (v) => setK('col', v), 'Cut the sample tree into this many clusters (blank for none)');
+    const kR = num(kRowsNow() ?? '', 1, Math.min(sc.p, 100), 1, (v) => setK('row', v), 'Cut the feature tree into this many clusters (blank for none)');
+    if (!askBtn && K.chat) askBtn = K.chat.button(() => noteText() + ' What do these clusters show?', () => pushSpec(last), () => ({ n: last.n, p: last.p }));
+    if (!fsBtn && K.display) fsBtn = K.display.fullscreenButton();
+    refs.zoomBtn = btn('Zoom', 'Drag a rectangle on the figure to zoom into a block', () => { view.zoomMode = !view.zoomMode; if (geo) geo.hit.classList.toggle('zoom', view.zoomMode); refs.zoomBtn.classList.toggle('on', view.zoomMode); });
+    const reset = btn('Reset zoom', 'Show every feature and sample', () => { view.zoom = null; view.zoomMode = false; redrawFigure(); });
+    const wb1 = btn('Color samples by cluster', 'Write the sample clusters as row-state colors', colorByCluster);
+    const wb2 = btn('Add cluster column', 'Write the sample clusters as a new column of the table', clusterColumn);
+    const rows1 = h('div', { class: 'hm-opts' }, columns, h('label', null, 'Features ', pattern), h('label', null, 'Top n ', topN, ' by ', topBy),
+      h('label', null, 'Scale ', select(SCALES, sc.scale, (v) => { view.limit = null; view.vmin = null; view.vmax = null; recall({ scale: v, limit: undefined, vmin: undefined, vmax: undefined }); })),
+      sc.scale === 'none' ? h('label', null, 'Range ', vmin, ' to ', vmax) : h('label', null, 'Limit ±', limit));
+    const rows2 = h('div', { class: 'hm-opts' }, check('Cluster features', sc.cluster_rows, (v) => recall({ cluster_rows: v, ...(v ? {} : { k_rows: undefined }) })), check('Cluster samples', sc.cluster_cols, (v) => recall({ cluster_cols: v, ...(v ? {} : { k_cols: undefined }) })),
+      h('label', null, 'Distance ', select(DISTANCES, sc.distance, (v) => recall({ distance: v, col_distance: undefined }))), h('label', null, 'Linkage ', select(METHODS, sc.method, (v) => recall({ method: v, col_method: undefined }))),
+      h('label', null, 'k samples ', kC), h('label', null, 'k features ', kR), wb1, wb2);
+    const rows3 = h('div', { class: 'hm-opts' }, selBar, refs.zoomBtn, reset, askBtn, fsBtn);
+    return h('div', null, rows1, rows2, rows3);
+  }
+  function setK(axis, v) {
+    const T = axis === 'row' ? D.rowTree : D.colTree;
+    if (!T) { status(`Turn on ${axis === 'row' ? 'feature' : 'sample'} clustering first.`); render(); return; }
+    const k = v == null ? null : clamp(Math.round(v), 1, Math.min(T.n, 100));
+    if (axis === 'row') view.kRows = k; else view.kCols = k;
+    changedFlag = true; redrawFigure(); refreshTables(); render0Chrome();
+  }
+  function render0Chrome() { /* the k boxes already show the value; the cluster tables are rebuilt by refreshTables */ }
+
+  // ---------- cluster composition table ----------
+  function composition() {
+    const sc = last, cl = clusters('col'); if (!cl) return null;
+    const k = kColsNow(), noms = (sc.annotations || []).filter((a) => a.type === 'nominal'); if (!noms.length) return null;
+    const sizes = new Array(k).fill(0); for (const c of cl) sizes[c - 1]++;
+    const tables = noms.map((a) => ({ a, rows: sizes.map((size, j) => ({ j: j + 1, size, counts: a.levels.map((lv) => { let n = 0; for (let i = 0; i < cl.length; i++) if (cl[i] === j + 1 && a.values[i] === lv) n++; return n; }) })) }));
+    return tables;
+  }
+  function refreshTables() {
+    if (!refs.compBody) return;
+    const tabs = composition();
+    if (!tabs) { refs.compBody.replaceChildren(h('div', { class: 'hm-hint', text: 'Set k samples to cut the sample tree and compare the clusters with the annotation columns.' })); return; }
+    refs.compBody.replaceChildren(...tabs.map(({ a, rows }) => h('div', { class: 'hm-comp' }, h('table', { class: 'sl-table hm-ct' },
+      h('thead', null, h('tr', null, h('th', { text: `Cluster of samples` }), h('th', { class: 'num', text: 'n' }), ...a.levels.map((l) => h('th', { class: 'num', text: `${a.name}: ${l}` })))),
+      h('tbody', null, ...rows.map((r) => { const tr = h('tr', { title: `Click to select the ${r.size} samples of cluster ${r.j}` }, h('td', null, h('span', { style: `display:inline-block;width:10px;height:10px;margin-right:5px;background:${cpal(r.j - 1)};border:1px solid rgba(0,0,0,.35)` }), String(r.j)), h('td', { class: 'num', text: r.size }), ...r.counts.map((n) => h('td', { class: 'num', text: n }))); tr.style.cursor = 'pointer'; tr.addEventListener('click', (ev) => K.select.toggle(idsOfCluster(clusters('col'), r.j).map(sampleId), ev.shiftKey)); return tr; }))))));
+  }
+
+  // ---------- main render ----------
+  function load(sc, changed = false) {
+    last = sc; changedFlag = !!changed;
+    if (sc && !sc.error) { D = prep(sc); view.zoom = null; view.kRows = undefined; view.kCols = undefined; }
+    K.select.clear();
+    render();
+  }
+  function render() {
+    const sc = last; refs = {}; geo = null;
+    root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'hm-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Clustered Heatmap failed'); return; }
+    syncFilter(sc);
+    if (!selBar) selBar = K.select.toolbar();
+    refs.tip = h('div', { class: 'hm-tip' }); refs.wrap = h('div', { class: 'hm-wrap' }, refs.tip);
+    refs.zoomNote = h('div', { class: 'hm-hint' }); refs.compBody = h('div');
+    const total = sc._nrow_total ?? sc.nrow_total;
+    const warn = (sc.notes || []).length ? h('div', { class: 'hm-warn' }, ...(sc.notes || []).map((n) => h('div', { text: n.charAt(0).toUpperCase() + n.slice(1) + '.' }))) : null;
+    const summary = h('div', { class: 'hm-note sl-muted', text: `${sc.n}${total > sc.n ? ` of ${total}` : ''} samples · ${sc.p} features${sc.p < sc.n_features_requested ? ` (of ${sc.n_features_requested} chosen)` : ''} · ${(SCALES.find((x) => x[0] === sc.scale) || [0, sc.scale])[1]} · ` +
+      `${sc.cluster_rows ? 'features: ' + (METHODS.find((m) => m[0] === sc.method) || [0, sc.method])[1] + ', ' + (DISTANCES.find((d) => d[0] === sc.distance) || [0, sc.distance])[1] : 'features: table order'}; ${sc.cluster_cols ? 'samples: ' + (METHODS.find((m) => m[0] === sc.col_method) || [0, sc.col_method])[1] + ', ' + (DISTANCES.find((d) => d[0] === sc.col_distance) || [0, sc.col_distance])[1] : 'samples: ' + (sc._spec?.order_by ? 'ordered by ' + sc._spec.order_by : 'table order')}` });
+    const body = h('div', null, summary, warn, refs.wrap, refs.zoomNote,
+      h('div', { class: 'hm-hint', text: 'Hover a cell for sample, feature and value. Click a column to select a sample; drag (Arrow, Box or Lasso) to select the samples under a stretch of columns; click a branch of the sample tree to select its samples. Zoom, then drag a block. Hover the figure for Export (SVG or PNG).' }));
+    refs.wrap.prepend(drawFigure());
+    const kids = [body, K.node('Sample clusters against the annotations', refs.compBody)];
+    root.append(...[optionsBar(sc), view.launch ? launchPanel(sc) : null,
+      h('div', { class: 'hm-layout' }, h('div', { class: 'sl-side' }, filterPanel, rowsPanel(sc)), h('div', { class: 'hm-report' }, K.node('Clustered Heatmap', h('div', null, ...kids))))].filter(Boolean));
+    refreshTables();
+    K.select.apply(root);
+    drawSel(); updateStatus(); pushContext();
+  }
+  function updateStatus() { const sc = last; if (!sc || sc.error) return; status(`Clustered Heatmap ${sc.dataset} · ${sc.n} samples by ${sc.p} features · ${sc._nrow ?? sc.nrow_total} of ${sc._nrow_total ?? sc.nrow_total} rows · drawn in ${Math.round(drawMs)} ms${geo && geo.useCanvas ? ' (canvas)' : ''} · server call #${sc._call}`); }
+
+  // ---------- context for the model ----------
+  function pushSpec(sc) {
+    const s = sc._spec || {}, base = { dataset: s.dataset ?? sc.dataset, scale: sc.scale, ...(sc.top_n ? { top_n: sc.top_n, top_by: sc.top_by } : {}), distance: sc.distance, method: sc.method, ...(kColsNow() ? { k_cols: kColsNow() } : {}), ...(kRowsNow() ? { k_rows: kRowsNow() } : {}), ...(view.limit != null ? { limit: view.limit } : {}) };
+    const filter = K.filter.toToolArg(filterState), ann = (sc.annotations || []).map((a) => a.name);
+    const sel = { ...(s.feature_pattern ? { feature_pattern: s.feature_pattern } : s.features && JSON.stringify(s.features).length < 200 ? { features: s.features } : {}), annotations: ann, ...(filter ? { filter } : {}) };
+    const tries = [{ ...base, ...sel }, { ...base, ...(s.feature_pattern ? { feature_pattern: s.feature_pattern } : {}), annotations: ann }, base];
+    return tries.find((t) => JSON.stringify(t).length <= 480) || base;
+  }
+  function noteText() {
+    const sc = last; if (!sc) return '';
+    let s = `Clustered heat map of ${sc.n} samples by ${sc.p} features (${sc.scale === 'row' ? 'row z-scores' : sc.scale === 'center' ? 'row-centered' : 'unscaled'}, ${sc.cluster_cols ? sc.col_method + ' linkage, ' + sc.col_distance + ' distance on samples' : 'samples not clustered'}).`;
+    const tabs = composition(); if (tabs && kColsNow()) s += ` Sample clusters (k=${kColsNow()}), sizes ${tabs[0].rows.map((r) => r.size).join('/')}; ${tabs.slice(0, 2).map(({ a, rows }) => a.name + ': ' + rows.map((r) => `cluster ${r.j} ` + a.levels.map((l, i) => (r.counts[i] ? `${l} ${r.counts[i]}` : '')).filter(Boolean).join(' ')).join('; ')).join('. ')}.`;
+    const sel = K.select.size();
+    if (sel) { const ann = (sc.annotations || []).find((a) => a.type === 'nominal'); let comp = ''; if (ann) { const cnt = new Map(); for (const i of K.select.get()) { const v = ann.values[i]; if (v != null) cnt.set(v, (cnt.get(v) || 0) + 1); } comp = ` (${ann.name}: ${[...cnt].map(([v, n]) => `${v} ${n}`).join(', ')})`; } s += ` ${sel} samples are selected${comp}.`; }
+    else s += ' No samples are selected.';
+    if (view.zoom) s += ` Zoomed to ${view.zoom.r1 - view.zoom.r0} features by ${view.zoom.c1 - view.zoom.c0} samples.`;
+    return s;
+  }
+  function pushContext() { if (!ctx || !last || last.error) return; ctx.pushContext(pushSpec(last), { n: last.n, p: last.p }, changedFlag, noteText()); }
+  function scheduleNote() { clearTimeout(noteTimer); noteTimer = setTimeout(pushContext, 400); }
+
+  K.select.on(() => { if (!last) return; K.select.apply(root); drawSel(); scheduleNote(); });
+  window.__tileDebug = {
+    render: (sc) => load(sc, false),
+    select: (ids) => K.select.replace(ids),
+    setView: (v) => { Object.assign(view, v); if (last) { D.cache.clear(); redrawFigure(); refreshTables(); } },
+    setK: (axis, k) => setK(axis, k),
+    zoomTo: (r0, r1, c0, c1) => { view.zoom = { r0, r1, c0, c1 }; redrawFigure(); },
+    geometry: () => (geo ? { W: geo.W, H: geo.H, L: geo.L, HW: geo.HW, HH: geo.HH, heatTop: geo.heatTop, trackTop: geo.trackTop, cellW: geo.cellW, cellH: geo.cellH, useCanvas: geo.useCanvas, nR: geo.nR, nC: geo.nC } : null),
+    drawMs: () => drawMs,
+    redraw: () => { const t = performance.now(); redrawFigure(); return performance.now() - t; },
+    state: () => ({ view: { ...view }, changed: changedFlag, selected: K.select.size(), spec: last ? pushSpec(last) : null }),
+    note: () => noteText(),
+    clusters: (axis) => { const c = clusters(axis); return c ? Array.from(c) : null; },
+  };
+
+  ctx = await K.connect({
+    toolName: 'heatmap',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); },
+  });
+  if (K.chat) K.chat.init(ctx);
+  pushContext();
+</script>
+</body>
+</html>

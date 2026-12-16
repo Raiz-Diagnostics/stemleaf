@@ -1,0 +1,264 @@
+{
+  "id": "dce-hif-roc",
+  "section": "published",
+  "title": "ROC AUC with 95% CI and Youden-optimal cut-offs of DCE-MRI perfusion parameters for high HIF-1alpha expression in ovarian cancer",
+  "citation": {
+    "authors": "Lindgren A, Anttila M, Rautiainen S, Arponen O, Hamalainen K, Kononen M, Vanninen R, Sallinen H",
+    "title": "Dynamic contrast-enhanced perfusion parameters in ovarian cancer: Good accuracy in identifying high HIF-1alpha expression",
+    "journal": "PLoS One",
+    "year": 2019,
+    "volume_pages": "14(8): e0221340",
+    "doi": "10.1371/journal.pone.0221340",
+    "pmid": "31437208",
+    "pmcid": "PMC6705790",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC6705790"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC6705790), linking http://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Table (XLSX), sheet Taul1: one row per patient (30) with FIGO stage, grade, histology, dichotomized HIF-1alpha (1 low, 2 high) and eight DCE perfusion parameters",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0221340.s001",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0221340.s001.xlsx",
+    "sha256": "351b9257612f86529171cfb841f3459253480fedf005c9b97fc432cb4de75e60",
+    "bytes": 13599,
+    "committed": true,
+    "human_data": "Imaging parameters and tumor characteristics deposited by the authors; patient numbers only"
+  },
+  "analysis": {
+    "method_in_paper": "ROC analysis of perfusion parameters to discriminate low and high HIF-1alpha; cut-off at the highest Youden index; AUC with 95% CI; SPSS 22",
+    "tool": "diagnostic",
+    "curation_decisions": [
+      "Positive class: HIF-1alpha high (5 of 30). Lower Ktrans and Kep go with high HIF-1alpha (Table 2 means), so direction is lower (positive when value <= cut-off), decided from the paper before running.",
+      "The cut-off is the Youden-optimal one chosen by Stemleaf (youden: true, the default); the printed cut-off is not passed in, so the cut-off itself is reproduced only through the sensitivity, specificity and Youden index at Stemleaf's choice. The printed cut-offs are not compared because SPSS reports midpoints between adjacent observed values while Stemleaf reports an observed value; this was decided before running."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "5b9cd60abe8497763fe02f268a3fe3a3ef41ff256bd4c59103de5e571cd462df"
+  },
+  "published_values": [
+    {
+      "key": "auc",
+      "run": "Ktrans L-ROI",
+      "label": "AUC, Ktrans L-ROI",
+      "printed": "0.832",
+      "value": 0.832,
+      "location": "Table 3",
+      "quote": "Ktrans L-ROI | 0.832 (0.691–0.973) | 0.375"
+    },
+    {
+      "key": "auc_lo",
+      "run": "Ktrans L-ROI",
+      "label": "lower 95%",
+      "printed": "0.691",
+      "value": 0.691,
+      "location": "Table 3",
+      "quote": "Ktrans L-ROI | 0.832 (0.691–0.973) | 0.375"
+    },
+    {
+      "key": "auc_hi",
+      "run": "Ktrans L-ROI",
+      "label": "upper 95%",
+      "printed": "0.973",
+      "value": 0.973,
+      "location": "Table 3",
+      "quote": "Ktrans L-ROI | 0.832 (0.691–0.973) | 0.375"
+    },
+    {
+      "key": "se",
+      "run": "Ktrans L-ROI",
+      "label": "Sensitivity at cut-off 0.375",
+      "printed": "1.00",
+      "value": 1,
+      "location": "Table 3",
+      "quote": "Ktrans L-ROI ... 0.375 | 1.00"
+    },
+    {
+      "key": "sp",
+      "run": "Ktrans L-ROI",
+      "label": "Specificity at cut-off 0.375",
+      "printed": "0.76",
+      "value": 0.76,
+      "location": "Table 3",
+      "quote": "Ktrans L-ROI ... 0.375 | 1.00 ... | 0.76"
+    },
+    {
+      "key": "youden",
+      "run": "Ktrans L-ROI",
+      "label": "Youden index at the cut-off",
+      "printed": "0.760",
+      "value": 0.76,
+      "location": "Table 3",
+      "quote": "Youden index ... 0.760"
+    },
+    {
+      "key": "auc",
+      "run": "Ktrans S-ROI",
+      "label": "AUC, Ktrans S-ROI",
+      "printed": "0.840",
+      "value": 0.84,
+      "location": "Table 3",
+      "quote": "Ktrans S-ROI | 0.840 (0.693–0.987) | 0.487"
+    },
+    {
+      "key": "auc_lo",
+      "run": "Ktrans S-ROI",
+      "label": "lower 95%",
+      "printed": "0.693",
+      "value": 0.693,
+      "location": "Table 3",
+      "quote": "Ktrans S-ROI | 0.840 (0.693–0.987) | 0.487"
+    },
+    {
+      "key": "auc_hi",
+      "run": "Ktrans S-ROI",
+      "label": "upper 95%",
+      "printed": "0.987",
+      "value": 0.987,
+      "location": "Table 3",
+      "quote": "Ktrans S-ROI | 0.840 (0.693–0.987) | 0.487"
+    },
+    {
+      "key": "se",
+      "run": "Ktrans S-ROI",
+      "label": "Sensitivity at cut-off 0.487",
+      "printed": "1.00",
+      "value": 1,
+      "location": "Table 3",
+      "quote": "Ktrans S-ROI ... 0.487 | 1.00"
+    },
+    {
+      "key": "sp",
+      "run": "Ktrans S-ROI",
+      "label": "Specificity at cut-off 0.487",
+      "printed": "0.72",
+      "value": 0.72,
+      "location": "Table 3",
+      "quote": "Ktrans S-ROI ... 0.487 | 1.00 ... | 0.72"
+    },
+    {
+      "key": "youden",
+      "run": "Ktrans S-ROI",
+      "label": "Youden index at the cut-off",
+      "printed": "0.720",
+      "value": 0.72,
+      "location": "Table 3",
+      "quote": "Youden index ... 0.720"
+    },
+    {
+      "key": "auc",
+      "run": "Kep L-ROI",
+      "label": "AUC, Kep L-ROI",
+      "printed": "0.808",
+      "value": 0.808,
+      "location": "Table 3",
+      "quote": "Kep L-ROI | 0.808 (0.629–0.987) | 0.874"
+    },
+    {
+      "key": "auc_lo",
+      "run": "Kep L-ROI",
+      "label": "lower 95%",
+      "printed": "0.629",
+      "value": 0.629,
+      "location": "Table 3",
+      "quote": "Kep L-ROI | 0.808 (0.629–0.987) | 0.874"
+    },
+    {
+      "key": "auc_hi",
+      "run": "Kep L-ROI",
+      "label": "upper 95%",
+      "printed": "0.987",
+      "value": 0.987,
+      "location": "Table 3",
+      "quote": "Kep L-ROI | 0.808 (0.629–0.987) | 0.874"
+    },
+    {
+      "key": "se",
+      "run": "Kep L-ROI",
+      "label": "Sensitivity at cut-off 0.874",
+      "printed": "0.80",
+      "value": 0.8,
+      "location": "Table 3",
+      "quote": "Kep L-ROI ... 0.874 | 0.80"
+    },
+    {
+      "key": "sp",
+      "run": "Kep L-ROI",
+      "label": "Specificity at cut-off 0.874",
+      "printed": "0.72",
+      "value": 0.72,
+      "location": "Table 3",
+      "quote": "Kep L-ROI ... 0.874 | 0.80 ... | 0.72"
+    },
+    {
+      "key": "youden",
+      "run": "Kep L-ROI",
+      "label": "Youden index at the cut-off",
+      "printed": "0.520",
+      "value": 0.52,
+      "location": "Table 3",
+      "quote": "Youden index ... 0.520"
+    },
+    {
+      "key": "auc",
+      "run": "Kep S-ROI",
+      "label": "AUC, Kep S-ROI",
+      "printed": "0.808",
+      "value": 0.808,
+      "location": "Table 3",
+      "quote": "Kep S-ROI | 0.808 (0.624–0.993) | 1.071"
+    },
+    {
+      "key": "auc_lo",
+      "run": "Kep S-ROI",
+      "label": "lower 95%",
+      "printed": "0.624",
+      "value": 0.624,
+      "location": "Table 3",
+      "quote": "Kep S-ROI | 0.808 (0.624–0.993) | 1.071"
+    },
+    {
+      "key": "auc_hi",
+      "run": "Kep S-ROI",
+      "label": "upper 95%",
+      "printed": "0.993",
+      "value": 0.993,
+      "location": "Table 3",
+      "quote": "Kep S-ROI | 0.808 (0.624–0.993) | 1.071"
+    },
+    {
+      "key": "se",
+      "run": "Kep S-ROI",
+      "label": "Sensitivity at cut-off 1.071",
+      "printed": "1.00",
+      "value": 1,
+      "location": "Table 3",
+      "quote": "Kep S-ROI ... 1.071 | 1.00"
+    },
+    {
+      "key": "sp",
+      "run": "Kep S-ROI",
+      "label": "Specificity at cut-off 1.071",
+      "printed": "0.63",
+      "value": 0.63,
+      "location": "Table 3",
+      "quote": "Kep S-ROI ... 1.071 | 1.00 ... | 0.63"
+    },
+    {
+      "key": "youden",
+      "run": "Kep S-ROI",
+      "label": "Youden index at the cut-off",
+      "printed": "0.625",
+      "value": 0.625,
+      "location": "Table 3",
+      "quote": "Youden index ... 0.625"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "All four AUCs reproduced. The AUC intervals do not match: SPSS's interval method is not stated, and neither DeLong (Stemleaf) nor Hanley-McNeil (computed in diagnostics/auc_ci_and_youden.R) gives the printed limits. Sensitivity, specificity and Youden index match for Ktrans L, Ktrans S and Kep S. For Kep L-ROI the paper's cut-off (0.874, Youden 0.520) is not the Youden-optimal point: the cut-off 0.979 gives Youden 0.560 (sensitivity 1.00, specificity 0.56), which Stemleaf picks; the paper's point is the midpoint between 0.862 and 0.886 (diagnostics output)."
+}

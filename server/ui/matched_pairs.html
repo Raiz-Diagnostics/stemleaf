@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matched Pairs</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.mp .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.mp .sl-fit) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.mp .sl-fit-ci) { fill: none; stroke: #d0021b; stroke-width: 1; stroke-dasharray: 4 3; }
+:where(.mp .sl-band) { fill: rgba(208, 2, 27, .12); stroke: none; }
+:where(.mp .sl-axis line) { stroke: #444; }
+:where(.mp .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.mp .sl-axis-label) { font-size: 12px; }
+:where(.mp .mp-frame) { fill: none; stroke: #b9b9b9; }
+:where(.mp .mp-zero) { stroke: #777; stroke-width: 1; }
+:where(.mp .mp-ident) { stroke: #888; stroke-width: 1.2; stroke-dasharray: 6 4; }
+:where(.mp .mp-loa) { stroke: #333; stroke-width: 1.2; stroke-dasharray: 7 3; }
+:where(.mp .mp-loaband) { fill: rgba(60, 60, 60, .08); stroke: none; }
+:where(.mp .mp-lbl) { font-size: 10.5px; fill: #333; }
+:where(.mp .mp-pair) { stroke: #8aa4c8; stroke-width: 1; fill: none; }
+:where(.mp .mp-pair.mp-up) { stroke: #d99; }
+:where(.mp .mp-pair.mp-sel) { stroke: #c0392b; stroke-width: 1.8; }
+.mp-plot { max-width: 100%; height: auto; display: block; }
+.mp-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.mp-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.mp-bar .sl-toolbar { margin: 0; }
+.mp-roles b { font-weight: 600; }
+.mp-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.mp-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.mp-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.mp-legend span.item { display: inline-flex; gap: 6px; align-items: center; }
+.mp-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #d0021b; }
+.mp-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.mp-side { flex: 0 0 220px; max-width: 280px; }
+.mp-report { flex: 1 1 520px; min-width: 0; }
+.mp-cols { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
+.mp-cols > * { flex: 0 1 auto; }
+.mp-launch { display: none; margin: 4px 0 8px; }
+.mp-launch.open { display: block; }
+.mp-sub { font-weight: 600; margin: 6px 0 2px; font-size: 12px; }
+/* options menus: the kit's .sl-opts button at the right end of the header */
+.mp-has-menu > .sl-node-head { position: relative; }
+.mp-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 210px; font-size: 12px; }
+.mp-menu.mp-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.mp-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.mp-mi:hover { background: #cdebfa; }
+.mp-mi.disabled { color: #999; }
+.mp-mi:hover > .mp-submenu, .mp-mi.open > .mp-submenu { display: block; }
+.mp-ck { width: 14px; text-align: center; flex: none; }
+.mp-arrow { margin-left: auto; padding-left: 18px; }
+.mp-sep { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report mp">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];           // [{name, type}] from the last good result
+  let notice = '';
+  let launchOpen = false;
+  const axStates = new Map(); // one interactive axes state per plot (key: report index and plot kind); saved in spec.axes
+  let fstate = { items: [] }; // Data Filter state; the server gets K.filter.toToolArg(fstate)
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar(); // built once: it registers a selection listener
+  function applySel() { // the shared selection on every [data-i] element, plus the connected-pair lines of the profile plot
+    K.select.apply(root);
+    const s = K.select.get();
+    root.querySelectorAll('[data-pl]').forEach((el) => el.classList.toggle('mp-sel', s.has(+el.getAttribute('data-pl'))));
+  }
+  K.select.on(() => { applySel(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'y1', 'y2', 'pairs', 'by', 'options', 'alpha', 'deming_ratio', 'limit_multiplier', 'equivalence_margin', 'effect_interval'];
+  const SERVER_OPTS = ['bland_altman', 'ba_percent', 'passing_bablok', 'deming', 'scatter'];
+  const FALSE_KEYS = ['diffplot', 'wilcoxon', 'sign', 'band', 'assumptions', 'effects'];
+  const LINE_COLORS = { ols: '#d55e00', pb: '#009e73', deming: '#2f6189' };
+
+  // ---------- small helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const lvl = (l) => `${sg(100 * l, 4)}%`;
+  const options = () => (Array.isArray(spec.options) ? spec.options : []);
+  const optOn = (id) => options().includes(id);
+  const baOn = () => optOn('bland_altman') || optOn('ba_percent');
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function toggleOpt(id, extra = {}, serverSide = true) {
+    const cur = options(); const nxt = cur.includes(id) ? cur.filter((v) => v !== id) : [...cur, id];
+    if (serverSide) rerun({ options: nxt, ...extra }, { keepView: true }); else { spec = { ...spec, options: nxt, ...extra }; draw(true, true); }
+  }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false) a[k] = s[k];
+    if (s.assumptions === false) a.assumptions = false;
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  function pairList(s) { return Array.isArray(s.pairs) && s.pairs.length ? s.pairs : s.y1 && s.y2 ? [{ y1: s.y1, y2: s.y2 }] : []; }
+  function pushSpec() {
+    const s = { dataset: spec.dataset };
+    if (Array.isArray(spec.pairs) && spec.pairs.length) s.pairs = spec.pairs; else { s.y1 = spec.y1; s.y2 = spec.y2; }
+    if (spec.by) s.by = spec.by;
+    if (Array.isArray(spec.options)) s.options = spec.options;
+    if (spec.alpha != null && spec.alpha !== 0.05) s.alpha = spec.alpha;
+    if (spec.deming_ratio != null && spec.deming_ratio !== 1) s.deming_ratio = spec.deming_ratio;
+    if (spec.limit_multiplier != null && spec.limit_multiplier !== 1.96) s.limit_multiplier = spec.limit_multiplier;
+    if (spec.equivalence_margin) s.equivalence_margin = spec.equivalence_margin;
+    if (spec.eq_open) s.eq_open = true;
+    for (const k of FALSE_KEYS) if (spec[k] === false) s[k] = false;
+    const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) { for (const q of ['x', 'y']) if (v[q]) v[q] = v[q].map((n) => +n.toPrecision(7)); a[k] = v; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const firstGood = (sc) => (sc.reports || []).find((r) => !r.message);
+  function numbersFor(sc) {
+    const r = firstGood(sc); const n = { n: r.n, mean_difference: r.difference.mean_difference, correlation: r.difference.correlation, prob: r.difference.prob_t };
+    if (r.bland_altman && !r.bland_altman.message) { n.lower_limit = r.bland_altman.lower_limit; n.upper_limit = r.bland_altman.upper_limit; }
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  // One readable sentence for the model: which pairs, the headline numbers of the first report, options on, selection, filter.
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const r = firstGood(sc); if (!r) return 'Matched Pairs: no report.';
+    const d = r.difference; const parts = [];
+    parts.push(`Matched Pairs ${r.y2} - ${r.y1}${r.level != null ? ` [${sc.by} = ${r.level}]` : ''}, n ${d.n}: mean difference ${sg(d.mean_difference, 5)} (${lvl(d.level)} CI ${sg(d.lower, 4)} to ${sg(d.upper, 4)}), correlation ${sg(d.correlation, 4)}, t Ratio ${sg(d.t_ratio, 4)}, Prob > |t| ${pTxt(d.prob_t)}.`);
+    const b = r.bland_altman; if (b && !b.message) parts.push(`Bland-Altman limits ${sg(b.lower_limit, 4)} to ${sg(b.upper_limit, 4)}.`);
+    const pb = r.passing_bablok; if (pb && !pb.message) parts.push(`Passing-Bablok slope ${sg(pb.slope, 4)}, intercept ${sg(pb.intercept, 4)}.`);
+    const dm = r.deming; if (dm && !dm.message) parts.push(`Deming slope ${sg(dm.slope, 4)}, intercept ${sg(dm.intercept, 4)}.`);
+    const cau = (r.advice || []).filter((a) => a.level === 'caution').map((a) => a.text);
+    if (cau.length) parts.push(`Assumption checks (caution): ${cau.join(' ')}`);
+    if ((sc.reports || []).length > 1) parts.push(`${sc.reports.length} reports on screen.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc || !firstGood(sc)) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling matched_pairs on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); } // new data: old axis limits and row indexes no longer apply
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+  const flip = (k, dflt = true) => setView(k, !on(k, dflt));
+
+  // ---------- options menus ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'mp-menu' + (sub ? ' mp-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'mp-sep' })); continue; }
+      const row = h('div', { class: 'mp-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'mp-ck', text: it.checked ? '✓' : '' }), h('span', { class: 'mp-ml', text: it.label }), it.sub ? h('span', { class: 'mp-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop); // inside the report so it inherits the kit font
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  // The options button: a cyan pill with three dots (kit class sl-opts) at the right end of the header.
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'mp-has-menu');
+    const btn = h('button', { class: 'mp-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+  function mainMenu() {
+    const dr = spec.deming_ratio ?? 1; const a = spec.alpha ?? 0.05; const zl = spec.limit_multiplier ?? 1.96;
+    return [
+      mi('Plot Difference by Mean', on('diffplot'), () => flip('diffplot')),
+      mi('Confidence Band for the Mean', on('band'), () => flip('band')),
+      mi('Wilcoxon Signed Rank', on('wilcoxon'), () => flip('wilcoxon')),
+      mi('Sign Test', on('sign'), () => flip('sign')),
+      SEP,
+      { label: 'Bland-Altman Limits', sub: [mi('Absolute differences', optOn('bland_altman'), () => toggleOpt('bland_altman')), mi('Percentage differences', optOn('ba_percent'), () => toggleOpt('ba_percent')), SEP, mi('Limits at ± 1.96 SD', zl === 1.96, () => rerun({ limit_multiplier: undefined }, { keepView: true })), mi('Limits at ± 2 SD (Bland and Altman 1986)', zl === 2, () => rerun({ limit_multiplier: 2 }, { keepView: true }))] },
+      mi('Passing-Bablok Regression', optOn('passing_bablok'), () => toggleOpt('passing_bablok')),
+      { label: 'Deming Regression', sub: [0.25, 0.5, 1, 2, 4].map((q) => mi(`Error variance ratio ${q}`, optOn('deming') && dr === q, () => { const cur = options(); rerun({ options: cur.includes('deming') ? cur : [...cur, 'deming'], deming_ratio: q }, { keepView: true }); })).concat(optOn('deming') ? [SEP, mi('Remove Fit', false, () => toggleOpt('deming'))] : []) },
+      mi('Scatterplot (Y2 by Y1)', optOn('scatter'), () => toggleOpt('scatter')),
+      mi('Paired Profile Plot', optOn('pairs_plot'), () => toggleOpt('pairs_plot', {}, false)),
+      SEP,
+      { label: 'Set Alpha Level', sub: [0.1, 0.05, 0.01, 0.001].map((q) => mi(String(q), a === q, () => rerun({ alpha: q }, { keepView: true }))) },
+      SEP,
+      mi('Assumptions', on('assumptions'), () => rerun({ assumptions: on('assumptions') ? false : undefined }, { keepView: true })),
+      mi('Effect Size (d_z)', on('effects'), () => flip('effects')),
+      mi('Equivalence Test...', !!(spec.eq_open || spec.equivalence_margin), () => (spec.eq_open || spec.equivalence_margin ? rerun({ equivalence_margin: undefined, eq_open: undefined }, { keepView: true }) : setView('eq_open', true))),
+    ];
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const pl = pairList(spec);
+    const roles = h('span', { class: 'mp-roles' }, 'Y, Paired Responses: ', h('b', null, pl.map((p) => `${p.y1}, ${p.y2}`).join('; ')), spec.by ? [' By: ', h('b', null, spec.by)] : null);
+    const line1 = h('div', { class: 'mp-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'mp-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Do these two measurements agree well enough to be used interchangeably?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'mp-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    const pl = pairList(spec);
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Paired Responses', multiple: true }, { key: 'by', label: 'By' }], values: { y: pl.flatMap((p) => [p.y1, p.y2]), by: spec.by ? [spec.by] : [] },
+      onOk: (v) => {
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        const ys = v.y.filter((n) => cont.has(n));
+        if (ys.length < 2 || ys.length % 2) { notice = 'Choose an even number of continuous columns for Y, Paired Responses: they are paired in order (first with second, third with fourth).'; draw(false, false); return; }
+        const prs = []; for (let i = 0; i < ys.length; i += 2) prs.push({ y1: ys[i], y2: ys[i + 1] });
+        launchOpen = false;
+        rerun(prs.length === 1 ? { y1: prs[0].y1, y2: prs[0].y2, pairs: undefined, by: v.by[0] || undefined } : { pairs: prs, y1: undefined, y2: undefined, by: v.by[0] || undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 520, PH = 340; const M = { l: 62, r: 16, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key) => { if (!axStates.has(key)) axStates.set(key, K.axes.state(spec.axes && spec.axes[key])); return axStates.get(key); };
+  function frame(svg) { svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'mp-frame' })); }
+  function sized(svg) { svg.setAttribute('class', 'sl-svg mp-plot'); svg.removeAttribute('height'); return svg; }
+  function clipTo(svg, id) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id });
+    cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+  }
+  // Math.min(...a) throws a RangeError on arrays of about 100,000 values (the spread becomes arguments); these loops do not.
+  const arrMin = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; }, arrMax = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; };
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = arrMin(p), hi = arrMax(p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.2, hi * 1.2]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function finite(a) { return a.filter((v) => Number.isFinite(v)); }
+  // Scales honoring the interactive axes state: user domain if set, linear or log per the Axis Settings dialog.
+  function makeScale(ax, axis, values, range, extra = []) {
+    const all = finite(values.concat(extra)); let log = ax.isLog(axis);
+    const auto = log ? autoLog(all) : S.pad([arrMin(all), arrMax(all)]);
+    const dom = ax.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  // One svg per plot; repaint() redraws its contents in place (a pan drag keeps pointer capture on the element).
+  function interactivePlot(key, paint) {
+    const ax = axFor(key); const svg = sized(S.create(PW, PH));
+    const opts = { plot: PRECT(), state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts, ax); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => { // a click that ends an axis drag, or a double-click on an axis, must not clear the selection
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    paint(svg, opts, ax); // first, so opts.plot, opts.x and opts.y exist when the handlers bind
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    return svg;
+  }
+  function dot(g, cx, cy, i, tip) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r: 2.8, class: 'sl-pt', 'data-i': i }); const t = S.el('title'); t.textContent = tip; c.append(t); g.append(c);
+  }
+  const hline = (g, sy, v, x0, x1, cls) => { if (!Number.isFinite(v)) return null; const l = S.el('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), class: cls }); g.append(l); return l; };
+  function yBand(g, sy, lo, hi, x0, x1, cls) {
+    if (![lo, hi].every(Number.isFinite)) return null;
+    const a = sy(hi), b = sy(lo); const r = S.el('rect', { x: x0, y: Math.min(a, b), width: x1 - x0, height: Math.abs(b - a), class: cls }); g.append(r); return r;
+  }
+
+  // ---------- Difference by Mean (Tukey mean-difference plot) and the Bland-Altman variants ----------
+  // cfg: { x, y, row, xlab, ylab, mean (line), band [lo, hi] (confidence band for the mean), ba (limits object or null), unit }
+  function paintDiff(svg, opts, ax, cfg) {
+    svg.replaceChildren(); const ba = cfg.ba && !cfg.ba.message ? cfg.ba : null; M.r = ba ? 74 : 16; opts.plot = PRECT();
+    const ex = [0, cfg.band ? cfg.band[0] : NaN, cfg.band ? cfg.band[1] : NaN];
+    if (ba) ex.push(ba.lower_limit_lower, ba.upper_limit_upper);
+    const sx = makeScale(ax, 'x', cfg.x, [M.l, PW - M.r]), sy = makeScale(ax, 'y', cfg.y, [PH - M.b, M.t], ex);
+    frame(svg); clipTo(svg, 'mp-clip-' + cfg.key); const g = S.el('g', { 'clip-path': `url(#mp-clip-${cfg.key})` }); svg.append(g);
+    const x0 = M.l, x1 = PW - M.r;
+    if (ba) { yBand(g, sy, ba.lower_limit_lower, ba.lower_limit_upper, x0, x1, 'mp-loaband'); yBand(g, sy, ba.upper_limit_lower, ba.upper_limit_upper, x0, x1, 'mp-loaband'); }
+    if (cfg.band && on('band')) { yBand(g, sy, cfg.band[0], cfg.band[1], x0, x1, 'sl-band'); for (const v of cfg.band) hline(g, sy, v, x0, x1, 'sl-fit-ci'); }
+    hline(g, sy, 0, x0, x1, 'mp-zero');
+    hline(g, sy, cfg.mean, x0, x1, 'sl-fit');
+    if (ba) { hline(g, sy, ba.lower_limit, x0, x1, 'mp-loa'); hline(g, sy, ba.upper_limit, x0, x1, 'mp-loa'); }
+    cfg.x.forEach((x, k) => dot(g, sx(x), sy(cfg.y[k]), cfg.row[k], `Row ${cfg.row[k] + 1}: mean ${sg(x, 6)}, difference ${sg(cfg.y[k], 6)}${cfg.unit || ''}`));
+    S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: cfg.xlab }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: cfg.ylab });
+    if (ba) { // labels at the right edge of the plot
+      const lab = (v, t) => { if (!Number.isFinite(sy(v))) return; const e = S.el('text', { x: PW - M.r + 4, y: sy(v) + 3.5, 'text-anchor': 'start', class: 'mp-lbl' }); e.textContent = t; svg.append(e); };
+      lab(ba.upper_limit, `+${+ba.z} SD ${sg(ba.upper_limit, 3)}`); lab(ba.bias, `bias ${sg(ba.bias, 3)}`); lab(ba.lower_limit, `-${+ba.z} SD ${sg(ba.lower_limit, 3)}`);
+    }
+    opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: cfg.xlab, y: cfg.ylab }; opts.points = () => cfg.x.map((x, k) => ({ i: cfg.row[k], x: sx(x), y: sy(cfg.y[k]) }));
+  }
+  function diffPlot(key, r) {
+    const P = r.points; const baA = r.bland_altman && !r.bland_altman.message && optOn('bland_altman') ? r.bland_altman : null;
+    return interactivePlot(key, (svg, opts, ax) => paintDiff(svg, opts, ax, { key, x: P.mean, y: P.diff, row: P.row, xlab: `(${r.y1} + ${r.y2}) / 2`, ylab: `${r.y2} - ${r.y1}`, mean: r.plot.mean_diff, band: [r.plot.ci_lower, r.plot.ci_upper], ba: baA }));
+  }
+  function percentPlot(key, r) {
+    const b = r.bland_altman_percent; const P = b.points;
+    return interactivePlot(key, (svg, opts, ax) => paintDiff(svg, opts, ax, { key, x: P.mean, y: P.diff, row: P.row, xlab: `(${r.y1} + ${r.y2}) / 2`, ylab: `100 (${r.y2} - ${r.y1}) / mean (%)`, mean: b.bias, band: [b.bias_lower, b.bias_upper], ba: b, unit: '%' }));
+  }
+
+  // ---------- Scatterplot: Y2 by Y1 with the identity line and the fitted lines ----------
+  function lineEnds(a, b, dom) { return [[dom[0], a + b * dom[0]], [dom[1], a + b * dom[1]]]; }
+  function paintScatter(svg, opts, ax, key, r) {
+    svg.replaceChildren(); M.r = 16; opts.plot = PRECT(); const P = r.points; const all = P.y1.concat(P.y2);
+    const sx = makeScale(ax, 'x', P.y1, [M.l, PW - M.r], all), sy = makeScale(ax, 'y', P.y2, [PH - M.b, M.t], all);
+    frame(svg); clipTo(svg, 'mp-clip-' + key); const g = S.el('g', { 'clip-path': `url(#mp-clip-${key})` }); svg.append(g);
+    const seg = (a, b, cls, color) => {
+      if (![a, b].every(Number.isFinite)) return; const dom = sx.domain; const [p, q] = lineEnds(a, b, dom);
+      const l = S.el('line', { x1: sx(p[0]), y1: sy(p[1]), x2: sx(q[0]), y2: sy(q[1]), class: cls }); if (color) l.style.stroke = color; g.append(l);
+    };
+    seg(0, 1, 'mp-ident');
+    const ols = r.scatter && r.scatter.ols && !r.scatter.ols.message ? r.scatter.ols : null; if (ols) seg(ols.intercept, ols.slope, 'sl-fit', LINE_COLORS.ols);
+    const pb = r.passing_bablok; if (optOn('passing_bablok') && pb && !pb.message) seg(pb.intercept, pb.slope, 'sl-fit', LINE_COLORS.pb);
+    const dm = r.deming; if (optOn('deming') && dm && !dm.message) seg(dm.intercept, dm.slope, 'sl-fit', LINE_COLORS.deming);
+    P.y1.forEach((x, k) => dot(g, sx(x), sy(P.y2[k]), P.row[k], `Row ${P.row[k] + 1}: ${r.y1} = ${sg(x, 6)}, ${r.y2} = ${sg(P.y2[k], 6)}`));
+    S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: r.y1 }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: r.y2 });
+    opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: r.y1, y: r.y2 }; opts.points = () => P.y1.map((x, k) => ({ i: P.row[k], x: sx(x), y: sy(P.y2[k]) }));
+  }
+  function scatterLegend(r) {
+    const item = (color, text, dash) => { const sw = h('span', { class: 'mp-swatch' }); sw.style.borderTopColor = color; if (dash) sw.style.borderTopStyle = 'dashed'; return h('span', { class: 'item' }, sw, text); };
+    const out = [item('#888', 'Identity (Y2 = Y1)', true)];
+    const ols = r.scatter && r.scatter.ols; if (ols && !ols.message) out.push(item(LINE_COLORS.ols, `Least squares: ${sg(ols.intercept, 4)} + ${sg(ols.slope, 4)} Y1`));
+    const pb = r.passing_bablok; if (optOn('passing_bablok') && pb && !pb.message) out.push(item(LINE_COLORS.pb, `Passing-Bablok: ${sg(pb.intercept, 4)} + ${sg(pb.slope, 4)} Y1`));
+    const dm = r.deming; if (optOn('deming') && dm && !dm.message) out.push(item(LINE_COLORS.deming, `Deming (ratio ${sg(dm.ratio, 3)}): ${sg(dm.intercept, 4)} + ${sg(dm.slope, 4)} Y1`));
+    return h('div', { class: 'mp-legend' }, ...out);
+  }
+
+  // ---------- Paired profile plot: each row's Y1 joined to its Y2 ----------
+  function paintPairs(svg, opts, ax, key, r) {
+    svg.replaceChildren(); M.r = 16; opts.plot = PRECT(); const P = r.points;
+    const sy = makeScale(ax, 'y', P.y1.concat(P.y2), [PH - M.b, M.t]); const sx = S.linear([-0.3, 1.3], [M.l, PW - M.r]);
+    frame(svg); clipTo(svg, 'mp-clip-' + key); const g = S.el('g', { 'clip-path': `url(#mp-clip-${key})` }); svg.append(g);
+    P.y1.forEach((a, k) => {
+      const b = P.y2[k]; if (![a, b].every(Number.isFinite)) return;
+      g.append(S.el('line', { x1: sx(0), y1: sy(a), x2: sx(1), y2: sy(b), class: 'mp-pair' + (b > a ? ' mp-up' : ''), 'data-pl': P.row[k] }));
+    });
+    P.y1.forEach((a, k) => { dot(g, sx(0), sy(a), P.row[k], `Row ${P.row[k] + 1}: ${r.y1} = ${sg(a, 6)}, ${r.y2} = ${sg(P.y2[k], 6)}`); });
+    P.y2.forEach((b, k) => { dot(g, sx(1), sy(b), P.row[k], `Row ${P.row[k] + 1}: ${r.y1} = ${sg(P.y1[k], 6)}, ${r.y2} = ${sg(b, 6)}`); });
+    S.axisX(svg, sx, PH - M.b, { ticks: [0, 1], format: (v) => (v === 0 ? r.y1 : r.y2), label: '' }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: 'Measurement' });
+    opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] }; delete opts.x; K.axes.decorate(svg, ax, { y: sy }, opts.plot);
+    opts.labels = { y: 'Measurement' };
+    opts.points = () => P.y1.map((a, k) => ({ i: P.row[k], x: sx(0), y: sy(a) })).concat(P.y2.map((b, k) => ({ i: P.row[k], x: sx(1), y: sy(b) })));
+  }
+
+  // ---------- tables ----------
+  const ciCols = (lvlTxt, withSe = true) => [{ key: 'k', label: '', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: fmt.best }, ...(withSe ? [{ key: 'se', label: 'Std Error', align: 'num', fmt: (v) => (v == null ? '' : fmt.best(v)) }] : []),
+    { key: 'lo', label: `Lower ${lvlTxt}`, align: 'num', fmt: fmt.best }, { key: 'hi', label: `Upper ${lvlTxt}`, align: 'num', fmt: fmt.best }];
+  function differenceTables(r) {
+    const d = r.difference; const L = lvl(d.level);
+    const left = K.kv([[r.y2, fmt.best(d.mean_y2)], [r.y1, fmt.best(d.mean_y1)], ['Mean Difference', fmt.best(d.mean_difference)], ['Std Error', fmt.best(d.std_error)],
+      [`Upper${L}`, fmt.best(d.upper)], [`Lower${L}`, fmt.best(d.lower)], ['N', fmt.int(d.n)], ['Correlation', fmt.best(d.correlation)]]);
+    const right = K.kv([['t-Ratio', d.t_ratio == null ? '' : fmt.best(d.t_ratio)], ['DF', fmt.int(d.df)], ['Prob > |t|', fmt.p(d.prob_t)], ['Prob > t', fmt.p(d.prob_gt)], ['Prob < t', fmt.p(d.prob_lt)]]);
+    const note = d.t_ratio == null && d.std_error === 0 ? h('div', { class: 'mp-note', text: d.mean_difference === 0 ? 'Every difference is zero: the t test is not defined.' : 'Every difference is the same value: the standard error is 0 and the t test is not defined.' }) : null;
+    return h('div', null, h('div', { class: 'mp-cols' }, left, right), note);
+  }
+  function rankTests(r) {
+    const kids = [];
+    if (on('wilcoxon')) {
+      const w = r.signed_rank;
+      kids.push(withMenu(K.node('Wilcoxon Signed Rank', w.message ? h('div', { class: 'mp-note', text: w.message }) : [K.kv([['Test Statistic S', fmt.best(w.statistic)], ['Prob > |S|', fmt.p(w.prob_two)], ['Prob > S', fmt.p(w.prob_gt)], ['Prob < S', fmt.p(w.prob_lt)], ['N (nonzero differences)', fmt.int(w.n)]]),
+        h('div', { class: 'mp-note', text: w.exact ? 'Exact p-values.' : 'Normal approximation with continuity correction (ties or n of 50 or more).' })]), () => [mi('Remove', false, () => setView('wilcoxon', false))]));
+    }
+    if (on('sign')) {
+      const s = r.sign_test;
+      kids.push(withMenu(K.node('Sign Test', s.message ? h('div', { class: 'mp-note', text: s.message }) : [K.kv([['M = (n+ - n-) / 2', fmt.best(s.m)], ['Positive differences (n+)', fmt.int(s.n_positive)], ['Negative differences (n-)', fmt.int(s.n_negative)], ['Zero differences (dropped)', fmt.int(s.n_zero)],
+        ['Prob >= |M|', fmt.p(s.prob_two)], ['Prob >= M', fmt.p(s.prob_gt)], ['Prob <= M', fmt.p(s.prob_lt)]]), h('div', { class: 'mp-note', text: 'Exact binomial test of the signs with probability 1/2.' })]), () => [mi('Remove', false, () => setView('sign', false))]));
+    }
+    return kids;
+  }
+  const rmItem = (id) => [mi('Remove', false, () => toggleOpt(id))];
+  function baNode(r, key) {
+    const b = r.bland_altman; if (!b) return null;
+    if (b.message) return K.node('Bland-Altman Limits', h('div', { class: 'mp-note', text: b.message }));
+    const L = lvl(b.level);
+    const t = K.table({ columns: ciCols(L), rows: [{ k: 'Bias (mean difference)', est: b.bias, se: b.bias_se, lo: b.bias_lower, hi: b.bias_upper },
+      { k: 'Lower limit of agreement', est: b.lower_limit, se: b.lower_se, lo: b.lower_limit_lower, hi: b.lower_limit_upper }, { k: 'Upper limit of agreement', est: b.upper_limit, se: b.upper_se, lo: b.upper_limit_lower, hi: b.upper_limit_upper }] });
+    const kids = [t, h('div', { class: 'mp-note', text: `Limits are bias ± ${+b.z} SD of the differences (SD ${sg(b.sd, 5)}, n ${b.n}). ${L} limits for the bias use SD / √n; for each limit, SD √(1/n + ${+b.z}² / (2(n-1))); both with t on n-1 DF (Bland and Altman 1986, 1999).` })];
+    return withMenu(K.node('Bland-Altman Limits', kids), () => rmItem('bland_altman'));
+  }
+  function baPercentNode(r) {
+    const b = r.bland_altman_percent; if (!b) return null;
+    if (b.message) return K.node('Bland-Altman Limits, Percentage Differences', h('div', { class: 'mp-note', text: b.message }));
+    const L = lvl(b.level);
+    const t = K.table({ columns: ciCols(L), rows: [{ k: 'Bias (%)', est: b.bias, se: b.bias_se, lo: b.bias_lower, hi: b.bias_upper },
+      { k: 'Lower limit of agreement (%)', est: b.lower_limit, se: b.lower_se, lo: b.lower_limit_lower, hi: b.lower_limit_upper }, { k: 'Upper limit of agreement (%)', est: b.upper_limit, se: b.upper_se, lo: b.upper_limit_lower, hi: b.upper_limit_upper }] });
+    return withMenu(K.node('Bland-Altman Limits, Percentage Differences', [t, h('div', { class: 'mp-note', text: `Limits are bias ± ${+b.z} SD. Each difference is divided by the pair's mean and multiplied by 100${b.n_dropped ? `; ${b.n_dropped} pair(s) with mean 0 left out` : ''}.` })]), () => rmItem('ba_percent'));
+  }
+  function regNode(title, id, p, rows, notes, withSe = true) {
+    if (!p) return null;
+    if (p.message) return withMenu(K.node(title, h('div', { class: 'mp-note', text: p.message })), () => rmItem(id));
+    return withMenu(K.node(title, [K.table({ columns: ciCols(lvl(p.level), withSe), rows }), ...notes]), () => rmItem(id));
+  }
+  function pbNode(r) {
+    const p = r.passing_bablok;
+    const verdict = p && !p.message ? h('div', { class: 'mp-note', text: `${p.slope_includes_1 ? 'The slope interval contains 1: no proportional difference.' : 'The slope interval excludes 1: proportional difference between the methods.'} ${p.intercept_includes_0 ? 'The intercept interval contains 0: no constant difference.' : 'The intercept interval excludes 0: constant difference between the methods.'}` }) : null;
+    return regNode('Passing-Bablok Regression', 'passing_bablok', p, p && !p.message ? [{ k: 'Intercept', est: p.intercept, se: null, lo: p.intercept_lower, hi: p.intercept_upper }, { k: 'Slope', est: p.slope, se: null, lo: p.slope_lower, hi: p.slope_upper }] : [],
+      p && !p.message ? [verdict, h('div', { class: 'mp-note', text: `${r.y2} = intercept + slope × ${r.y1}. ${p.n_slopes} pairwise slopes, K = ${p.k} below -1 (the median is shifted by K); limits from the ranked slopes (Passing and Bablok 1983)${p.ci_clamped ? '; the rank limits were clamped to the smallest or largest slope (few pairs)' : ''}. The cusum linearity test is not run.` })] : [], false);
+  }
+  function demingNode(r) {
+    const p = r.deming;
+    return regNode('Deming Regression', 'deming', p, p && !p.message ? [{ k: 'Intercept', est: p.intercept, se: p.intercept_se, lo: p.intercept_lower, hi: p.intercept_upper }, { k: 'Slope', est: p.slope, se: p.slope_se, lo: p.slope_lower, hi: p.slope_upper }] : [],
+      p && !p.message ? [h('div', { class: 'mp-note', text: `Error variance ratio (Y2 over Y1) ${sg(p.ratio, 4)}; 1 is the orthogonal fit. Standard errors by jackknife, limits from t on n-2 DF.${p.slope_includes_1 ? '' : ' The slope interval excludes 1.'}` })] : []);
+  }
+  function olsNode(r) {
+    const o = r.scatter && r.scatter.ols; if (!o) return null;
+    if (o.message) return h('div', { class: 'mp-note', text: o.message });
+    return K.table({ columns: ciCols(lvl(r.difference.level)), rows: [{ k: 'Intercept', est: o.intercept, se: o.intercept_se, lo: o.intercept_lower, hi: o.intercept_upper }, { k: 'Slope', est: o.slope, se: o.slope_se, lo: o.slope_lower, hi: o.slope_upper }] });
+  }
+
+  // ---------- one report ----------
+  // ---------- Assumptions, effect size, equivalence (server/r/op_assumptions.R; node and interval plot from ui/kit-x-assumptions.js) ----------
+  const A = () => K.assumptions;
+  function assumptionsNode(r) {
+    const a = r.assumptions; if (!a || !r.advice || !A()) return null;
+    const f = [];
+    if (a.normality) f.push(['Shapiro-Wilk, differences', `W ${sg(a.normality.w, 4)} (n ${a.normality.n})`, a.normality.p]);
+    const pb = a.proportional_bias;
+    if (pb) f.push(['Difference on mean, slope', `${sg(pb.slope, 4)} (${lvl(pb.level)} CI ${sg(pb.lower, 3)} to ${sg(pb.upper, 3)})`, pb.prob_t ?? null]);
+    return A().node(r.advice, f, { adviceOpts: { onOption: (id) => toggleOpt(id), isOn: (id) => optOn(id) },
+      foot: 'Shapiro-Wilk: Royston (1995). Proportional bias: regression of the difference on the mean of the pair (Bland and Altman 1986, 1999). The advice follows fixed rules and never changes a test by itself.' });
+  }
+  function effectNode(r) {
+    const e = r.effect_size; if (!e || !on('effects')) return null;
+    if (e.message) return K.node('Effect Size', h('div', { class: 'mp-note', text: e.message + '.' }));
+    const rows = [['d_z (mean difference / SD of differences)', fmt.best(e.d_z)], [`${lvl(e.level)} CI`, `${sg(e.lower, 4)} to ${sg(e.upper, 4)}`]];
+    if (e.g_z != null) rows.push(["Hedges' g_z", `${sg(e.g_z, 4)} (${sg(e.g_lower, 3)} to ${sg(e.g_upper, 3)})`]);
+    const em = h('select', { 'aria-label': 'Interval method for d_z and g_z' }, h('option', { value: 'noncentral_t', text: 'Noncentral t' }), h('option', { value: 'normal', text: 'Normal approximation' })); em.value = e.interval_method === 'normal' ? 'normal' : 'noncentral_t';
+    em.addEventListener('change', () => rerun({ effect_interval: em.value === 'normal' ? 'normal' : undefined }, { keepView: true }));
+    const emBar = h('div', { class: 'mp-bar' }, h('label', null, 'Interval method ', em));
+    return K.node('Effect Size', [K.kv(rows), h('div', { class: 'mp-note', text: "d_z standardizes the mean difference by the SD of the differences, so it depends on how the pairs were formed. g_z applies Hedges' (1981) bias correction. " + (e.interval_method === 'normal' ? "The intervals are large-sample normal approximations (Hedges and Olkin 1985), too narrow for very small n." : "The intervals invert the noncentral t distribution (Steiger and Fouladi 1997; Cumming and Finch 2001); those for g_z are J times those for d_z.") }), emBar]);
+  }
+  function equivalenceNode(r) {
+    const q = r.equivalence; if (!q && !spec.eq_open) return null;
+    const inp = h('input', { type: 'number', step: 'any', min: '0', value: spec.equivalence_margin ?? '', placeholder: 'margin', 'aria-label': 'Equivalence margin in the units of the measurement', style: { width: '90px' } });
+    const go = () => { const v = parseFloat(inp.value); if (!(v > 0)) { notice = 'Enter an equivalence margin above 0 (in the units of the measurement).'; draw(false, false); return; } rerun({ equivalence_margin: v, eq_open: true }, { keepView: true }); };
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(); });
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: 'Run' }); btn.addEventListener('click', go);
+    const kids = [h('div', { class: 'mp-bar' }, h('label', null, 'Equivalence margin (+/- units of the measurement) ', inp), btn)];
+    if (q) {
+      const L = sg(100 * q.ci_level, 3);
+      kids.push(A().equivalencePlot([{ label: `${r.y2} - ${r.y1}`, difference: q.difference, lower: q.lower, upper: q.upper, equivalent: q.equivalent, p: q.p }], { margin: q.margin, xlabel: `Mean difference (${r.y2} - ${r.y1})`, ciLabel: `${L}% interval` }));
+      kids.push(K.kv([['Mean Difference', fmt.best(q.difference)], ['Std Error', fmt.best(q.std_error)], [`Lower ${L}%`, fmt.best(q.lower)], [`Upper ${L}%`, fmt.best(q.upper)], ['Margin', `+/-${fmt.best(q.margin)}`],
+        ['p (difference > -margin)', fmt.p(q.p_lower)], ['p (difference < +margin)', fmt.p(q.p_upper)], ['TOST p', fmt.p(q.p)], ['Result', q.equivalent ? 'Equivalent' : 'Not shown equivalent']]));
+      kids.push(h('div', { class: 'mp-note', text: `Two one-sided paired t tests (Schuirmann 1987) at alpha ${q.alpha}. Equivalent when both p-values are below alpha, that is, when the ${L}% interval of the mean difference lies inside the margins. The margin is your scientific choice, not a statistical one.` }));
+    }
+    return K.node('Equivalence Test', kids);
+  }
+  function reportNode(sc, r, idx) {
+    const title = `Matched Pairs: ${r.y2} - ${r.y1}${r.level != null ? ` (${sc.by} = ${r.level})` : ''}`;
+    if (r.message) return withMenu(K.node(title, h('div', { class: 'mp-note', text: `${r.message}. ${r.n_rows} rows in this group.` })), mainMenu);
+    const kids = []; const k = (s) => `${idx}-${s}`;
+    if (on('diffplot')) kids.push(K.node(`Difference: ${r.y2} - ${r.y1} by Mean`, [diffPlot(k('diff'), r), h('div', { class: 'mp-note', text: `Mean difference ${sg(r.plot.mean_diff, 5)} (red line) with its ${lvl(r.difference.level)} confidence interval ${sg(r.plot.ci_lower, 4)} to ${sg(r.plot.ci_upper, 4)}; the gray line at 0 is no difference.` })]));
+    kids.push(differenceTables(r));
+    kids.push(...rankTests(r));
+    if (on('assumptions')) { const an = assumptionsNode(r); if (an) kids.push(an); }
+    { const en = effectNode(r); if (en) kids.push(en); }
+    { const qn = equivalenceNode(r); if (qn) kids.push(qn); }
+    if (optOn('bland_altman') || optOn('ba_percent')) {
+      const b = baNode(r, k('ba')); if (optOn('bland_altman') && b) kids.push(b);
+      if (optOn('ba_percent') && r.bland_altman_percent && !r.bland_altman_percent.message) kids.push(K.node('Bland-Altman Plot, Percentage Differences', percentPlot(k('pct'), r)));
+      const bp = optOn('ba_percent') ? baPercentNode(r) : null; if (bp) kids.push(bp);
+    }
+    if (optOn('scatter') && r.scatter) kids.push(K.node(`Scatterplot: ${r.y2} by ${r.y1}`, [interactivePlot(k('sc'), (svg, opts, ax) => paintScatter(svg, opts, ax, k('sc'), r)), scatterLegend(r), olsNode(r)].filter(Boolean)));
+    if (optOn('pairs_plot')) kids.push(K.node('Paired Profile Plot', interactivePlot(k('pp'), (svg, opts, ax) => paintPairs(svg, opts, ax, k('pp'), r))));
+    if (optOn('passing_bablok')) { const n = pbNode(r); if (n) kids.push(n); }
+    if (optOn('deming')) { const n = demingNode(r); if (n) kids.push(n); }
+    return withMenu(K.node(title, kids), mainMenu);
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    // The linked data table: rows select with the plots; Keep/Exclude selected becomes a row subset in the filter.
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'mp-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu();
+    const reports = sc.reports.map((r, i) => reportNode(sc, r, i));
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'mp-notice', text: notice })] : []),
+      h('div', { class: 'mp-layout' }, sidePanel(), h('div', { class: 'mp-report' }, reports)));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Matched Pairs · ${sc.reports.length} report${sc.reports.length === 1 ? '' : 's'}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'mp-notice', text: sc.error })); ctx?.status('Matched Pairs: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter and selection
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    openMenuAt: (title) => { const n = [...document.querySelectorAll('.mp-has-menu')].find((e) => e.querySelector('.sl-title').textContent.startsWith(title || 'Matched Pairs')) || document.querySelector('.mp-has-menu'); n?.querySelector('.mp-rt').click(); } };
+  ctx = await K.connect({
+    toolName: 'matched_pairs',
+    onInput: () => ctx?.status('Running matched_pairs…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

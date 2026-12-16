@@ -1,0 +1,189 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "Ktrans L-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "ktrans_l",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Ktrans S-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "ktrans_s",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Kep L-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "kep_l",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Kep S-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "kep_s",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Ve L-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "ve_l",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Ve S-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "ve_s",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Vp L-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "vp_l",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    },
+    {
+      "label": "Vp S-ROI",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "vp_s",
+        "x": "hif1a",
+        "options": [
+          "wilcoxon",
+          "means_sd"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "p": "rank_sums.two_sample.prob",
+        "z": "rank_sums.two_sample.z",
+        "mean_low": "means_sd[level=low].mean",
+        "sd_low": "means_sd[level=low].std_dev",
+        "mean_high": "means_sd[level=high].mean",
+        "sd_high": "means_sd[level=high].std_dev",
+        "n_low": "means_sd[level=low].n",
+        "n_high": "means_sd[level=high].n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "matched_pairs",
+      "args": { "y1": "mini1", "y2": "wright1", "options": ["bland_altman"], "assumptions": false },
+      "extract": {
+        "bias": "reports.0.bland_altman.bias",
+        "sd_diff": "reports.0.bland_altman.sd",
+        "se_bias": "reports.0.bland_altman.bias_se",
+        "bias_lower": "reports.0.bland_altman.bias_lower",
+        "bias_upper": "reports.0.bland_altman.bias_upper",
+        "loa_lower": "reports.0.bland_altman.lower_limit",
+        "loa_upper": "reports.0.bland_altman.upper_limit",
+        "se_loa": "reports.0.bland_altman.lower_se",
+        "loa_lower_lo": "reports.0.bland_altman.lower_limit_lower",
+        "loa_lower_hi": "reports.0.bland_altman.lower_limit_upper",
+        "loa_upper_lo": "reports.0.bland_altman.upper_limit_lower",
+        "loa_upper_hi": "reports.0.bland_altman.upper_limit_upper",
+        "r": "reports.0.difference.correlation",
+        "z_used": "reports.0.bland_altman.z"
+      }
+    },
+    {
+      "label": "limits at 2 SD",
+      "tool": "matched_pairs",
+      "args": { "y1": "mini1", "y2": "wright1", "options": ["bland_altman"], "assumptions": false, "limit_multiplier": 2 },
+      "extract": {
+        "bias": "reports.0.bland_altman.bias",
+        "sd_diff": "reports.0.bland_altman.sd",
+        "se_bias": "reports.0.bland_altman.bias_se",
+        "bias_lower": "reports.0.bland_altman.bias_lower",
+        "bias_upper": "reports.0.bland_altman.bias_upper",
+        "loa_lower": "reports.0.bland_altman.lower_limit",
+        "loa_upper": "reports.0.bland_altman.upper_limit",
+        "se_loa": "reports.0.bland_altman.lower_se",
+        "loa_lower_lo": "reports.0.bland_altman.lower_limit_lower",
+        "loa_lower_hi": "reports.0.bland_altman.lower_limit_upper",
+        "loa_upper_lo": "reports.0.bland_altman.upper_limit_lower",
+        "loa_upper_hi": "reports.0.bland_altman.upper_limit_upper",
+        "r": "reports.0.difference.correlation",
+        "z_used": "reports.0.bland_altman.z"
+      }
+    }
+  ]
+}

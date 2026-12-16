@@ -1,0 +1,13 @@
+efron stage 2.0795 (1.1886, 3.6380) 
+efron cycles 0.1183 (0.0659, 0.2123) 
+breslow stage 2.0523 (1.1729, 3.5909) 
+breslow cycles 0.1268 (0.0704, 0.2282) 
+Call:
+survdiff(formula = Surv(os_months, event_died_or_ltfu) ~ aaipi, 
+    data = d)
+
+                 N Observed Expected (O-E)^2/E (O-E)^2/V
+aaipi=high risk 86       46    41.77     0.429      2.47
+aaipi=low risk  16        5     9.23     1.939      2.47
+
+ Chisq= 2.5  on 1 degrees of freedom, p= 0.1 

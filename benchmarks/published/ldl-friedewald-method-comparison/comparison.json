@@ -1,0 +1,470 @@
+{
+  "id": "ldl-friedewald-method-comparison",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 28,
+    "matched": 3,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 25
+  },
+  "convention": null,
+  "note": "Not reproduced, 3 of 28 values match (the same 3 as in the first run). The deposit has all 1301 results; the paper excluded 54 by \"the Tukey test\" on an unnamed variable, and the deposit does not mark them, so the analyzed rows cannot be rebuilt (N 1301 against 1247; the reading named in advance, Tukey fences on triglycerides, removes 78, not 54). Values are close: for TG < 1.7 the Friedewald Passing-Bablok intercept and slope match (-0.161, 0.965); the other values differ, from 0.001 (Martin-Hopkins slope, TG < 1.7) up to 2.6 percentage points (Friedewald bias, TG >= 1.7). Since 2026-11-12 the overall Passing-Bablok fit runs (limit raised from 1000 to 3000 pairs): on all 1301 rows the Friedewald line is -0.196 + 0.963x against -0.201 + 0.966x printed (not equal at the printed precision); on the 1223 rows left by the Tukey-fence reading it is -0.18 + 0.960x. The paper's 1247-row subset still cannot be rebuilt.",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 3,
+    "published_values": 28,
+    "note": "First run, before the Passing-Bablok limit was raised: 3 of 28 matched; the overall Passing-Bablok fit (n = 1301) was refused with a message (limit 1000 pairs), so its intercept, slope and correlation were empty."
+  },
+  "values": [
+    {
+      "key": "n",
+      "label": "N analyzed",
+      "printed": "1247",
+      "location": "Abstract and Statistical analysis",
+      "stemleaf": 1301,
+      "stemleaf_at_printed_precision": 1301,
+      "match": false,
+      "other_readings": {
+        "Friedewald overall PB | reading: Tukey fences on TG": {
+          "stemleaf": 1223,
+          "at_printed_precision": 1223,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_intercept",
+      "label": "PB intercept, Friedewald vs measured, all",
+      "printed": "-0.201",
+      "location": "Results, before Fig 1",
+      "stemleaf": -0.196199701937404,
+      "stemleaf_at_printed_precision": -0.196,
+      "match": false,
+      "other_readings": {
+        "Friedewald overall PB | reading: Tukey fences on TG": {
+          "stemleaf": -0.179696969696964,
+          "at_printed_precision": -0.18,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_slope",
+      "label": "PB slope, Friedewald vs measured, all",
+      "printed": "0.966",
+      "location": "Results, before Fig 1",
+      "stemleaf": 0.962742175856929,
+      "stemleaf_at_printed_precision": 0.963,
+      "match": false,
+      "other_readings": {
+        "Friedewald overall PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.959595959595958,
+          "at_printed_precision": 0.96,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "r",
+      "label": "correlation r, all",
+      "printed": "0.952",
+      "location": "Results, before Fig 1",
+      "stemleaf": 0.966324183758039,
+      "stemleaf_at_printed_precision": 0.966,
+      "match": false,
+      "other_readings": {
+        "Friedewald overall PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.97187464368328,
+          "at_printed_precision": 0.972,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Friedewald, all",
+      "printed": "14.9",
+      "location": "Abstract",
+      "stemleaf": 15.6122028029415,
+      "stemleaf_at_printed_precision": 15.6,
+      "match": false,
+      "other_readings": {
+        "Friedewald overall bias | reading: Tukey fences on TG": {
+          "stemleaf": 13.4177853870769,
+          "at_printed_precision": 13.4,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Martin-Hopkins, all",
+      "printed": "10.9",
+      "location": "Abstract",
+      "stemleaf": 10.0339646117111,
+      "stemleaf_at_printed_precision": 10,
+      "match": false,
+      "other_readings": {
+        "Martin overall bias | reading: Tukey fences on TG": {
+          "stemleaf": 10.9467333640722,
+          "at_printed_precision": 10.9,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "n",
+      "label": "N, TG < 1.7",
+      "printed": "898",
+      "location": "Table 3",
+      "stemleaf": 926,
+      "stemleaf_at_printed_precision": 926,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 926,
+          "at_printed_precision": 926,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_intercept",
+      "label": "PB intercept, Friedewald, TG < 1.7",
+      "printed": "-0.161",
+      "location": "Table 3",
+      "stemleaf": -0.161348484848483,
+      "stemleaf_at_printed_precision": -0.161,
+      "match": true,
+      "other_readings": {
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": -0.161348484848483,
+          "at_printed_precision": -0.161,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "pb_slope",
+      "label": "PB slope, Friedewald, TG < 1.7",
+      "printed": "0.965",
+      "location": "Table 3",
+      "stemleaf": 0.965151515151514,
+      "stemleaf_at_printed_precision": 0.965,
+      "match": true,
+      "other_readings": {
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.965151515151514,
+          "at_printed_precision": 0.965,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Friedewald, TG < 1.7",
+      "printed": "12.3",
+      "location": "Table 3",
+      "stemleaf": 12.0727237459398,
+      "stemleaf_at_printed_precision": 12.1,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 12.0727237459398,
+          "at_printed_precision": 12.1,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_lo",
+      "label": "lower 95%",
+      "printed": "11.5",
+      "location": "Table 3",
+      "stemleaf": 11.3740474285202,
+      "stemleaf_at_printed_precision": 11.4,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 11.3740474285202,
+          "at_printed_precision": 11.4,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_hi",
+      "label": "upper 95%",
+      "printed": "13",
+      "location": "Table 3",
+      "stemleaf": 12.7714000633593,
+      "stemleaf_at_printed_precision": 13,
+      "match": true,
+      "other_readings": {
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 12.7714000633593,
+          "at_printed_precision": 13,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "pb_intercept",
+      "label": "PB intercept, Martin-Hopkins, TG < 1.7",
+      "printed": "-0.148",
+      "location": "Table 3",
+      "stemleaf": -0.14521719894122,
+      "stemleaf_at_printed_precision": -0.145,
+      "match": false,
+      "other_readings": {
+        "Martin TG < 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": -0.14521719894122,
+          "at_printed_precision": -0.145,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_slope",
+      "label": "PB slope, Martin-Hopkins, TG < 1.7",
+      "printed": "0.957",
+      "location": "Table 3",
+      "stemleaf": 0.955516127333222,
+      "stemleaf_at_printed_precision": 0.956,
+      "match": false,
+      "other_readings": {
+        "Martin TG < 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.955516127333222,
+          "at_printed_precision": 0.956,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Martin-Hopkins, TG < 1.7",
+      "printed": "12.6",
+      "location": "Table 3",
+      "stemleaf": 12.4428415585998,
+      "stemleaf_at_printed_precision": 12.4,
+      "match": false,
+      "other_readings": {
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 12.4428415585998,
+          "at_printed_precision": 12.4,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_lo",
+      "label": "lower 95%",
+      "printed": "11.9",
+      "location": "Table 3",
+      "stemleaf": 11.7449076614508,
+      "stemleaf_at_printed_precision": 11.7,
+      "match": false,
+      "other_readings": {
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 11.7449076614508,
+          "at_printed_precision": 11.7,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_hi",
+      "label": "upper 95%",
+      "printed": "13.3",
+      "location": "Table 3",
+      "stemleaf": 13.1407754557489,
+      "stemleaf_at_printed_precision": 13.1,
+      "match": false,
+      "other_readings": {
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 13.1407754557489,
+          "at_printed_precision": 13.1,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "n",
+      "label": "N, TG >= 1.7",
+      "printed": "349",
+      "location": "Table 3",
+      "stemleaf": 375,
+      "stemleaf_at_printed_precision": 375,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 297,
+          "at_printed_precision": 297,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_intercept",
+      "label": "PB intercept, Friedewald, TG >= 1.7",
+      "printed": "-0.448",
+      "location": "Table 3",
+      "stemleaf": -0.420831071913161,
+      "stemleaf_at_printed_precision": -0.421,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": -0.332472495657208,
+          "at_printed_precision": -0.332,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_slope",
+      "label": "PB slope, Friedewald, TG >= 1.7",
+      "printed": "1.012",
+      "location": "Table 3",
+      "stemleaf": 0.996268656716418,
+      "stemleaf_at_printed_precision": 0.996,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.978575564562825,
+          "at_printed_precision": 0.979,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Friedewald, TG >= 1.7",
+      "printed": "21.8",
+      "location": "Table 3",
+      "stemleaf": 24.3523564210311,
+      "stemleaf_at_printed_precision": 24.4,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 17.6114792580972,
+          "at_printed_precision": 17.6,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_lo",
+      "label": "lower 95%",
+      "printed": "19.9",
+      "location": "Table 3",
+      "stemleaf": 19.7576127199335,
+      "stemleaf_at_printed_precision": 19.8,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 16.1294481895726,
+          "at_printed_precision": 16.1,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_hi",
+      "label": "upper 95%",
+      "printed": "23.8",
+      "location": "Table 3",
+      "stemleaf": 28.9471001221286,
+      "stemleaf_at_printed_precision": 28.9,
+      "match": false,
+      "other_readings": {
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 19.0935103266218,
+          "at_printed_precision": 19.1,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_intercept",
+      "label": "PB intercept, Martin-Hopkins, TG >= 1.7",
+      "printed": "0.071",
+      "location": "Table 3",
+      "stemleaf": 0.113171178663584,
+      "stemleaf_at_printed_precision": 0.113,
+      "match": false,
+      "other_readings": {
+        "Martin TG >= 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.0683285249191226,
+          "at_printed_precision": 0.068,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pb_slope",
+      "label": "PB slope, Martin-Hopkins, TG >= 1.7",
+      "printed": "0.920",
+      "location": "Table 3",
+      "stemleaf": 0.904946736860054,
+      "stemleaf_at_printed_precision": 0.905,
+      "match": false,
+      "other_readings": {
+        "Martin TG >= 1.7 PB | reading: Tukey fences on TG": {
+          "stemleaf": 0.911823870155613,
+          "at_printed_precision": 0.912,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias",
+      "label": "mean % bias, Martin-Hopkins, TG >= 1.7",
+      "printed": "4.2",
+      "location": "Table 3",
+      "stemleaf": 4.08564447086061,
+      "stemleaf_at_printed_precision": 4.1,
+      "match": false,
+      "other_readings": {
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 6.28209973399619,
+          "at_printed_precision": 6.3,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_lo",
+      "label": "lower 95%",
+      "printed": "3.0",
+      "location": "Table 3",
+      "stemleaf": 2.78581524158373,
+      "stemleaf_at_printed_precision": 2.8,
+      "match": false,
+      "other_readings": {
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 5.21619932983931,
+          "at_printed_precision": 5.2,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "pct_bias_hi",
+      "label": "upper 95%",
+      "printed": "5.5",
+      "location": "Table 3",
+      "stemleaf": 5.38547370013749,
+      "stemleaf_at_printed_precision": 5.4,
+      "match": false,
+      "other_readings": {
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG": {
+          "stemleaf": 7.34800013815307,
+          "at_printed_precision": 7.3,
+          "match": false
+        }
+      }
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gene Set Enrichment</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.en-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 6px; font-size: 12px; }
+.en-bar label { display: inline-flex; gap: 4px; align-items: center; }
+.en-bar input[type=number] { width: 70px; font: inherit; padding: 1px 3px; }
+.en-bar select { font: inherit; }
+.en-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.en-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.en-plot { display: block; max-width: 100%; height: auto; }
+.en-frame { fill: #fff; stroke: #aab0ba; stroke-width: 1; shape-rendering: crispEdges; }
+.en-bar-pos { fill: #d55e00; } .en-bar-neg { fill: #2f6189; } .en-bar-ns { fill-opacity: .45; }
+.en-bar-rect { cursor: pointer; } .en-sel { stroke: #000; stroke-width: 1.5; }
+.en-run { fill: none; stroke: #2e7d32; stroke-width: 1.6; }
+.en-hit { stroke: #333; stroke-width: 1; } .en-hit-le { stroke: #d55e00; stroke-width: 1.2; }
+.en-zero { stroke: #999; stroke-dasharray: 3 3; fill: none; }
+.en-peak { stroke: #d55e00; stroke-dasharray: 4 3; fill: none; }
+.en-metric { fill: #bbb; }
+.en-tbl tbody tr { cursor: pointer; } .en-tbl tbody tr:hover td { background: #eaf6fd; } .en-tbl tbody tr.en-cur td { background: #cdebfa; }
+.en-tbl th.en-sort { cursor: pointer; }
+.en-scroll { overflow: auto; max-width: 100%; max-height: 380px; }
+.en-scroll thead th { position: sticky; top: 0; }
+</style>
+</head>
+<body>
+<div class="sl-report en">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null, last = null, spec = {}, notice = '', sortKey = 'rank', sortDesc = false, shown = 100, pushTimer = null;
+  const KEYS = ['dataset', 'feature', 'method', 'stat', 'flag', 'flag_values', 'threshold', 'direction', 'collection', 'set_names', 'set_pattern', 'sets', 'embedded', 'background', 'min_size', 'max_size', 'ignore_case', 'permutations', 'seed', 'weight', 'alpha', 'curve_set', 'top', 'filter'];
+  const sg = (x, d = 4) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-4) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const T = () => last.table;
+  const isORA = () => last.method === 'ora';
+
+  function args(s) { const a = {}; for (const k of KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '' && s[k] !== false) a[k] = s[k]; if (ctx && !ctx.standalone && a.collection) { delete a.sets; delete a.embedded; } return a; }
+  async function rerun(patch = {}) {
+    const next = { ...spec, ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === null) delete next[k];
+    ctx?.status('Calling enrichment…');
+    const go = async (s) => ctx.call({ ...args(s), ...(last?._filename ? { filename: last._filename } : {}) });
+    try {
+      let r = await go(next);
+      if ((r.isError || r.structuredContent?.error) && /not loaded/.test(r.structuredContent?.error || '') && next.sets) r = await ctx.call({ ...args({ ...next, collection: undefined }), ...(last?._filename ? { filename: last._filename } : {}) });
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || 'The server returned an error'; draw(false); return; }
+      spec = { ...sc._spec }; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false); return; } notice = 'Call failed: ' + (e && e.message); draw(false); }
+  }
+  function noteText() {
+    const sc = last; if (!sc) return 'Gene Set Enrichment: no result.'; const t = T(); const c = sc.counts;
+    const top = Array.from(t.rank.keys()).sort((a, b) => t.rank[a] - t.rank[b]).slice(0, 5).map((j) => `${t.name[j]} (${isORA() ? `${t.hits[j]}/${t.size[j]}, p ${sg(t.p[j], 3)}` : `NES ${sg(t.nes[j], 3)}`}, FDR ${sg(t.fdr[j], 3)})`).join('; ');
+    return `Gene Set Enrichment (${isORA() ? 'over-representation' : 'preranked'}): ${sc.n_features} features, ${sc.n_sets_tested} sets tested, ${c.significant_fdr} with FDR < ${sc.alpha}. Top: ${top}. Set in the running-sum plot: ${sc.chosen?.name}.`;
+  }
+  function push(changed) { clearTimeout(pushTimer); pushTimer = setTimeout(() => { if (!last) return; const s = { dataset: spec.dataset, feature: spec.feature, method: spec.method, stat: spec.stat, flag: spec.flag, collection: spec.collection, curve_set: spec.curve_set }; for (const k of Object.keys(s)) if (s[k] == null) delete s[k]; ctx?.pushContext(s, { n_significant: last.counts.significant_fdr, n_sets: last.n_sets_tested }, changed, noteText()); }, 300); }
+
+  function control(label, el) { return h('label', null, label, el); }
+  function num(key, def, step = 1) { const i = h('input', { type: 'number', step: String(step), value: String(spec[key] ?? def) }); i.addEventListener('change', () => { const v = Number(i.value); if (Number.isFinite(v)) rerun({ [key]: v }); }); return i; }
+  function bar(sc) {
+    const m = h('select', null, h('option', { value: 'preranked', text: 'Preranked' }), h('option', { value: 'ora', text: 'Over-representation' })); m.value = sc.method;
+    m.addEventListener('change', () => { if (m.value === 'ora' && !spec.flag && !(spec.stat && spec.threshold != null)) { notice = 'Over-representation needs a flag column, or a threshold on the statistic (ask Claude or set flag).'; draw(false); return; } if (m.value === 'preranked' && !spec.stat) { notice = 'Preranked needs a statistic column (stat).'; draw(false); return; } rerun({ method: m.value, curve_set: undefined }); });
+    const row = [control('Method ', m), control('Min size ', num('min_size', 5)), control('Max size ', num('max_size', 500)), control('FDR level ', num('alpha', 0.05, 0.01))];
+    if (sc.method === 'preranked') row.push(control('Permutations ', num('permutations', 1000, 100)), control('Seed ', num('seed', 1)), control('Weight ', num('weight', 1, 0.5)));
+    else { const b = h('select', null, h('option', { value: 'table', text: 'All features with a flag' }), h('option', { value: 'annotated', text: 'Features in a set' })); b.value = sc.background; b.addEventListener('change', () => rerun({ background: b.value })); row.push(control('Background ', b)); }
+    const ic = h('input', { type: 'checkbox' }); ic.checked = !!sc.ignore_case; ic.addEventListener('change', () => rerun({ ignore_case: ic.checked })); row.push(h('label', null, ic, 'Ignore case'));
+    const ask = K.chat && K.chat.button ? K.chat.button(() => `${noteText()} What do these sets suggest, and what should I check next?`, () => ({ dataset: spec.dataset }), () => ({ n_significant: sc.counts.significant_fdr })) : null;
+    return h('div', { class: 'en-bar' }, ...row, ask);
+  }
+  function summary(sc) {
+    const c = sc.counts; const rows = [['Method', isORA() ? 'Over-representation, hypergeometric upper tail, BH FDR' : `Preranked running sum, weight ${sc.weight}, ${sc.permutations} permutations of the feature labels, seed ${sc.seed}`],
+      ['Gene sets', sc.collection_name ? `${sc.collection ? sc.collection + ' ' : ''}"${sc.collection_name}"` : 'inline'], ['Features used', `${sc.n_features} of ${sc.n_rows} rows`],
+      ['Sets tested', `${sc.n_sets_tested} of ${sc.n_sets_given} (${sc.min_size} to ${sc.max_size} members in the table; ${sc.n_too_small} too small, ${sc.n_too_large} too large)`]];
+    if (isORA()) rows.push(['Flagged', `${sc.n_flagged} of ${sc.background_size}${sc.flag_note ? ` (${sc.flag_note})` : ''}; background ${sc.background === 'table' ? 'every feature with a flag' : 'features in at least one set'}`]);
+    else rows.push(['Ranking statistic', `${sc.stat_name} (${sc.n_positive_stat} positive)`]);
+    rows.push([`FDR < ${sc.alpha}`, isORA() ? String(c.significant_fdr) : `${c.significant_fdr} (${c.up} positive NES, ${c.down} negative)`], [`Nominal p < ${sc.alpha}`, String(c.significant_raw)]);
+    const notes = [h('div', { class: 'en-note', text: isORA() ? 'Fisher (1922) hypergeometric test; Benjamini and Hochberg (1995) FDR.' : 'Subramanian et al. (2005) PNAS 102:15545. ' + "The enrichment score follows the running-sum definition (the largest deviation from zero of a weighted running sum down the ranked list). The normalized score (the score divided by the mean absolute value of the null scores of the same sign), the p-value (plus-one: (1 + same-sign null scores at least as extreme) / (1 + same-sign null scores)) and the FDR (the pooled same-sign null of normalized scores, followed by a monotone step so that a larger |normalized score| never has a larger FDR) follow the conventions written in this report and are not the output of the GSEA software, so they will not match it exactly. Permuting feature labels ignores the correlation between genes." + ' Permuting the labels ignores the correlation between genes, so p-values are optimistic when genes in a set move together. An FDR of 0 means no permuted score reached the set; it is limited by the number of permutations.' }),
+      h('div', { class: 'en-note', text: 'Research and assay-development statistics for exploring a ranked list; not evidence of clinical validity.' })];
+    return K.node('Summary', [K.kv(rows), ...notes]);
+  }
+  function setPlot(sc) {
+    const t = T(); const n = Math.min(20, t.name.length); const ord = Array.from(t.rank.keys()).sort((a, b) => t.rank[a] - t.rank[b]).slice(0, n);
+    const val = (j) => (isORA() ? t.neglog10_p[j] : t.nes[j]); const W = 640, rowH = 16, M = { l: 210, r: 20, t: 14, b: 34 }, H = M.t + M.b + n * rowH;
+    const vs = ord.map(val).filter((v) => v != null); let lo = Math.min(0, ...vs), hi = Math.max(0.001, ...vs); if (hi - lo < 1e-9) hi = lo + 1;
+    const sx = S.linear([lo, hi], [M.l, W - M.r]); const svg = S.create(W, H, 'en-plot'); svg.style.width = W + 'px';
+    svg.append(S.el('rect', { class: 'en-frame', x: M.l, y: M.t, width: W - M.l - M.r, height: n * rowH }));
+    ord.forEach((j, i) => {
+      const v = val(j); const y = M.t + i * rowH; S.text(svg, M.l - 6, y + 11, String(t.name[j]).slice(0, 34), { 'text-anchor': 'end', 'font-size': 10 });
+      if (v == null) return; const x0 = sx(0), x1 = sx(v);
+      const r = S.el('rect', { class: `en-bar-rect ${v >= 0 ? 'en-bar-pos' : 'en-bar-neg'}${t.significant[j] ? '' : ' en-bar-ns'}${t.name[j] === sc.chosen?.name ? ' en-sel' : ''}`, x: Math.min(x0, x1), y: y + 2, width: Math.abs(x1 - x0), height: rowH - 4 });
+      const ti = S.el('title'); ti.textContent = `${t.name[j]}: ${isORA() ? `${t.hits[j]} of ${t.size[j]} flagged, p ${sg(t.p[j], 3)}` : `NES ${sg(t.nes[j], 3)}, p ${sg(t.p[j], 3)}`}, FDR ${sg(t.fdr[j], 3)}`; r.append(ti);
+      r.addEventListener('click', () => rerun({ curve_set: t.name[j] })); svg.append(r);
+    });
+    S.axisX(svg, sx, M.t + n * rowH, { label: isORA() ? '-log10 p (solid = FDR below the level)' : 'Normalized enrichment score (solid = FDR below the level)' });
+    return K.node(isORA() ? 'Top Sets by p' : 'Top Sets by Rank', [h('div', { style: { overflowX: 'auto' } }, svg), h('div', { class: 'en-note', text: 'Click a bar or a table row to show that set below.' })]);
+  }
+  function runningPlot(sc) {
+    const ch = sc.chosen; if (isORA()) return null;
+    const N = sc.ranked.n, W = 640, H = 300, M = { l: 52, r: 16, t: 14, b: 66 }, plotB = H - M.b - 40;
+    const pts = [[0, 0]]; ch.ranks.forEach((r, k) => { pts.push([r - 1, ch.run_before[k]], [r, ch.run_after[k]]); }); pts.push([N, 0]);
+    let lo = Math.min(0, ...pts.map((p) => p[1])), hi = Math.max(0, ...pts.map((p) => p[1])); const pd = (hi - lo) * 0.08 || 0.1; lo -= pd; hi += pd;
+    const sx = S.linear([0, N], [M.l, W - M.r]), sy = S.linear([lo, hi], [plotB, M.t]); const svg = S.create(W, H, 'en-plot'); svg.style.width = W + 'px';
+    svg.append(S.el('rect', { class: 'en-frame', x: M.l, y: M.t, width: W - M.l - M.r, height: plotB - M.t }));
+    svg.append(S.el('line', { class: 'en-zero', x1: M.l, x2: W - M.r, y1: sy(0), y2: sy(0) }));
+    svg.append(S.el('polyline', { class: 'en-run', points: pts.map((p) => `${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join(' ') }));
+    svg.append(S.el('line', { class: 'en-peak', x1: sx(ch.peak_rank), x2: sx(ch.peak_rank), y1: M.t, y2: plotB }));
+    ch.ranks.forEach((r, k) => svg.append(S.el('line', { class: ch.leading_edge[k] ? 'en-hit-le' : 'en-hit', x1: sx(r), x2: sx(r), y1: plotB + 4, y2: plotB + 24 })));
+    const rs = sc.ranked; const smax = Math.max(...rs.stat.map(Math.abs)) || 1; const my = (v) => plotB + 30 + 28 - (v / smax) * 14;
+    svg.append(S.el('polyline', { class: 'en-run', style: 'stroke:#999;stroke-width:1', points: rs.rank.map((r, k) => `${sx(r).toFixed(1)},${my(rs.stat[k]).toFixed(1)}`).join(' ') }));
+    S.axisY(svg, sy, M.l, { label: 'Running sum' }); S.text(svg, (M.l + W - M.r) / 2, H - 4, 'Rank in the ordered list (ticks = members, red = leading edge; grey line = the statistic)', { 'text-anchor': 'middle', 'font-size': 10 });
+    return K.node(`Running Sum: ${ch.name}`, [h('div', { style: { overflowX: 'auto' } }, svg), h('div', { class: 'en-note', text: `ES ${sg(ch.es)}; the extreme is at rank ${ch.peak_rank} of ${N}; ${ch.leading_edge.filter(Boolean).length} of ${ch.ranks.length} members are in the leading edge.` })]);
+  }
+  function nullPlot(sc) {
+    const ch = sc.chosen; if (isORA() || !ch.null_es) return null; const v = ch.null_es.filter((x) => x != null); if (v.length < 5) return null;
+    const W = 420, H = 190, M = { l: 44, r: 14, t: 10, b: 34 }; const lo = Math.min(...v, ch.es), hi = Math.max(...v, ch.es); const nb = 30, bw = (hi - lo) / nb || 1; const cnt = new Array(nb).fill(0);
+    for (const x of v) cnt[Math.min(nb - 1, Math.floor((x - lo) / bw))]++;
+    const sx = S.linear([lo, hi], [M.l, W - M.r]), sy = S.linear([0, Math.max(...cnt)], [H - M.b, M.t]); const svg = S.create(W, H, 'en-plot'); svg.style.width = W + 'px';
+    svg.append(S.el('rect', { class: 'en-frame', x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.b - M.t }));
+    cnt.forEach((c, i) => svg.append(S.el('rect', { class: 'en-metric', x: sx(lo + i * bw), y: sy(c), width: Math.max(1, sx(lo + (i + 1) * bw) - sx(lo + i * bw) - 1), height: H - M.b - sy(c) })));
+    svg.append(S.el('line', { class: 'en-peak', x1: sx(ch.es), x2: sx(ch.es), y1: M.t, y2: H - M.b }));
+    S.axisX(svg, sx, H - M.b, { label: 'ES under permutation (dashed = observed)' }); S.axisY(svg, sy, M.l, { label: 'Count' });
+    return K.node('Permutation Null', [svg]);
+  }
+  function memberTable(sc) {
+    const ch = sc.chosen; const rows = isORA() ? ch.features.map((f, k) => ({ feature: f, flagged: ch.flagged[k] ? 'yes' : 'no' })).sort((a, b) => (a.flagged < b.flagged ? 1 : -1)).slice(0, 300)
+      : ch.ranks.map((r, k) => ({ feature: ch.features[k], rank: r, stat: ch.stat[k], le: ch.leading_edge[k] ? 'yes' : 'no' }));
+    const cols = isORA() ? [{ key: 'feature', label: 'Member', align: 'text' }, { key: 'flagged', label: 'Flagged', align: 'text' }]
+      : [{ key: 'feature', label: 'Member', align: 'text' }, { key: 'rank', label: 'Rank', align: 'num', fmt: (v) => String(v) }, { key: 'stat', label: sc.stat_name, align: 'num', fmt: (v) => sg(v, 4) }, { key: 'le', label: 'Leading edge', align: 'text' }];
+    return K.node(isORA() ? `Members of ${ch.name}` : `Leading Edge and Members of ${ch.name}`, [h('div', { class: 'en-scroll', style: { maxHeight: '260px' } }, K.table({ columns: cols, rows }))]);
+  }
+  function setsTable(sc) {
+    const t = T(); const n = t.name.length; const defs = isORA()
+      ? [['rank', 'Rank'], ['name', 'Set'], ['size', 'Size'], ['hits', 'Flagged'], ['expected', 'Expected'], ['fold', 'Fold'], ['p', 'p'], ['fdr', 'FDR']]
+      : [['rank', 'Rank'], ['name', 'Set'], ['size', 'Size'], ['es', 'ES'], ['nes', 'NES'], ['p', 'p'], ['fdr', 'FDR'], ['leading_edge_n', 'Leading edge']];
+    const idx = Array.from({ length: n }, (_, i) => i); const dir = sortDesc ? -1 : 1;
+    idx.sort((a, b) => { const x = t[sortKey][a], y = t[sortKey][b]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+    const head = h('tr', null, ...defs.map(([k, l]) => { const th = h('th', { class: 'en-sort' + (k === 'name' ? '' : ' num'), text: l + (sortKey === k ? (sortDesc ? ' ▼' : ' ▲') : '') }); th.addEventListener('click', () => { if (sortKey === k) sortDesc = !sortDesc; else { sortKey = k; sortDesc = false; } draw(false); }); return th; }));
+    const body = idx.slice(0, shown).map((j) => { const tr = h('tr', { class: t.name[j] === sc.chosen?.name ? 'en-cur' : '' }, ...defs.map(([k]) => { const v = t[k][j]; const isP = k === 'p' || k === 'fdr'; return h('td', { class: k === 'name' ? '' : 'num' + (isP ? ' p' + (v != null && v < sc.alpha ? ' sig' : '') : ''), text: k === 'name' ? String(v) : isP ? K.fmt.p(v) : v == null ? '' : k === 'rank' || k === 'size' || k === 'hits' || k === 'leading_edge_n' ? String(v) : sg(v, 4) }); })); tr.addEventListener('click', () => rerun({ curve_set: t.name[j] })); return tr; });
+    const more = n > shown ? h('button', { class: 'sl-btn', type: 'button', text: `Show more (${shown} of ${n})` }) : null; if (more) more.addEventListener('click', () => { shown += 200; draw(false); });
+    return K.node('Sets', [h('div', { class: 'en-scroll' }, h('table', { class: 'sl-table en-tbl' }, h('thead', null, head), h('tbody', null, ...body))), more]);
+  }
+  function draw(changed = false) {
+    const sc = last; if (!sc) return;
+    root.replaceChildren(...[bar(sc), ...(notice ? [h('div', { class: 'en-notice', text: notice })] : []), K.node('Gene Set Enrichment', [summary(sc), setPlot(sc), runningPlot(sc), K.row(nullPlot(sc), memberTable(sc)), setsTable(sc)].filter(Boolean))]);
+    ctx?.status(`Gene Set Enrichment · ${sc.n_features} features · ${sc.n_sets_tested} sets · ${sc.counts.significant_fdr} with FDR < ${sc.alpha}`);
+    if (changed !== null) push(changed);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) { notice = sc.error; if (!last) root.replaceChildren(h('div', { class: 'en-notice', text: sc.error })); else draw(false); return; }
+    last = sc; if (!changed && sc._spec) spec = { ...sc._spec }; shown = 100; notice = ''; sortKey = 'rank'; sortDesc = false; draw(changed);
+  }
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({ toolName: 'enrichment', onInput: () => ctx?.status('Running enrichment…'), onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); } });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+{
+  "id": "melanoma-methylation-cox",
+  "section": "published",
+  "title": "Cox hazard ratio of a four-CpG methylation risk score and Kaplan-Meier median OS by risk group, cutaneous melanoma (TCGA)",
+  "citation": {
+    "authors": "Guo W, Zhu L, Zhu R, Chen Q, Wang Q, Chen JQ",
+    "title": "A four-DNA methylation biomarker is a superior predictor of survival of patients with cutaneous melanoma",
+    "journal": "eLife",
+    "year": 2019,
+    "volume_pages": "8: e44310",
+    "doi": "10.7554/eLife.44310",
+    "pmid": "31169496",
+    "pmcid": "PMC6553943",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC6553943"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC6553943), linking http://creativecommons.org/licenses/by/4.0/; eLife source data files are part of the article",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "Figure 1 source data 2 (training cohort, N = 307) and 3 (validation cohort, N = 154): sample barcode, OS time (days), status, risk group, four CpG beta values and the risk score",
+    "url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC6553943/supplementaryFiles (zip of the article supplementary files; the two files were extracted unmodified)",
+    "retrieved": "2026-11-12",
+    "raw_file": [
+      "raw/elife-44310-fig1-data2.xlsx",
+      "raw/elife-44310-fig1-data3.xlsx"
+    ],
+    "sha256": {
+      "raw/elife-44310-fig1-data2.xlsx": "7deec7f01633c5d19fb0431c1396097ccba52ea592cb93f6f66ebbc91bfa1244",
+      "raw/elife-44310-fig1-data3.xlsx": "29b816ff1f1157dec55fe6245bb28c22b331830a9c5785005ac7aec0e82e037d"
+    },
+    "bytes": 64926,
+    "committed": true,
+    "human_data": "Derived from TCGA open-access tier (sample barcodes, survival time and status, methylation values); public and de-identified by the source"
+  },
+  "analysis": {
+    "method_in_paper": "Univariate Cox proportional hazards of the risk score as a continuous variable (R survival package; the deposited code calls coxph, whose default ties method is Efron); Kaplan-Meier median OS of the low- and high-risk groups",
+    "tool": "survival",
+    "curation_decisions": [
+      "Training and validation cohorts analyzed separately (filter on cohort), as in the paper.",
+      "Event: status 1 (dead).",
+      "Covariate: the column \"Four-DNA methylation\", the risk score.",
+      "Risk groups as deposited (column group)."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "6d54ed2d1aa4438543bb16fba85d3294076fdcb6b7aa99355c1cf8dd142fa716"
+  },
+  "published_values": [
+    {
+      "key": "hr",
+      "run": "training Cox",
+      "label": "HR per unit risk score, training",
+      "printed": "2.72",
+      "value": 2.72,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "training cohort: p=1.73E-7, HR: 2.72, 95% CI of HR: 1.91–3.88"
+    },
+    {
+      "key": "hr_lo",
+      "run": "training Cox",
+      "label": "lower 95%",
+      "printed": "1.91",
+      "value": 1.91,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "training cohort: p=1.73E-7, HR: 2.72, 95% CI of HR: 1.91–3.88"
+    },
+    {
+      "key": "hr_hi",
+      "run": "training Cox",
+      "label": "upper 95%",
+      "printed": "3.88",
+      "value": 3.88,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "training cohort: p=1.73E-7, HR: 2.72, 95% CI of HR: 1.91–3.88"
+    },
+    {
+      "key": "p",
+      "run": "training Cox",
+      "label": "p (Wald), training",
+      "printed": "1.73E-7",
+      "value": 1.73e-7,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "training cohort: p=1.73E-7, HR: 2.72, 95% CI of HR: 1.91–3.88"
+    },
+    {
+      "key": "hr",
+      "run": "validation Cox",
+      "label": "HR per unit risk score, validation",
+      "printed": "3.58",
+      "value": 3.58,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "validation cohort: p=3.19E-6, HR: 3.58, 95% CI of HR: 2.04–6.29"
+    },
+    {
+      "key": "hr_lo",
+      "run": "validation Cox",
+      "label": "lower 95%",
+      "printed": "2.04",
+      "value": 2.04,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "validation cohort: p=3.19E-6, HR: 3.58, 95% CI of HR: 2.04–6.29"
+    },
+    {
+      "key": "hr_hi",
+      "run": "validation Cox",
+      "label": "upper 95%",
+      "printed": "6.29",
+      "value": 6.29,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "validation cohort: p=3.19E-6, HR: 3.58, 95% CI of HR: 2.04–6.29"
+    },
+    {
+      "key": "p",
+      "run": "validation Cox",
+      "label": "p (Wald), validation",
+      "printed": "3.19E-6",
+      "value": 0.00000319,
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "quote": "validation cohort: p=3.19E-6, HR: 3.58, 95% CI of HR: 2.04–6.29"
+    },
+    {
+      "key": "median_low",
+      "run": "training KM",
+      "label": "median OS (days), low risk, training",
+      "printed": "2639",
+      "value": 2639,
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "quote": "Figure 1B for training cohort, median OS of 2,639 and 1,119 days"
+    },
+    {
+      "key": "median_high",
+      "run": "training KM",
+      "label": "median OS (days), high risk, training",
+      "printed": "1119",
+      "value": 1119,
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "quote": "Figure 1B for training cohort, median OS of 2,639 and 1,119 days"
+    },
+    {
+      "key": "median_low",
+      "run": "validation KM",
+      "label": "median OS (days), low risk, validation",
+      "printed": "2306",
+      "value": 2306,
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "quote": "Figure 1C for validation cohort, median OS of 2,306 and 1,297 days"
+    },
+    {
+      "key": "median_high",
+      "run": "validation KM",
+      "label": "median OS (days), high risk, validation",
+      "printed": "1297",
+      "value": 1297,
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "quote": "Figure 1C for validation cohort, median OS of 2,306 and 1,297 days"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "Not reproduced: none of the 12 values follow from the deposited source data. R coxph and survfit on the same table agree with Stemleaf (training HR 2.73 (2.08 to 3.59), Wald p 7.1e-13; medians 5101 and 1315 days), so the difference is between the deposited data and the printed numbers, not between Stemleaf and R (diagnostics/r_coxph_survfit.R). Cause unknown; the printed medians are not the plain medians of the time column either."
+}

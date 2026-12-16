@@ -1,0 +1,67 @@
+{
+  "id": "spleen-ct-correlation",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 2,
+    "matched": 0,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 2
+  },
+  "convention": null,
+  "note": "Not reproduced under the primary reading (diameter with spleen SUVmean: r = 0.382). The reading named in advance with the spleen-to-liver SUVmean ratio gives r = .320, p = .002, both as printed (the SUVmax ratio gives .319, p .002). Fig 2 of the paper plots the spleen-to-liver ratio, which the primary reading did not follow.",
+  "values": [
+    {
+      "key": "r",
+      "label": "Pearson r, diameter vs SUV (overall)",
+      "printed": ".320",
+      "location": "Results, paragraph before Fig 2",
+      "stemleaf": 0.382039954628291,
+      "stemleaf_at_printed_precision": 0.382,
+      "match": false,
+      "other_readings": {
+        "reading: SUVmax": {
+          "stemleaf": 0.401570320866345,
+          "at_printed_precision": 0.402,
+          "match": false
+        },
+        "reading: SUVmean ratio": {
+          "stemleaf": 0.320082645303786,
+          "at_printed_precision": 0.32,
+          "match": true
+        },
+        "reading: SUVmax ratio": {
+          "stemleaf": 0.319270743236892,
+          "at_printed_precision": 0.319,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "p",
+      "label": "two-sided p",
+      "printed": ".002",
+      "location": "Results, paragraph before Fig 2",
+      "stemleaf": 0.000157570334925861,
+      "stemleaf_at_printed_precision": 0,
+      "match": false,
+      "other_readings": {
+        "reading: SUVmax": {
+          "stemleaf": 0.0000662086540924577,
+          "at_printed_precision": 0,
+          "match": false
+        },
+        "reading: SUVmean ratio": {
+          "stemleaf": 0.00176156454116302,
+          "at_printed_precision": 0.002,
+          "match": true
+        },
+        "reading: SUVmax ratio": {
+          "stemleaf": 0.00181242973490566,
+          "at_printed_precision": 0.002,
+          "match": true
+        }
+      }
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,3 @@
+# Not redistributable (no terms on the source page): fetch with fetch.mjs, then curate.mjs writes table.csv.
+raw/
+table.csv

@@ -1,0 +1,213 @@
+{
+  "id": "dce-hif-mannwhitney",
+  "runs": {
+    "Ktrans L-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.0209060635123346,
+        "z": -2.30967663137549,
+        "mean_low": 0.83564,
+        "sd_low": 0.890223983051457,
+        "mean_high": 0.2838,
+        "sd_high": 0.0769428359238208,
+        "n_low": 25,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Ktrans S-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.0180267427506726,
+        "z": -2.36506836837686,
+        "mean_low": 0.90668,
+        "sd_low": 0.997460597383843,
+        "mean_high": 0.2954,
+        "sd_high": 0.150642955361344,
+        "n_low": 25,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Kep L-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.0321553829500729,
+        "z": -2.14247369841198,
+        "mean_low": 1.18048,
+        "sd_low": 0.583360103195273,
+        "mean_high": 0.5716,
+        "sd_high": 0.404741028313167,
+        "n_low": 25,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Kep S-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.0326634416849114,
+        "z": -2.13619599600162,
+        "mean_low": 1.29633333333333,
+        "sd_low": 0.641530281007277,
+        "mean_high": 0.604,
+        "sd_high": 0.472858329735239,
+        "n_low": 24,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Ve L-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.388382540660264,
+        "z": -0.862554346113913,
+        "mean_low": 82.38896,
+        "sd_low": 90.9447536802243,
+        "mean_high": 51.817,
+        "sd_high": 46.0258499269704,
+        "n_low": 25,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Ve S-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.419720826925863,
+        "z": -0.806905678622693,
+        "mean_low": 82.81972,
+        "sd_low": 95.7777124916161,
+        "mean_high": 46,
+        "sd_high": 11.1177494799982,
+        "n_low": 25,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Vp L-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.418923440946383,
+        "z": 0.808290376865476,
+        "mean_low": 11.7515416666667,
+        "sd_low": 18.4129969385502,
+        "mean_high": 13.7236,
+        "sd_high": 11.8114913876276,
+        "n_low": 24,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Vp S-ROI": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "p": 0.488422316622594,
+        "z": 0.692820323027551,
+        "mean_low": 13.7352083333333,
+        "sd_low": 21.3096424877263,
+        "mean_high": 11.445,
+        "sd_high": 9.27808878487375,
+        "n_low": 24,
+        "n_high": 5
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chart Builder</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local: everything is scoped under .gb so it cannot fight kit.css */
+.gb { --gb-blue: #2f6189; --gb-red: #d55e00; --gb-strip: #eaf6fd; --gb-strip2: #f2f2f3; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #111; }
+.gb button, .gb select, .gb input { font: inherit; }
+.gb-bar { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 4px 0 6px; }
+.gb-bar .sep { width: 1px; align-self: stretch; background: #d3d6db; margin: 0 4px; }
+.gb-bar .hint { color: #5c6471; font-size: 11px; margin-left: 4px; }
+.gb-btn { border: 1px solid #7d8591; background: #fff; padding: 3px 11px; border-radius: 6px; cursor: pointer; color: #111; }
+.gb-btn:hover:not(:disabled) { background: #eaf6fd; border-color: #2f6189; }
+.gb-btn:disabled { opacity: .45; cursor: default; }
+.gb-btn.primary { background: #2f6189; border-color: #2f6189; color: #fff; font-weight: 600; }
+.gb-el.on { background: #cdebfa; border-color: #2f6189; font-weight: 600; }
+.gb-el.dim { opacity: .4; cursor: not-allowed; }
+.gb-main { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 10px; align-items: start; }
+.gb-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gb-vh { font-weight: 650; font-size: 11.5px; color: #3d434d; }
+.gb-vars { border: 1px solid #b6bcc6; border-radius: 6px; background: #fff; max-height: 230px; overflow: auto; }
+.gb-var { display: flex; gap: 5px; align-items: center; padding: 2px 5px; cursor: grab; user-select: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-var:hover { background: #eaf6fd; }
+.gb-var.sel { background: #cdebfa; box-shadow: inset 3px 0 0 #00aeef; }
+.gb-g { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 14px; flex: none; border-radius: 4px; color: #fff; font: 700 9px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.gb-g.c { background: #2f6189; }
+.gb-g.c::before { content: "#"; }
+.gb-g.n { background: #5c6471; }
+.gb-g.n::before { content: "A"; }
+.gb-tip { color: #5c6471; font-size: 11px; line-height: 1.3; }
+.gb-opts { border: 1px solid #d3d6db; border-radius: 8px; overflow: hidden; background: #f7f8f9; font-size: 11.5px; }
+.gb-opts:empty { display: none; }
+.gb-opt-h { background: #eaf6fd; font-weight: 650; padding: 2px 6px; border-left: 3px solid #00aeef; }
+.gb-opt-r { white-space: nowrap; display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 1px 5px; }
+.gb-opt-r select, .gb-opt-r input[type=range] { width: 66px; font-size: 11px; }
+.gb-opt-r .sl { display: inline-flex; align-items: center; gap: 3px; }
+.gb-opt-r .sl input[type=range] { width: 46px; margin: 0; }
+.gb-opt-r .sl .val { min-width: 26px; text-align: right; color: #555; }
+.gb-opt-cs { display: grid; grid-template-columns: 1fr 1fr; padding: 1px 5px; }
+.gb-opt-c { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.gb-legend .i.click { cursor: pointer; }
+.gb-legend .i.click:hover { background: #eaf6fd; }
+.gb-legend .i.off { opacity: 0.45; text-decoration: line-through; }
+.gb svg .gb-cap { font-size: 10.5px; }
+.gb-bar .sl-ask-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.gb-stage { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px 98px; grid-template-areas: "pager pager pager pager" ". gx . side" "y graph gy side" ". x . side"; gap: 4px; min-width: 0; }
+.gb-pager { grid-area: pager; display: flex; gap: 6px; align-items: center; padding-bottom: 2px; }
+.gb-pager[hidden] { display: none; }
+.gb-pager select { max-width: 200px; }
+.gb-zone { border: 1px dashed #aab0ba; border-radius: 8px; background: #f7f8f9; color: #7a828e; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; min-height: 26px; overflow: hidden; cursor: pointer; text-align: center; padding: 1px 3px; border-radius: 2px; box-sizing: border-box; }
+.gb-zone.filled { background: #fff; color: #222; }
+.gb-stage.dragging .gb-zone { background: #eaf6fd; border: 1px dashed #2f6189; color: #2f6189; }
+.gb-stage.dragging .gb-zone.over, .gb-zone.over { background: #cdebfa; border: 2px solid #2f6189; color: #1d3f5c; }
+.gb-stage.armed .gb-zone { box-shadow: 0 0 0 2px #00aeef inset; }
+.gb-zone.v { min-height: 140px; }
+.gb-zone.v .zin { writing-mode: vertical-rl; }
+.gb-zone.vl .zin { transform: rotate(180deg); }
+.gb-chip { display: inline-flex; align-items: center; gap: 4px; background: #eaf6fd; border: 1px solid #8fcbee; border-radius: 10px; padding: 0 3px 0 7px; font-weight: 600; color: #1d3f5c; max-width: 100%; box-sizing: border-box; cursor: grab; white-space: nowrap; }
+.gb-chip span.nm { overflow: hidden; text-overflow: ellipsis; }
+.gb-chip button { border: 0; background: transparent; cursor: pointer; color: #2f6189; padding: 0 2px; font-size: 13px; line-height: 1; }
+.gb-chip button:hover { color: #d55e00; }
+.gb-zone.v .gb-chip { padding: 7px 0 3px 0; }
+.gb-gx { grid-area: gx; } .gb-y { grid-area: y; } .gb-gy { grid-area: gy; } .gb-graph { grid-area: graph; } .gb-x { grid-area: x; }
+.gb-side { grid-area: side; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gb-graph { min-width: 0; background: #fff; }
+.gb-graph svg { display: block; }
+.gb-empty { border: 1px solid #a8a8a0; background: #fff; min-height: 260px; display: flex; align-items: center; justify-content: center; color: #8a8a82; text-align: center; padding: 20px; }
+.gb-note { color: #777; font-size: 11px; margin-top: 3px; }
+.gb-trim { color: #a05a00; }
+.gb-trim:empty { display: none; }
+.gb-main.has-filter { grid-template-columns: 152px 184px minmax(0, 1fr); }
+.gb-filter { min-width: 0; overflow: hidden; }
+.gb-filter .sl-filter-bar select { min-width: 0; max-width: 112px; }
+.gb-filter[hidden] { display: none; }
+.gb-filter .sl-filter { min-width: 0; max-width: none; }
+.gb-filter .sl-filter-range input { width: 64px; }
+.gb-bar .sl-toolbar { margin: 0; }
+.gb svg.sl-interactive { cursor: default; }
+.gb svg .gb-frame { fill: #fff; stroke: #a8a8a0; stroke-width: 1; }
+.gb svg .gb-strip { fill: var(--gb-strip); stroke: #b9d9ec; }
+.gb svg .gb-strip2 { fill: var(--gb-strip2); stroke: #d3d6db; }
+.gb svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+.gb svg .gb-st { font-size: 11px; fill: #222; }
+.gb svg .gb-title { font-size: 13px; font-weight: 700; fill: #111; }
+.gb svg .gb-axt { font-size: 11px; fill: #222; }
+.gb svg .gb-mean { font-size: 10px; fill: #444; }
+.gb svg .sl-axis text { font-size: 10.5px; fill: #222; }
+.gb svg .sl-axis line { stroke: #555; fill: none; }
+.gb svg .sl-box rect { fill: none; }
+.gb svg .sl-box rect, .gb svg .sl-box line, .gb svg .sl-box circle { stroke: var(--c, #2f6189); stroke-width: 1.4; }
+.gb svg .sl-box circle { fill: none; }
+.gb-legend { margin-top: 6px; font-size: 11px; }
+.gb-legend .t { font-weight: 600; margin: 5px 0 2px; }
+.gb-legend .i { display: flex; gap: 5px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-grad { display: flex; gap: 6px; align-items: stretch; }
+.gb-grad .bar { width: 14px; height: 90px; background: linear-gradient(to top, rgb(35, 85, 170), rgb(150, 150, 150), rgb(200, 40, 45)); border: 1px solid #aaa; }
+.gb-grad .lab { display: flex; flex-direction: column; justify-content: space-between; }
+.gb-done .gb-bar, .gb-done .gb-left, .gb-done .gb-zone, .gb-done .gb-note.ctl { display: none; }
+.gb-done .gb-main { grid-template-columns: minmax(0, 1fr); }
+.gb-show { display: none; }
+.gb-done .gb-show { display: inline-block; margin-bottom: 4px; }
+/* Under 700 px: the variable list stacks above the graph and the drop zones get taller for fingers. */
+@media (max-width: 700px) {
+  .gb-main, .gb-main.has-filter { grid-template-columns: minmax(0, 1fr); }
+  .gb-left { display: contents; }                 /* variables stay above the graph; the element properties move below it */
+  .gb-left > * { order: 3; }
+  .gb-left > .gb-vh { order: 1; } .gb-left > .gb-vars { order: 2; }
+  .gb-filter { order: 4; } .gb-stage { order: 5; } .gb-left > .gb-opts { order: 6; }
+  .gb-vars { max-height: 74px; display: flex; flex-wrap: wrap; }
+  .gb-var { padding: 2px 8px; }
+  .gb-stage { grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "pager pager pager" ". gx ." "y graph gy" ". x ." "side side side"; }
+  .gb-zone { min-height: 44px; }
+  .gb-zone.v { min-height: 160px; }
+  .gb-chip button { padding: 4px 8px; font-size: 16px; }
+  .gb-side { flex-direction: row; flex-wrap: wrap; }
+  .gb-side .gb-zone { flex: 1 1 88px; }
+  .gb-legend { flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+const K = window.StemleafKit; const E = K.svg.el; const h = K.h; const fmt = K.fmt;
+const root = document.getElementById('root');
+
+// ---------------------------------------------------------------- constants
+const ZN = ['x', 'y', 'group_x', 'group_y', 'wrap', 'page', 'color', 'overlay'];
+const ZLABEL = { x: 'X', y: 'Y', group_x: 'Group X', group_y: 'Group Y', wrap: 'Wrap', page: 'Page', color: 'Color', overlay: 'Overlay' };
+const ELS = [['points', 'Points'], ['smoother', 'Smoother'], ['fit', 'Line of Fit'], ['bar', 'Bar'], ['box', 'Box Plot'], ['histogram', 'Histogram'], ['caption', 'Caption Box']];
+const DRAW_ORDER = ['histogram', 'bar', 'box', 'points', 'fit', 'smoother', 'caption'];
+// Two color themes for Overlay and nominal Color: "Default" and "Pastel".
+const PALETTES = {
+  default: ['#2f6189', '#00aeef', '#5c6471', '#e69f00', '#d55e00', '#009e73', '#cc79a7', '#7e57c2', '#a6761d', '#8fc33a'],
+  pastel: ['#8fb0cc', '#8fdcf8', '#aab0ba', '#f3d08a', '#eeb48a', '#85d1bb', '#e3b3cd', '#b9a8de', '#d3b98a', '#c8e08f'],
+};
+const PALETTE_LABEL = { default: 'Default', pastel: 'Pastel' };
+const pc = (k) => (PALETTES[S && S.opts.palette] || PALETTES.default)[k % 10];
+const BLUE = '#2f6189', RED = '#d55e00';
+// Every key is also a tool input name (graph_builder.mjs) and is saved in the spec when it differs from the default.
+const DEF_OPTS = {
+  bandwidth: 0.5, smoother_band: false, fit_degree: 1, fit_band: true, bar_stat: 'mean', error_bars: 'none',
+  box_style: 'outlier', outliers: true, box_mean: false, bins: 0, hist_stat: 'count', jitter: 'auto', jitter_amount: 0.6,
+  marker_size: 0, marker_shape: 'circle', transparency: 0.18, caption_stats: 'mean', caption_pos: 'tr', palette: 'default', lock_scales: false,
+};
+const MAX_SPEC_BYTES = 480; // contextSchema allows 1024 hex chars = 512 bytes of JSON
+
+let D = null, S = null, undoStack = [], selVar = null, drag = null, gcache = new Map(), ctx = null, lastModel = null, lastW = 0;
+let AX = K.axes.state(null);   // interactive axis state (domains, log, increments), shared by all panels
+let gfx = null;                // the live graph svg plus its axis/selection bindings, kept across axis redraws
+let pushTimer = null, pendingChanged = false, dirty = false, trimmed = [];
+const els = {};
+
+// ---------------------------------------------------------------- numerics
+// GB-NUMERICS-BEGIN  (pure numerics with no DOM or kit calls: the server-side checks load this block in node)
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const jit = (i, salt = 0) => (Math.imul(i + 1 + salt * 7919, 2654435761) >>> 0) / 4294967296 - 0.5;
+const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+function sd(a) { if (a.length < 2) return 0; const m = avg(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) * (v - m), 0) / (a.length - 1)); }
+function median(a) { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+const T975 = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228];
+function tq(df) {
+  if (df <= 10) return T975[Math.max(1, Math.round(df))];
+  const z = 1.959964; return z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df) + (3 * z ** 7 + 19 * z ** 5 + 17 * z ** 3 - 15 * z) / (384 * df ** 3);
+}
+function q6(s, p) { const n = s.length, hq = p * (n + 1); if (hq <= 1) return s[0]; if (hq >= n) return s[n - 1]; const lo = Math.floor(hq); return s[lo - 1] + (hq - lo) * (s[lo] - s[lo - 1]); }
+/** The value of one bar for the chosen summary statistic: mean, sum, median or count (n). */
+function barStat(vals, stat) {
+  if (stat === 'sum') return vals.reduce((a, b) => a + b, 0);
+  if (stat === 'median') return median(vals);
+  if (stat === 'count') return vals.length;
+  return avg(vals);
+}
+function boxStats(vals) { // Outlier box plot: quartiles are R type 6, whiskers reach the last point within 1.5 IQR; q10 and q90 serve the quantile style
+  const s = vals.slice().sort((a, b) => a - b); const q1 = q6(s, 0.25), median = q6(s, 0.5), q3 = q6(s, 0.75), iqr = q3 - q1;
+  const lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr; let wl = Infinity, wh = -Infinity; const outliers = [];
+  for (const v of s) { if (v < lo || v > hi) outliers.push(v); else { if (v < wl) wl = v; if (v > wh) wh = v; } }
+  if (wl === Infinity) { wl = q1; wh = q3; }
+  return { q1, median, q3, whisker_low: wl, whisker_high: wh, outliers, mean: avg(s), min: s[0], max: s[s.length - 1], n: s.length, q10: q6(s, 0.1), q90: q6(s, 0.9) };
+}
+/**
+ * Cleveland lowess: tricube weights, local linear, robustness iterations for n <= 1500; returns a 60-point curve.
+ * band=true adds an approximate 95% band for the mean (local linear equivalent-kernel weights, residual variance from
+ * the fit, degrees of freedom n minus the trace of the smoother); it is approximate, not an exact spline interval.
+ */
+function lowessCurve(px, py, f, nOut = 60, band = false) {
+  const n = px.length; if (n < 4) return null;
+  const ord = px.map((_, i) => i).sort((a, b) => px[a] - px[b]);
+  const xs = Float64Array.from(ord, (i) => px[i]), ys = Float64Array.from(ord, (i) => py[i]);
+  if (xs[n - 1] === xs[0]) return null;
+  const k = Math.max(Math.min(n, 6), Math.min(n, Math.ceil(f * n))); const rw = new Float64Array(n).fill(1); const wbuf = new Float64Array(k); let op = null;
+  function fit(x0, wantOp) {
+    let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (xs[m] < x0) lo = m + 1; else hi = m; }
+    let l = lo - 1, r = lo;
+    for (let c = 0; c < k; c++) { if (l < 0) r++; else if (r >= n) l--; else if (x0 - xs[l] <= xs[r] - x0) l--; else r++; }
+    const a = l + 1, b = r; const hmax = Math.max(x0 - xs[a], xs[b - 1] - x0) * 1.0000001;
+    let sw = 0, swx = 0, swy = 0, swxx = 0, swxy = 0;
+    for (let j = a; j < b; j++) {
+      const dx = xs[j] - x0; const d = hmax > 0 ? Math.abs(dx) / hmax : 0; const t = 1 - d * d * d; const w = t * t * t * rw[j]; wbuf[j - a] = w;
+      sw += w; swx += w * dx; swy += w * ys[j]; swxx += w * dx * dx; swxy += w * dx * ys[j];
+    }
+    if (sw <= 0) { if (wantOp) op = { a, b, l: new Float64Array(b - a).fill(1 / (b - a)) }; return ys[Math.min(n - 1, Math.max(0, r - 1))]; }
+    const den = sw * swxx - swx * swx;
+    if (!(den > 1e-12 * sw * swxx)) { if (wantOp) { const lw = new Float64Array(b - a); for (let j = a; j < b; j++) lw[j - a] = wbuf[j - a] / sw; op = { a, b, l: lw }; } return swy / sw; }
+    if (wantOp) { const lw = new Float64Array(b - a); for (let j = a; j < b; j++) lw[j - a] = wbuf[j - a] * (swxx - swx * (xs[j] - x0)) / den; op = { a, b, l: lw }; }
+    return (swxx * swy - swx * swxy) / den;
+  }
+  const iters = n <= 1500 ? 2 : 0;
+  for (let it = 0; it < iters; it++) {
+    const res = new Float64Array(n); for (let j = 0; j < n; j++) res[j] = Math.abs(ys[j] - fit(xs[j]));
+    const med = Array.from(res).sort((a, b) => a - b)[n >> 1]; if (!(med > 0)) break;
+    for (let j = 0; j < n; j++) { const u = res[j] / (6 * med); rw[j] = u < 1 ? (1 - u * u) ** 2 : 0; }
+  }
+  const gx = [], gy = [], glo = [], ghi = []; for (let j = 0; j < nOut; j++) { const x = xs[0] + (xs[n - 1] - xs[0]) * j / (nOut - 1); gx.push(x); gy.push(fit(x)); }
+  if (!band) return { x: gx, y: gy };
+  let sse = 0, tr = 0;
+  if (n <= 3000) { for (let j = 0; j < n; j++) { const e = ys[j] - fit(xs[j], true); sse += e * e; if (j >= op.a && j < op.b) tr += op.l[j - op.a]; } }
+  else { for (let j = 0; j < n; j++) { let g0 = Math.min(nOut - 2, Math.max(0, Math.floor((xs[j] - xs[0]) / (xs[n - 1] - xs[0]) * (nOut - 1)))); const u = (xs[j] - gx[g0]) / (gx[g0 + 1] - gx[g0] || 1); const e = ys[j] - (gy[g0] + u * (gy[g0 + 1] - gy[g0])); sse += e * e; } tr = 4; }
+  const df = Math.max(1, n - tr), s2 = sse / df, t = tq(df);
+  for (let j = 0; j < nOut; j++) { fit(gx[j], true); let v = 0; for (let q = 0; q < op.l.length; q++) v += op.l[q] * op.l[q]; const se = Math.sqrt(s2 * v); glo.push(gy[j] - t * se); ghi.push(gy[j] + t * se); }
+  return { x: gx, y: gy, lo: glo, hi: ghi };
+}
+function invertMatrix(M) { // Gauss-Jordan with partial pivoting; returns null when singular
+  const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) return null; [A[c], A[p]] = [A[p], A[c]];
+    const d = A[c][c]; for (let j = 0; j < 2 * n; j++) A[c][j] /= d;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; if (f) for (let j = 0; j < 2 * n; j++) A[r][j] -= f * A[c][j]; }
+  }
+  return A.map((r) => r.slice(n));
+}
+/** Least squares polynomial of degree 1 to 3 with the 95% confidence band for the mean (degree is lowered when n is too small). */
+function polyFit(px, py, deg, nOut = 60) {
+  const n = px.length; deg = Math.min(Math.max(1, deg | 0 || 1), 3, n - 2); if (deg < 1) return null;
+  const mx = avg(px); let sxx = 0; for (const v of px) sxx += (v - mx) * (v - mx); const sc = Math.sqrt(sxx / n); if (!(sc > 0)) return null;
+  const p = deg + 1, row = (x) => { const u = (x - mx) / sc, r = [1]; for (let d = 1; d < p; d++) r.push(r[d - 1] * u); return r; };
+  const A = Array.from({ length: p }, () => new Array(p).fill(0)), b = new Array(p).fill(0);
+  for (let i = 0; i < n; i++) { const r = row(px[i]); for (let a = 0; a < p; a++) { b[a] += r[a] * py[i]; for (let c = 0; c < p; c++) A[a][c] += r[a] * r[c]; } }
+  const inv = invertMatrix(A); if (!inv) return null;
+  const beta = inv.map((rw) => rw.reduce((s, v, c) => s + v * b[c], 0)); const df = n - p; if (df < 1) return null;
+  let sse = 0; for (let i = 0; i < n; i++) { const r = row(px[i]); const yh = r.reduce((s, v, a) => s + v * beta[a], 0); sse += (py[i] - yh) ** 2; }
+  const s = Math.sqrt(sse / df), t = tq(df); let x0 = Infinity, x1 = -Infinity; for (const v of px) { if (v < x0) x0 = v; if (v > x1) x1 = v; }
+  const x = [], y = [], lo = [], hi = [];
+  for (let j = 0; j < nOut; j++) {
+    const xv = x0 + (x1 - x0) * j / (nOut - 1), r = row(xv); const yh = r.reduce((q, v, a) => q + v * beta[a], 0);
+    let qf = 0; for (let a = 0; a < p; a++) for (let c = 0; c < p; c++) qf += r[a] * inv[a][c] * r[c];
+    const se = s * Math.sqrt(Math.max(0, qf)); x.push(xv); y.push(yh); lo.push(yh - t * se); hi.push(yh + t * se);
+  }
+  return { x, y, lo, hi, degree: deg };
+}
+const olsFit = (px, py, nOut = 60) => polyFit(px, py, 1, nOut);
+function histBreaks(lo, hi, n, k) {
+  if (!(hi > lo)) return [lo - 0.5, lo + 0.5];
+  if (k) return Array.from({ length: k + 1 }, (_, j) => lo + (hi - lo) * j / k);
+  const kk = Math.max(5, Math.ceil(Math.log2(n) + 1)); const raw = (hi - lo) / kk, mag = 10 ** Math.floor(Math.log10(raw)), r = raw / mag;
+  const step = [1, 2, 2.5, 5, 10].reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a)) * mag;
+  const br = [Math.floor(lo / step + 1e-9) * step]; while (br[br.length - 1] <= hi) br.push(+(br[br.length - 1] + step).toPrecision(12));
+  return br;
+}
+function grad(t) { // blue, gray, red (the default intensity scale)
+  t = Math.max(0, Math.min(1, t)); const A = [35, 85, 170], M = [150, 150, 150], B = [200, 40, 45];
+  const [p, q, u] = t < 0.5 ? [A, M, t * 2] : [M, B, (t - 0.5) * 2];
+  return `rgb(${p.map((c, j) => Math.round(c + (q[j] - c) * u)).join(',')})`;
+}
+// GB-NUMERICS-END
+
+// ---------------------------------------------------------------- data helpers
+const typeOf = (n) => (n ? (D.type[n] === 'continuous' ? 'c' : 'n') : null);
+/** Splits a column into levels: nominal levels sorted, a continuous column with <= 8 distinct values by value, else 4 intervals. */
+function grouper(name) {
+  if (gcache.has(name)) return gcache.get(name);
+  // Only rows that pass the Data Filter (D.vis) define the levels, so filtered-out levels vanish from panels and legends.
+  const v = D.data[name], n = v.length, idx = new Int32Array(n).fill(-1), vis = D.vis; let labels = [];
+  if (typeOf(name) === 'n') {
+    const seen = new Set(); for (let i = 0; i < n; i++) if (vis[i] && v[i] != null) seen.add(String(v[i]));
+    labels = [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const m = new Map(labels.map((s, k) => [s, k])); for (let i = 0; i < n; i++) if (vis[i] && v[i] != null) idx[i] = m.get(String(v[i]));
+  } else {
+    const vals = []; for (let i = 0; i < n; i++) if (vis[i] && isNum(v[i])) vals.push(v[i]);
+    const uniq = [...new Set(vals)].sort((a, b) => a - b);
+    if (uniq.length <= 8) { labels = uniq.map((u) => fmt.best(u)); const m = new Map(uniq.map((u, k) => [u, k])); for (let i = 0; i < n; i++) if (vis[i] && isNum(v[i])) idx[i] = m.get(v[i]); }
+    else {
+      const lo = uniq[0], hi = uniq[uniq.length - 1], nb = 4, w = (hi - lo) / nb; const e = (k) => fmt.best(+(lo + k * w).toPrecision(4));
+      for (let k = 0; k < nb; k++) labels.push(`${e(k)} to ${k === nb - 1 ? '' : '<'}${e(k + 1)}`);
+      for (let i = 0; i < n; i++) if (vis[i] && isNum(v[i])) idx[i] = Math.min(nb - 1, Math.floor((v[i] - lo) / w));
+    }
+  }
+  const g = { labels, idx }; gcache.set(name, g); return g;
+}
+/** Extent of a continuous column over the rows that pass the filter. */
+function visExtent(name) { const v = D.data[name]; let lo = Infinity, hi = -Infinity; for (let i = 0; i < v.length; i++) if (D.vis[i] && isNum(v[i])) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; } return [lo, hi]; }
+function colorFn() {
+  const nm = S.zones.color; if (!nm) return null;
+  if (typeOf(nm) === 'n') { const g = grouper(nm); return (i) => (g.idx[i] < 0 ? '#999' : pc(g.idx[i])); }
+  const v = D.data[nm]; const [lo, hi] = visExtent(nm);
+  return (i) => (isNum(v[i]) ? grad((v[i] - lo) / ((hi - lo) || 1)) : '#999');
+}
+/** Recompute which shipped rows pass the Data Filter (client side; no round trip). */
+function computeVis() {
+  const n = D.nrow, pred = K.filter.predicate(S.filterState, (i, col) => (D.data[col] ? D.data[col][i] : null));
+  const vis = new Uint8Array(n); let c = 0; for (let i = 0; i < n; i++) if (pred(i)) { vis[i] = 1; c++; }
+  D.vis = vis; D.nvis = c; gcache = new Map();
+}
+
+// ---------------------------------------------------------------- state
+function defaultEls(xt, yt) {
+  if (xt === 'c' && yt === 'c') return ['points', 'smoother'];
+  if (xt === 'c' && !yt) return ['histogram'];
+  if (yt === 'c' && !xt) return ['points'];
+  if ((xt === 'n' && yt === 'c') || (yt === 'n' && xt === 'c')) return ['points'];
+  if ((xt === 'n' && !yt) || (yt === 'n' && !xt)) return ['bar'];
+  if (xt === 'n' && yt === 'n') return ['points'];
+  return [];
+}
+function applicable(el, xt, yt) {
+  const single = (xt === 'c' && !yt) || (yt === 'c' && !xt), mixed = (xt === 'n' && yt === 'c') || (xt === 'c' && yt === 'n');
+  switch (el) {
+    case 'points': return !!(xt || yt) && !((xt === 'n' && !yt) || (yt === 'n' && !xt));
+    case 'smoother': case 'fit': return xt === 'c' && yt === 'c';
+    case 'bar': return single || mixed || (xt === 'n' && !yt) || (yt === 'n' && !xt);
+    case 'box': return single || mixed;
+    case 'histogram': return single;
+    case 'caption': return xt === 'c' || yt === 'c'; // summarizes the continuous variable (Y when it is continuous, otherwise X)
+    default: return false;
+  }
+}
+const snap = () => JSON.stringify({ zones: S.zones, elements: S.elements, auto: S.auto, opts: S.opts, pageLevel: S.pageLevel, axes: AX.raw, hide: S.hide, lockDom: S.lockDom });
+function setAxesRaw(o) { for (const k of Object.keys(AX.raw)) delete AX.raw[k]; Object.assign(AX.raw, { x: null, y: null, logx: false, logy: false }, o || {}); }
+function restore(json) { const o = JSON.parse(json); S.zones = o.zones; S.elements = o.elements; S.auto = o.auto; S.opts = o.opts; S.pageLevel = o.pageLevel; S.hide = o.hide || { overlay: [], color: [] }; S.lockDom = o.lockDom || {}; setAxesRaw(o.axes); }
+/** A new variable or element changes what an axis means, so its saved domain, log flag, increment and locked scale no longer apply. */
+function resetAxis(k) { AX.set(k, null); AX.setLog(k, false); delete AX.raw['inc' + k]; if (S) delete S.lockDom[k]; }
+function normalize() {
+  const xt = typeOf(S.zones.x), yt = typeOf(S.zones.y); const def = defaultEls(xt, yt);
+  if (S.auto) S.elements = def;
+  else { S.elements = S.elements.filter((e) => applicable(e, xt, yt)); if (!S.elements.length) { S.elements = def; S.auto = true; } }
+  if (S.elements.includes('histogram')) S.elements = ['histogram', ...(S.elements.includes('caption') ? ['caption'] : [])]; // histogram is exclusive, except for its caption box
+  if (S.zones.page) { const g = grouper(S.zones.page); if (!g.labels.includes(S.pageLevel)) S.pageLevel = g.labels[0] ?? null; } else S.pageLevel = null;
+}
+const r5 = (v) => +Number(v).toPrecision(5);
+function specNow() {
+  const sp = { dataset: D.dataset };
+  for (const zn of ZN) if (S.zones[zn]) sp[zn] = S.zones[zn];
+  if (S.elements.length) sp.element = S.elements.join('+');
+  if (S.zones.page && S.pageLevel != null) sp.page_level = S.pageLevel;
+  const optKeys = Object.keys(DEF_OPTS);
+  for (const k of optKeys) if (S.opts[k] !== DEF_OPTS[k]) sp[k] = S.opts[k]; // only non-default element properties are saved
+  if (S.done) sp.done = true;
+  // Legend toggles (hidden series) and locked scales.
+  const ho = S.hide.overlay, hc = S.hide.color; if (ho.length || hc.length) sp.hide = { ...(ho.length ? { o: [...ho] } : {}), ...(hc.length ? { c: [...hc] } : {}) };
+  if (S.opts.lock_scales && Object.keys(S.lockDom).length) sp.lock = Object.fromEntries(Object.entries(S.lockDom).map(([k, d]) => [k, d.map(r5)]));
+  // Axis settings. K.axes toSpec() leaves out the increments typed in Axis Settings, so they are added here.
+  const a = { ...(AX.toSpec() || {}) }; if (AX.raw.incx > 0) a.incx = AX.raw.incx; if (AX.raw.incy > 0) a.incy = AX.raw.incy;
+  for (const k of ['x', 'y']) if (a[k]) a[k] = a[k].map(r5);
+  if (Object.keys(a).length) sp.axes = a;
+  if (S.filterState && S.filterState.items.length) sp.filter_state = { items: S.filterState.items.map((it) => (Array.isArray(it.rows) ? { rows: it.rows, exclude: !!it.exclude } : Array.isArray(it.levels) ? { column: it.column, levels: [...it.levels] } : { column: it.column, min: r5(it.min), max: r5(it.max) })) };
+  // The viewer's contextSchema allows 1024 hex characters (512 bytes of JSON). Drop the least important parts first and say so.
+  const size = () => new TextEncoder().encode(JSON.stringify(sp)).length; trimmed = [];
+  for (const k of [...optKeys.filter((q) => q !== 'lock_scales'), 'done', 'hide', 'lock', 'lock_scales', 'axes', 'filter_state']) { if (size() <= MAX_SPEC_BYTES) break; if (k in sp) { delete sp[k]; trimmed.push(k); } }
+  return sp;
+}
+const numbersNow = () => { const n = D.nvis ?? D.nrow; return { n, nrow: n, npanels: lastModel ? lastModel.nP : 0 }; };
+/** One readable sentence about the view for Claude: zones, elements, page, rows, filter, hidden series, scales, selection. */
+function viewNote() {
+  const z = S.zones, total = D._nrow_total ?? D.nrow_total ?? D.nrow; const p = [];
+  const zl = ZN.filter((k) => z[k]).map((k) => `${ZLABEL[k]} ${z[k]}`); p.push(`Chart Builder on ${D.name}. ${zl.length ? zl.join('. ') : 'No variables assigned'}`);
+  if (S.elements.length) p.push(`Elements ${S.elements.join('+')}`);
+  if (z.page && S.pageLevel != null) p.push(`Page ${z.page} = ${S.pageLevel}`);
+  p.push(`${D.nvis} of ${total} rows shown`);
+  const fi = (S.filterState ? S.filterState.items : []).map((it) => (Array.isArray(it.rows) ? `${it.rows.length} rows ${it.exclude ? 'excluded' : 'kept'}` : Array.isArray(it.levels) ? `${it.column} in ${it.levels.join(' ')}` : `${it.column} ${fmt.best(it.min)} to ${fmt.best(it.max)}`));
+  if (fi.length) p.push(`Filter ${fi.join(' and ')}`);
+  const hid = [...S.hide.overlay, ...S.hide.color]; if (hid.length) p.push(`Hidden series ${hid.join(' ')}`);
+  if (S.opts.lock_scales) p.push('Scales locked'); const ax = AX.toSpec(); if (ax && (ax.x || ax.y)) p.push('Axes zoomed or set by the user');
+  const sel = K.select.size(); p.push(sel ? `${sel} points selected` : 'No points selected');
+  return p.join('. ') + '. ' + (sel ? selectionDetail() : '');
+}
+/** K.chat.selectionSummary needs row-major rows; pass only the rows that pass the filter and translate the selection to positions in them. */
+function selectionDetail() {
+  const pos = new Map(), rows = []; const cols = D.columns;
+  for (let i = 0; i < D.nrow; i++) if (D.vis[i]) { pos.set(i, rows.length); rows.push(cols.map((c) => D.data[c.name][i])); }
+  const ps = new Set(); for (const i of K.select.get()) if (pos.has(i)) ps.add(pos.get(i));
+  return K.chat.selectionSummary(rows, cols, ps);
+}
+function pushNow(changed) {
+  const sp = specNow(); dirty = dirty || !!changed; // once the tile has changed, later pushes (selection notes) must not clear the flag
+  els.trim.textContent = trimmed.length ? `The saved layout is at its size limit; not saved: ${trimmed.join(', ')}.` : '';
+  if (ctx) ctx.pushContext(sp, numbersNow(), dirty, viewNote());
+}
+/** Axis zoom, pan and selection fire many times a second; push once the gesture settles. */
+function schedulePush(changed = true) { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => { const c = pendingChanged; pendingChanged = false; pushNow(c); }, 300); }
+function commit(mutator, note) {
+  undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift();
+  mutator(); normalize(); renderAll(true); if (note) say(note);
+}
+function say(t) { els.tip.textContent = t; }
+function assign(zone, name) {
+  if (!(name in D.type) || S.zones[zone] === name) return;
+  commit(() => { S.zones[zone] = name; if (zone === 'x' || zone === 'y') resetAxis(zone); if (zone === 'wrap') S.zones.group_x = null; if (zone === 'group_x') S.zones.wrap = null; if (zone === 'page') S.pageLevel = null; },
+    (zone === 'wrap' && S.zones.group_x === null) || zone === 'group_x' ? 'Wrap and Group X exclude each other; the other one was cleared.' : '');
+}
+function clearZone(zone) { if (!S.zones[zone]) return; commit(() => { S.zones[zone] = null; if (zone === 'x' || zone === 'y') resetAxis(zone); }); }
+function moveVar(from, to) { const name = S.zones[from]; if (!name) return; commit(() => { S.zones[from] = null; S.zones[to] = name; for (const k of [from, to]) if (k === 'x' || k === 'y') resetAxis(k); if (to === 'wrap') S.zones.group_x = null; if (to === 'group_x') S.zones.wrap = null; if (to === 'page') S.pageLevel = null; }); }
+function guess(name) { if (!S.zones.x) return 'x'; if (!S.zones.y) return 'y'; return typeOf(name) === 'n' ? 'overlay' : 'color'; }
+function pickElement(key, additive) {
+  const xt = typeOf(S.zones.x), yt = typeOf(S.zones.y); if (!applicable(key, xt, yt)) return;
+  commit(() => {
+    const had = ['histogram', 'bar'].map((e) => S.elements.includes(e)); S.auto = false; let cur = S.elements.slice();
+    if (additive) cur = cur.includes(key) ? cur.filter((e) => e !== key) : [...cur, key]; else cur = [key];
+    S.elements = key === 'histogram' ? ['histogram', ...cur.filter((e) => e === 'caption')] : key === 'caption' ? cur : cur.filter((e) => e !== 'histogram');
+    if (['histogram', 'bar'].some((e, j) => had[j] !== S.elements.includes(e))) { resetAxis('x'); resetAxis('y'); } // count and baseline axes mean something else
+  });
+}
+function setOpt(k, v) {
+  commit(() => {
+    S.opts[k] = v;
+    if (['bar_stat', 'error_bars', 'bins', 'hist_stat', 'fit_degree'].includes(k)) { resetAxis('x'); resetAxis('y'); } // the value range changes with these
+    if (k === 'lock_scales') S.lockDom = {};                                                                         // lock captures the scales on the next draw
+  });
+}
+/** Legend click: hide or show one series (an Overlay level or a nominal Color level). */
+function toggleHide(which, label) {
+  commit(() => { const arr = S.hide[which], i = arr.indexOf(label); if (i >= 0) arr.splice(i, 1); else arr.push(label); });
+}
+function startOver() { commit(() => { for (const zn of ZN) S.zones[zn] = null; S.elements = []; S.auto = true; S.opts = { ...DEF_OPTS }; S.pageLevel = null; S.hide = { overlay: [], color: [] }; S.lockDom = {}; setAxesRaw(null); }); }
+function undo() { if (!undoStack.length) return; restore(undoStack.pop()); normalize(); renderAll(true); }
+
+// ---------------------------------------------------------------- model (panels, marks, axes)
+function buildModel() {
+  const z = S.zones, n = D.nrow, o = S.opts; const xt = typeOf(z.x), yt = typeOf(z.y);
+  const xv = z.x ? D.data[z.x] : null, yv = z.y ? D.data[z.y] : null; const has = (e) => S.elements.includes(e);
+  const pg = z.page ? grouper(z.page) : null, pageIdx = pg ? pg.labels.indexOf(S.pageLevel) : -1;
+  const gxg = z.group_x ? grouper(z.group_x) : null, gyg = z.group_y ? grouper(z.group_y) : null, wg = z.wrap ? grouper(z.wrap) : null;
+  const ov = z.overlay ? grouper(z.overlay) : null; const nS = ov ? Math.max(1, ov.labels.length) : 1; const notes = [];
+  let nC = gxg ? gxg.labels.length : 1, nR = gyg ? gyg.labels.length : 1, nW = wg ? wg.labels.length : 0;
+  if (nC > 12) { notes.push(`Group X shows the first 12 of ${nC} levels.`); nC = 12; }
+  if (nR > 8) { notes.push(`Group Y shows the first 8 of ${nR} levels.`); nR = 8; }
+  if (nW > 36) { notes.push(`Wrap shows the first 36 of ${nW} levels.`); nW = 36; }
+  const nP = wg ? nW : nC * nR; const panels = Array.from({ length: nP }, () => ({ rows: [] }));
+  // Series switched off in the legend: their rows are left out of every panel (points, fits, bars, boxes, counts).
+  const hidIdx = (name, list) => (name && list.length ? new Set(grouper(name).labels.map((l, k) => (list.includes(l) ? k : -1)).filter((k) => k >= 0)) : null);
+  const ovHide = hidIdx(z.overlay, S.hide.overlay), cgz = z.color && typeOf(z.color) === 'n' ? grouper(z.color) : null, cHide = cgz ? hidIdx(z.color, S.hide.color) : null;
+  for (let i = 0; i < n; i++) {
+    if (!D.vis[i]) continue; if (pg && pg.idx[i] !== pageIdx) continue; if (ov && ov.idx[i] < 0) continue; let pi;
+    if (ovHide && ovHide.has(ov.idx[i])) continue; if (cHide && cHide.has(cgz.idx[i])) continue;
+    if (wg) { pi = wg.idx[i]; if (pi < 0 || pi >= nW) continue; }
+    else { const c = gxg ? gxg.idx[i] : 0, r = gyg ? gyg.idx[i] : 0; if (c < 0 || r < 0 || c >= nC || r >= nR) continue; pi = r * nC + c; }
+    panels[pi].rows.push(i);
+  }
+  let kind = 'none';
+  if (xt && yt) kind = xt === 'c' && yt === 'c' ? 'xy' : xt === 'n' && yt === 'n' ? 'nn' : 'cat'; else if (xt || yt) kind = 'cat';
+  if (kind === 'cat' && ((xt === 'c' && !yt) || (yt === 'c' && !xt)) && has('histogram')) kind = 'hist';
+  const m = { kind, z, panels, nC, nR, nW, nP, ov, nS, notes, ax: { x: { type: 'blank' }, y: { type: 'blank' } }, colorFn: colorFn(), catAxis: null, valAxis: null, K1: 1, breaks: null, capVar: yt === 'c' ? z.y : xt === 'c' ? z.x : null };
+  const ext = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
+  const grow = (k, v) => { if (v < ext[k][0]) ext[k][0] = v; if (v > ext[k][1]) ext[k][1] = v; };
+  m.rawExt = {};
+  const domOf = (k, withBars) => {
+    let [lo, hi] = ext[k]; if (!(hi >= lo)) { lo = 0; hi = 1; } else m.rawExt[k] = [lo, hi];
+    if (withBars) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); const sp = (hi - lo) || 1; return [lo < 0 ? lo - sp * 0.05 : lo, hi > 0 ? hi + sp * 0.05 : hi]; }
+    return K.svg.pad([lo, hi]);
+  };
+  if (kind === 'xy') {
+    for (const p of panels) {
+      p.s = Array.from({ length: nS }, () => ({ px: [], py: [], ri: [] }));
+      for (const i of p.rows) { const a = xv[i], b = yv[i]; if (!isNum(a) || !isNum(b)) continue; const q = p.s[ov ? ov.idx[i] : 0]; q.px.push(a); q.py.push(b); q.ri.push(i); grow('x', a); grow('y', b); }
+      for (const q of p.s) {
+        if (has('smoother')) { q.smooth = lowessCurve(q.px, q.py, o.bandwidth, 60, o.smoother_band); if (q.smooth) { for (const v of q.smooth.y) grow('y', v); if (q.smooth.lo) for (const v of [...q.smooth.lo, ...q.smooth.hi]) grow('y', v); } }
+        if (has('fit')) { q.fit = polyFit(q.px, q.py, o.fit_degree); if (q.fit) for (const v of q.fit.y) grow('y', v); }
+      }
+    }
+    m.ax.x = { type: 'num', name: z.x, domain: domOf('x') }; m.ax.y = { type: 'num', name: z.y, domain: domOf('y') };
+  } else if (kind === 'cat') {
+    let catVar, valVar, catAxis, valAxis;
+    if (xt === 'n') { catAxis = 'x'; valAxis = 'y'; catVar = z.x; valVar = yt === 'c' ? z.y : null; }
+    else if (yt === 'n') { catAxis = 'y'; valAxis = 'x'; catVar = z.y; valVar = xt === 'c' ? z.x : null; }
+    else if (xt === 'c') { catAxis = 'y'; valAxis = 'x'; catVar = null; valVar = z.x; }
+    else { catAxis = 'x'; valAxis = 'y'; catVar = null; valVar = z.y; }
+    const cg = catVar ? grouper(catVar) : null; const K1 = cg ? cg.labels.length : 1; const vv = valVar ? D.data[valVar] : null;
+    const bars = has('bar'), boxes = has('box') && !!vv, pts = has('points') && !!vv; const stat = vv ? o.bar_stat : 'count';
+    Object.assign(m, { catAxis, valAxis, K1, valVar });
+    for (const p of panels) {
+      p.pts = []; const cells = new Map();
+      for (const i of p.rows) {
+        const k = cg ? cg.idx[i] : 0; if (k < 0) continue; const val = vv ? vv[i] : null; if (vv && !isNum(val)) continue;
+        const s = ov ? ov.idx[i] : 0; const key = s * K1 + k; let c = cells.get(key); if (!c) { c = { s, k, vals: [], n: 0 }; cells.set(key, c); }
+        c.n++; if (vv) c.vals.push(val);
+        if (pts) { p.pts.push({ i, c: k + 0.5 + (o.jitter === 'none' ? 0 : jit(i) * o.jitter_amount), v: val, s }); grow(valAxis, val); }
+      }
+      p.bars = []; p.boxes = [];
+      for (const c of cells.values()) {
+        if (bars) {
+          let v = c.n, err = 0;
+          if (vv && stat !== 'count') {
+            v = barStat(c.vals, stat);
+            if (stat === 'mean' && o.error_bars !== 'none' && c.vals.length > 1) { const s1 = sd(c.vals), sem = s1 / Math.sqrt(c.vals.length); err = o.error_bars === 'sd' ? s1 : o.error_bars === 'sem' ? sem : tq(c.vals.length - 1) * sem; }
+          }
+          p.bars.push({ k: c.k, s: c.s, v, lo: v - err, hi: v + err }); grow(valAxis, v - err); grow(valAxis, v + err); grow(valAxis, 0);
+        }
+        if (boxes && c.vals.length) { const box = boxStats(c.vals); p.boxes.push({ k: c.k, s: c.s, box }); grow(valAxis, box.min); grow(valAxis, box.max); }
+      }
+    }
+    m.ax[catAxis] = cg ? { type: 'cat', name: catVar, labels: cg.labels, K: K1 } : { type: 'blank' };
+    m.ax[valAxis] = { type: 'num', name: valVar || 'Count', domain: domOf(valAxis, bars) };
+  } else if (kind === 'nn') {
+    const gx = grouper(z.x), gy = grouper(z.y);
+    for (const p of panels) { p.pts = []; for (const i of p.rows) { const a = gx.idx[i], b = gy.idx[i]; if (a < 0 || b < 0) continue; p.pts.push({ i, X: a + 0.5 + (o.jitter === 'none' ? 0 : jit(i) * o.jitter_amount), Y: b + 0.5 + (o.jitter === 'none' ? 0 : jit(i, 1) * o.jitter_amount), s: ov ? ov.idx[i] : 0 }); } }
+    m.ax.x = { type: 'cat', name: z.x, labels: gx.labels, K: gx.labels.length }; m.ax.y = { type: 'cat', name: z.y, labels: gy.labels, K: gy.labels.length };
+  } else if (kind === 'hist') {
+    const valVar = xt === 'c' ? z.x : z.y, valAxis = xt === 'c' ? 'x' : 'y', cntAxis = valAxis === 'x' ? 'y' : 'x'; const vv = D.data[valVar];
+    let lo = Infinity, hi = -Infinity, cnt = 0; for (const p of panels) for (const i of p.rows) { const v = vv[i]; if (isNum(v)) { cnt++; if (v < lo) lo = v; if (v > hi) hi = v; } }
+    const br = cnt ? histBreaks(lo, hi, cnt, o.bins) : [0, 1]; const nb = br.length - 1, step = br[1] - br[0]; let maxC = 1;
+    for (const p of panels) {
+      p.hist = Array.from({ length: nS }, () => new Array(nb).fill(0)); const vals = [];
+      for (const i of p.rows) { const v = vv[i]; if (!isNum(v)) continue; p.hist[ov ? ov.idx[i] : 0][Math.min(nb - 1, Math.max(0, Math.floor((v - br[0]) / step)))]++; vals.push(v); }
+      p.mean = vals.length ? avg(vals) : null;
+      if (o.hist_stat === 'density') p.hist = p.hist.map((a) => { const tot = a.reduce((s, c) => s + c, 0); return a.map((c) => (tot ? c / (tot * step) : 0)); }); // area of each series sums to 1
+      for (const a of p.hist) for (const c of a) if (c > maxC) maxC = c;
+    }
+    const density = o.hist_stat === 'density'; if (density) maxC = Math.max(...panels.flatMap((p) => p.hist.flat()), 1e-12);
+    m.breaks = br; m.valAxis = valAxis; m.ax[valAxis] = { type: 'num', name: valVar, domain: [br[0], br[nb]] }; m.ax[cntAxis] = { type: 'num', name: density ? 'Density' : 'Count', domain: [0, maxC * 1.08] };
+  }
+  // Interactive axes: the automatic domain is what the data needs; the user's zoom, pan and Axis Settings override it.
+  // The same state serves every panel, so trellis panels keep sharing their axes. Log scales need positive data and a
+  // value axis that is not a bar baseline (zero) or a histogram.
+  for (const k of ['x', 'y']) {
+    const a = m.ax[k]; if (a.type !== 'num') continue;
+    const logOk = kind !== 'hist' && !(kind === 'cat' && has('bar') && k === m.valAxis) && m.rawExt[k] && m.rawExt[k][0] > 0;
+    if (AX.isLog(k) && logOk) {
+      const auto = [m.rawExt[k][0] / 1.12, m.rawExt[k][1] * 1.12], cur = AX.raw[k];
+      a.auto = auto; a.domain = Array.isArray(cur) && cur[0] > 0 && cur[1] > cur[0] ? cur.slice() : auto; a.log = true;
+    } else {
+      a.auto = a.domain.slice();
+      // Lock scales: keep the domain captured when the box was checked (widened to cover every shipped row of the axis
+      // variable), so neither filtering nor paging rescales the axes. A new axis variable captures a fresh one.
+      const nm = z[k];
+      if (S.opts.lock_scales && nm && typeOf(nm) === 'c' && a.name === nm) { // count and density axes are never locked
+        if (!S.lockDom[k]) {
+          let d = a.auto.slice(); const v = D.data[nm]; let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < v.length; i++) if (isNum(v[i])) { if (v[i] < lo) lo = v[i]; if (v[i] > hi) hi = v[i]; }
+          if (hi >= lo) { const pd = K.svg.pad([lo, hi]); d = [Math.min(d[0], pd[0]), Math.max(d[1], pd[1])]; }
+          S.lockDom[k] = d;
+        }
+        a.auto = S.lockDom[k].slice();
+      }
+      a.domain = AX.get(k, a.auto); a.log = false;
+    }
+  }
+  return m;
+}
+
+// ---------------------------------------------------------------- drawing
+function logTicks(d) {
+  const span = Math.log10(d[1] / d[0]); // decades covered: fewer decades get more ticks per decade
+  const out = [], e0 = Math.floor(Math.log10(d[0])), e1 = Math.ceil(Math.log10(d[1])), mult = span > 3 ? [1] : span > 1.5 ? [1, 2, 5] : span > 0.7 ? [1, 2, 3, 4, 5, 6, 8] : [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9];
+  for (let e = e0; e <= e1; e++) for (const k of mult) { const v = +(k * 10 ** e).toPrecision(6); if (v >= d[0] && v <= d[1]) out.push(v); }
+  return out;
+}
+function logScale(domain, [r0, r1]) {
+  const l0 = Math.log10(domain[0]), l1 = Math.log10(domain[1]);
+  const f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+  f.invert = (p) => 10 ** (l0 + (p - r0) / (r1 - r0) * (l1 - l0)); f.domain = domain; f.range = [r0, r1]; f.log = true; f.ticks = () => logTicks(domain);
+  return f;
+}
+function mkScale(ax, r0, r1) {
+  if (ax.type === 'cat') return K.svg.linear([0, ax.K], [r0, r1]);
+  if (ax.type === 'blank') return K.svg.linear([0, 1], [r0, r1]);
+  return ax.log ? logScale(ax.domain, [r0, r1]) : K.svg.linear(ax.domain, [r0, r1]);
+}
+const tickStrs = (ax) => (ax.type === 'cat' ? ax.labels : ax.type === 'num' ? K.svg.linear(ax.domain, [0, 1]).ticks(6).map(fmt.best) : []);
+const trunc = (s, n) => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
+function strip(svg, x, y, w, hgt, label, cls, vertical) {
+  svg.append(E('rect', { x, y, width: w, height: hgt, class: cls }));
+  const cx = x + w / 2, cy = y + hgt / 2; const t = E('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', class: 'gb-st' });
+  t.textContent = trunc(String(label), Math.floor((vertical ? hgt : w) / 6.2)); if (vertical) t.setAttribute('transform', `rotate(90 ${cx} ${cy})`);
+  const tt = E('title'); tt.textContent = String(label); t.append(tt); svg.append(t);
+}
+function drawAxis(svg, which, sc, ax, pos, spanPx, rot, maxLabels) {
+  if (ax.type === 'blank') return;
+  const opts = {};
+  if (ax.type === 'cat') {
+    const every = Math.max(1, Math.ceil(ax.K / maxLabels)); const ks = []; for (let k = 0; k < ax.K; k += every) ks.push(k);
+    opts.ticks = ks.map((k) => k + 0.5); opts.format = (t) => trunc(ax.labels[Math.floor(t)], which === 'y' ? 16 : rot ? 14 : 12);
+  } else {
+    // A user increment from Axis Settings wins (K.axes.ticks); otherwise pick a count that fits the panel.
+    const inc = AX.raw['inc' + which], d = sc.domain;
+    if (sc.log) opts.ticks = logTicks(d);
+    else if (inc > 0) opts.ticks = K.axes.ticks(AX, which, d);
+    else {
+      // niceTicks undershoots the count it is given, so start high and coarsen until the labels fit without touching.
+      for (let c = Math.max(4, Math.floor(spanPx / 24) + 2); c >= 2; c--) {
+        const t = K.svg.niceTicks(d[0], d[1], c); opts.ticks = t; if (t.length < 2) continue;
+        const gap = spanPx * (t[1] - t[0]) / (d[1] - d[0]), need = which === 'y' ? 18 : Math.max(...t.map((v) => fmt.best(v).length)) * 6.1 + 10;
+        if (gap >= need) break;
+      }
+    }
+  }
+  const g = which === 'x' ? K.svg.axisX(svg, sc, pos, opts) : K.svg.axisY(svg, sc, pos, opts);
+  if (which === 'x' && rot) for (const t of g.querySelectorAll('text')) { const x = +t.getAttribute('x'), y = +t.getAttribute('y'); t.setAttribute('text-anchor', 'end'); t.setAttribute('transform', `rotate(-35 ${x} ${y})`); }
+}
+function svgPt(svg, ev) { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) * vb.width / r.width, y: (ev.clientY - r.top) * vb.height / r.height }; }
+const inRect = (p, R) => !!R && p.x >= R[0] && p.x <= R[2] && p.y >= R[1] && p.y <= R[3];
+/** Re-apply the shared selection: selected points turn red and are raised, the rest dim. Runs after every draw. */
+function afterSelect() { K.select.apply(root); if (gfx) for (const c of gfx.svg.querySelectorAll('[data-i].sl-sel')) c.parentNode.append(c); }
+function setNote() {
+  const total = D._nrow_total ?? D.nrow_total ?? D.nrow; const nt = [`${D.nvis} of ${total} rows.`];
+  if (D.truncated) nt.push(`Only the first ${D.nrow} of ${D.nrow_total} loaded rows are in the tile.`);
+  if (lastModel) nt.push(...lastModel.notes); els.note.textContent = nt.join(' ');
+}
+/**
+ * Draws the trellis. inPlace=true (axis zoom, pan, settings) refills the existing svg instead of replacing it, so the
+ * kit's pointer capture and bindings survive a drag; the binding option objects are updated with the new scales.
+ */
+function drawGraph(inPlace) {
+  const host = els.graph;
+  const m = buildModel(); lastModel = m;
+  if (m.kind === 'none') { gfx = null; host.replaceChildren(h('div', { class: 'gb-empty' }, h('div', null, h('b', { text: 'Drag a variable to the X or Y zone' }), h('br'), 'or select a variable in the list and click a zone. A continuous X and Y give points plus a smoother; X alone gives a histogram.'))); drawLegend(m); setNote(); return m; }
+  const z = S.zones; const W = Math.max(340, Math.min(940, host.clientWidth || 600)); lastW = host.clientWidth || 0;
+  const nCols = m.nW ? Math.ceil(Math.sqrt(m.nW)) : m.nC, nRows = m.nW ? Math.ceil(m.nW / nCols) : m.nR;
+  const labW = (ax) => (ax.type === 'blank' ? 0 : Math.min(120, Math.max(0, ...tickStrs(ax).map((s) => Math.min(s.length, 16))) * 6.1 + 10));
+  const yLabW = labW(m.ax.y);
+  const left = m.ax.y.type === 'blank' ? 14 : 20 + yLabW, top = 26, gxH = z.group_x ? 32 : m.nW ? 16 : 0, right = z.group_y ? 36 : 10;
+  const plotW = W - left - right, cw = plotW / nCols; const axx = m.ax.x;
+  let rot = false, maxLen = 0;
+  if (axx.type === 'cat') { maxLen = Math.max(...axx.labels.map((s) => Math.min(s.length, 14))); rot = maxLen > 2 && maxLen * 6.1 > (cw / axx.K) * 0.9; }
+  const xTickH = axx.type === 'blank' ? 4 : rot ? Math.min(66, 10 + maxLen * 4.4) : 18, bottom = xTickH + 22;
+  const ph = nRows === 1 ? 320 : nRows === 2 ? 190 : nRows === 3 ? 145 : 115, rowH = m.nW ? ph + 16 : ph; const H = top + gxH + nRows * rowH + bottom;
+  const key = `${W}|${H}|${m.nP}|${m.kind}`; const reuse = !!(inPlace && gfx && gfx.key === key && gfx.svg.isConnected);
+  const svg = reuse ? gfx.svg : K.svg.create(W, H, 'gb-svg');
+  if (reuse) svg.replaceChildren(); else { svg.style.width = '100%'; svg.style.height = 'auto'; svg.style.maxWidth = W + 'px'; }
+  svg.append(E('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }));
+  let title = z.y && z.x ? `${z.y} vs. ${z.x}` : (z.x || z.y); if (z.page && S.pageLevel != null) title += `   (${z.page} = ${S.pageLevel})`;
+  const tt = E('text', { x: left + plotW / 2, y: 17, 'text-anchor': 'middle', class: 'gb-title' }); tt.textContent = title; svg.append(tt);
+  if (z.group_x) { const gx = grouper(z.group_x); strip(svg, left, top, plotW, 16, z.group_x, 'gb-strip'); for (let c = 0; c < m.nC; c++) strip(svg, left + c * cw, top + 16, cw, 16, gx.labels[c], 'gb-strip2'); }
+  if (m.nW) strip(svg, left, top, plotW, 16, z.wrap, 'gb-strip');
+  if (z.group_y) { const gy = grouper(z.group_y); const y0 = top + gxH; strip(svg, left + plotW + 18, y0, 16, nRows * rowH, z.group_y, 'gb-strip', true); for (let r = 0; r < m.nR; r++) strip(svg, left + plotW + 2, y0 + r * rowH, 16, rowH, gy.labels[r], 'gb-strip2', true); }
+  const smoothOn = S.elements.includes('smoother'); const panelPts = [], geo = [];
+  for (let pi = 0; pi < m.nP; pi++) {
+    let c, r, ys; if (m.nW) { c = pi % nCols; r = Math.floor(pi / nCols); ys = top + gxH + r * rowH + 16; strip(svg, left + c * cw, ys - 16, cw, 16, grouper(z.wrap).labels[pi], 'gb-strip2'); }
+    else { c = pi % m.nC; r = Math.floor(pi / m.nC); ys = top + gxH + r * rowH; }
+    const x0 = left + c * cw, showX = m.nW ? pi + nCols >= m.nP : r === nRows - 1, showY = c === 0;
+    const sx = mkScale(m.ax.x, x0, x0 + cw), sy = mkScale(m.ax.y, ys + ph, ys); const rect = [x0, ys, x0 + cw, ys + ph];
+    geo.push({ sx, sy, rect, xStrip: showX ? [x0, ys + ph, x0 + cw, ys + ph + xTickH] : null, yStrip: showY ? [x0 - yLabW - 10, ys, x0, ys + ph] : null });
+    svg.append(E('rect', { x: x0, y: ys, width: cw, height: ph, class: 'gb-frame' }));
+    const cid = `gbclip${pi}`; const cp = E('clipPath', { id: cid }); cp.append(E('rect', { x: x0, y: ys, width: cw, height: ph })); svg.append(cp);
+    const g = E('g', { 'clip-path': `url(#${cid})` }); svg.append(g); const pts = []; panelPts.push(pts);
+    drawMarks(g, m, m.panels[pi], sx, sy, x0, ys, cw, smoothOn, rect, pts);
+    if (showX) drawAxis(svg, 'x', sx, m.ax.x, ys + ph, cw, rot, Math.max(2, Math.floor(cw / (rot ? 15 : maxLen * 6.1 + 8)) || 2));
+    if (showY) drawAxis(svg, 'y', sy, m.ax.y, x0, ph, false, Math.max(2, Math.floor(ph / 14)));
+    K.axes.decorate(svg, AX, { x: m.ax.x.type === 'num' ? sx : null, y: m.ax.y.type === 'num' ? sy : null }, rect);
+  }
+  const xn = m.ax.x.type === 'blank' ? '' : m.ax.x.name; if (xn) { const t = E('text', { x: left + plotW / 2, y: H - 7, 'text-anchor': 'middle', class: 'gb-axt' }); t.textContent = xn; svg.append(t); }
+  const yn = m.ax.y.type === 'blank' ? '' : m.ax.y.name; if (yn) { const my = top + gxH + nRows * rowH / 2; const t = E('text', { x: 11, y: my, 'text-anchor': 'middle', class: 'gb-axt', transform: `rotate(-90 11 ${my})` }); t.textContent = yn; svg.append(t); }
+  if (reuse) {
+    gfx.pts = panelPts; gfx.geo = geo;
+    for (let pi = 0; pi < m.nP; pi++) {
+      const ao = gfx.ab[pi], G = geo[pi]; ao.plot = G.rect; if (ao.x) { ao.x.scale = G.sx; ao.x.strip = G.xStrip; } if (ao.y) { ao.y.scale = G.sy; ao.y.strip = G.yStrip; } gfx.sb[pi].plot = G.rect;
+    }
+  } else {
+    host.replaceChildren(svg); gfx = { svg, key, ab: [], sb: [], pts: panelPts, geo };
+    // Clicks on an axis (pan, double-click for settings) must not clear the point selection.
+    svg.addEventListener('click', (ev) => { const p = svgPt(svg, ev); if (gfx.geo.some((G) => inRect(p, G.xStrip) || inRect(p, G.yStrip))) ev.stopPropagation(); }, true);
+    for (let pi = 0; pi < m.nP; pi++) {
+      const G = geo[pi]; const ao = { state: AX, redraw: () => { drawGraph(true); schedulePush(); }, plot: G.rect, labels: { x: m.ax.x.name, y: m.ax.y.name } };
+      if (m.ax.x.type === 'num') ao.x = { scale: G.sx, strip: G.xStrip }; if (m.ax.y.type === 'num') ao.y = { scale: G.sy, strip: G.yStrip };
+      if (ao.x || ao.y) K.axes.bind(svg, ao); gfx.ab.push(ao);
+      const so = { points: () => (gfx.pts[pi] || []), plot: G.rect }; K.select.bind(svg, so); gfx.sb.push(so);
+    }
+  }
+  setNote(); drawLegend(m); afterSelect(); return m;
+}
+/** One marker: circle, square or triangle centered on (X, Y). attrs carry fill, opacity and data-i. */
+function pointEl(shape, X, Y, r, attrs) {
+  if (shape === 'square') return E('rect', { x: X - r * 0.9, y: Y - r * 0.9, width: r * 1.8, height: r * 1.8, ...attrs });
+  if (shape === 'triangle') return E('path', { d: `M${X} ${Y - r * 1.25}L${X + r * 1.15} ${Y + r * 0.85}L${X - r * 1.15} ${Y + r * 0.85}Z`, ...attrs });
+  return E('circle', { cx: X, cy: Y, r, ...attrs });
+}
+/** Caption Box: a small text box in a corner of the panel with the chosen summaries of the continuous variable, per overlay level. */
+function drawCaption(g, m, p, rect) {
+  if (!m.capVar) return;
+  const o = S.opts, vv = D.data[m.capVar], ov = m.ov; const per = Array.from({ length: m.nS }, () => []);
+  for (const i of p.rows) { const v = vv[i]; if (isNum(v)) per[ov ? ov.idx[i] : 0].push(v); }
+  const stats = String(o.caption_stats || 'mean').split(',').filter((s) => ['mean', 'median', 'n', 'sd'].includes(s)); if (!stats.length) return;
+  const name = { mean: 'Mean', median: 'Median', n: 'N', sd: 'Std Dev' };
+  const val = (a, s) => (s === 'n' ? String(a.length) : !a.length ? '' : fmt.best(+({ mean: avg, median, sd }[s](a)).toPrecision(5)));
+  const lines = [];
+  if (!ov) for (const s of stats) lines.push({ t: `${name[s]}: ${val(per[0], s)}`, c: '#222' });
+  else per.forEach((a, k) => { if (a.length) lines.push({ t: `${ov.labels[k]}: ` + stats.map((s) => `${name[s]} ${val(a, s)}`).join(', '), c: pc(k) }); });
+  if (!lines.length) return;
+  const wBox = Math.max(...lines.map((l) => l.t.length)) * 6 + 12, hBox = lines.length * 13 + 6, pad = 6; const right = o.caption_pos[1] === 'r', bottom = o.caption_pos[0] === 'b';
+  const bx = right ? rect[2] - wBox - pad : rect[0] + pad, by = bottom ? rect[3] - hBox - pad : rect[1] + pad;
+  g.append(E('rect', { x: bx, y: by, width: wBox, height: hBox, fill: '#fff', 'fill-opacity': 0.88, stroke: '#9a9a92', 'stroke-width': 1 }));
+  lines.forEach((l, k) => { const t = E('text', { x: bx + 6, y: by + 14 + k * 13, class: 'gb-cap', fill: l.c }); t.textContent = l.t; g.append(t); });
+}
+function drawMarks(g, m, p, sx, sy, x0, y0, w, smoothOn, rect, ptsOut) {
+  const o = S.opts, nS = m.nS, ov = m.ov, cfn = m.colorFn; const colOf = (s) => (ov ? pc(s) : null);
+  const total = m.panels.reduce((a, q) => a + q.rows.length, 0); const r = o.marker_size > 0 ? o.marker_size : total <= 200 ? 3.1 : total <= 2000 ? 2.6 : 1.9, tips = total <= 1500;
+  const opacity = 1 - (o.transparency === DEF_OPTS.transparency && total > 2000 ? 0.4 : o.transparency); // a dense default graph is a little more transparent
+  // Every point carries data-i (its 0-based row in the shipped rows) so the shared selection can find it in any panel.
+  const dot = (i, s, X, Y, desc) => {
+    if (!Number.isFinite(X) || !Number.isFinite(Y)) return;
+    const c = pointEl(o.marker_shape, X, Y, r, { fill: cfn ? cfn(i) : (colOf(s) || BLUE), 'fill-opacity': opacity, 'data-i': i });
+    if (tips) { const t = E('title'); t.textContent = `Row ${i + 1}: ${desc}`; c.append(t); } g.append(c);
+    if (X >= rect[0] && X <= rect[2] && Y >= rect[1] && Y <= rect[3]) ptsOut.push({ i, x: X, y: Y });
+  };
+  const z = m.z, ordered = DRAW_ORDER.filter((e) => S.elements.includes(e));
+  for (const el of ordered) {
+    if (el === 'caption') { drawCaption(g, m, p, rect); continue; }
+    if (m.kind === 'hist' && el === 'histogram') {
+      const br = m.breaks, nb = br.length - 1;
+      for (let s = 0; s < nS; s++) for (let j = 0; j < nb; j++) {
+        const cnt = p.hist[s][j]; if (!cnt) continue; const col = colOf(s) || BLUE;
+        const a = m.valAxis === 'x' ? { x: Math.min(sx(br[j]), sx(br[j + 1])), width: Math.abs(sx(br[j + 1]) - sx(br[j])), y: sy(cnt), height: sy(0) - sy(cnt) } : { y: Math.min(sy(br[j]), sy(br[j + 1])), height: Math.abs(sy(br[j + 1]) - sy(br[j])), x: sx(0), width: sx(cnt) - sx(0) };
+        g.append(E('rect', { ...a, fill: col, 'fill-opacity': nS > 1 ? 0.45 : 0.5, stroke: col, 'stroke-width': 0.9 }));
+      }
+      if (nS === 1 && p.mean != null && w > 110 && !S.elements.includes('caption')) { const t = E('text', { x: x0 + w - 5, y: y0 + 12, 'text-anchor': 'end', class: 'gb-mean' }); t.textContent = `Mean: ${fmt.best(+p.mean.toPrecision(6))}`; g.append(t); }
+    } else if (m.kind === 'cat' && (el === 'bar' || el === 'box')) {
+      const vert = m.catAxis === 'x', catS = vert ? sx : sy, valS = vert ? sy : sx; const band = Math.min(Math.abs(catS(1) - catS(0)), 150), slot = (0.72 * band) / nS;
+      const center = (k, s) => catS(k + 0.5) + (s - (nS - 1) / 2) * slot * (vert ? 1 : -1);
+      if (el === 'bar') for (const b of p.bars) {
+        const col = colOf(b.s) || BLUE, c = center(b.k, b.s), v0 = valS(0), v1 = valS(b.v), bw = slot * 0.9;
+        g.append(E('rect', vert ? { x: c - bw / 2, y: Math.min(v0, v1), width: bw, height: Math.abs(v1 - v0), fill: col, 'fill-opacity': 0.5, stroke: col } : { x: Math.min(v0, v1), y: c - bw / 2, width: Math.abs(v1 - v0), height: bw, fill: col, 'fill-opacity': 0.5, stroke: col }));
+        if (b.hi > b.lo) {
+          const a = valS(b.lo), z2 = valS(b.hi), cap = Math.min(5, bw / 3);
+          const ln = (p1, p2, p3, p4) => g.append(E('line', { x1: p1, y1: p2, x2: p3, y2: p4, stroke: '#333', 'stroke-width': 1.1 }));
+          if (vert) { ln(c, a, c, z2); ln(c - cap, a, c + cap, a); ln(c - cap, z2, c + cap, z2); } else { ln(a, c, z2, c); ln(a, c - cap, a, c + cap); ln(z2, c - cap, z2, c + cap); }
+        }
+      } else for (const b of p.boxes) {
+        // Outlier style: whiskers to the last point within 1.5 IQR, outliers drawn. Quantile style: whiskers at the 10th and 90th percentiles, no outliers.
+        const col = colOf(b.s) || BLUE, bw = Math.min(slot * 0.85, 46), c = center(b.k, b.s);
+        const box = o.box_style === 'quantile' ? { ...b.box, whisker_low: b.box.q10, whisker_high: b.box.q90, outliers: [] } : o.outliers ? b.box : { ...b.box, outliers: [] };
+        const gg = vert ? K.svg.boxV(g, box, valS, c, bw, { mean: false }) : K.svg.boxH(g, box, valS, c, bw, { mean: false }); gg.style.setProperty('--c', col);
+        if (o.box_mean) { // mean marker: a small diamond
+          const mv = valS(b.box.mean), d = 4, pts = vert ? [[c, mv - d], [c + d, mv], [c, mv + d], [c - d, mv]] : [[mv - d, c], [mv, c - d], [mv + d, c], [mv, c + d]];
+          g.append(E('polygon', { points: pts.map((q) => q.join(',')).join(' '), fill: '#fff', stroke: col, 'stroke-width': 1.4 }));
+        }
+      }
+    } else if (el === 'points') {
+      if (m.kind === 'xy') for (let s = 0; s < nS; s++) { const q = p.s[s]; for (let j = 0; j < q.px.length; j++) dot(q.ri[j], s, sx(q.px[j]), sy(q.py[j]), `${z.x} = ${fmt.best(q.px[j])}, ${z.y} = ${fmt.best(q.py[j])}`); }
+      else if (m.kind === 'cat') for (const t of p.pts) { const vert = m.catAxis === 'x'; const nm = m.ax[m.valAxis].name; dot(t.i, t.s, vert ? sx(t.c) : sx(t.v), vert ? sy(t.v) : sy(t.c), `${nm} = ${fmt.best(t.v)}`); }
+      else if (m.kind === 'nn') for (const t of p.pts) dot(t.i, t.s, sx(t.X), sy(t.Y), `${z.x} = ${D.data[z.x][t.i]}, ${z.y} = ${D.data[z.y][t.i]}`);
+    } else if ((el === 'fit' || el === 'smoother') && m.kind === 'xy') {
+      for (let s = 0; s < nS; s++) {
+        const q = p.s[s], col = colOf(s) || RED; const cur = el === 'fit' ? q.fit : q.smooth; if (!cur) continue;
+        if (cur.lo && (el === 'fit' ? o.fit_band : o.smoother_band)) { let d = ''; for (let j = 0; j < cur.x.length; j++) d += (j ? 'L' : 'M') + sx(cur.x[j]) + ' ' + sy(cur.hi[j]); for (let j = cur.x.length - 1; j >= 0; j--) d += 'L' + sx(cur.x[j]) + ' ' + sy(cur.lo[j]); g.append(E('path', { d: d + 'Z', fill: col, 'fill-opacity': 0.14, stroke: 'none' })); }
+        let d = ''; for (let j = 0; j < cur.x.length; j++) d += (j ? 'L' : 'M') + sx(cur.x[j]) + ' ' + sy(cur.y[j]);
+        g.append(E('path', { d, fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-dasharray': el === 'fit' && smoothOn ? '6 3' : null }));
+      }
+    }
+  }
+}
+function swatch(kind, col) {
+  const s = E('svg', { width: 20, height: 10, viewBox: '0 0 20 10' });
+  if (kind === 'line' || kind === 'dash') s.append(E('line', { x1: 1, x2: 19, y1: 5, y2: 5, stroke: col, 'stroke-width': 2, 'stroke-dasharray': kind === 'dash' ? '5 3' : null }));
+  else if (kind === 'bar') s.append(E('rect', { x: 4, y: 1, width: 12, height: 8, fill: col, 'fill-opacity': 0.5, stroke: col }));
+  else if (kind === 'box') s.append(E('rect', { x: 5, y: 1.5, width: 10, height: 7, fill: 'none', stroke: col, 'stroke-width': 1.4 }));
+  else s.append(pointEl(S.opts.marker_shape, 10, 5, 3.3, { fill: col, 'fill-opacity': 0.85 }));
+  return s;
+}
+function drawLegend(m) {
+  const L = els.legend; L.replaceChildren(); const z = S.zones; const add = (...c) => L.append(...c);
+  // A legend entry for an Overlay or Color level is a toggle: click it to hide or show that series.
+  const item = (sw, text, off, onClick) => {
+    const d = h('div', { class: 'i' + (off ? ' off' : '') + (onClick ? ' click' : ''), title: onClick ? `${text}: click to ${off ? 'show' : 'hide'} this series` : text }, sw, text);
+    if (onClick) d.addEventListener('click', onClick); return d;
+  };
+  const cap = (arr, mk) => { arr.slice(0, 30).forEach(mk); if (arr.length > 30) add(h('div', { class: 'i', text: `… ${arr.length - 30} more` })); };
+  if (z.overlay) { const g = grouper(z.overlay); add(h('div', { class: 't', text: z.overlay })); const sk = S.elements.some((e) => ['smoother', 'fit'].includes(e)) ? 'line' : S.elements.some((e) => ['bar', 'histogram'].includes(e)) ? 'bar' : S.elements.includes('box') && !S.elements.includes('points') ? 'box' : 'dot'; cap(g.labels, (l, k) => add(item(swatch(sk, pc(k)), l, S.hide.overlay.includes(l), () => toggleHide('overlay', l)))); }
+  if (z.color) {
+    add(h('div', { class: 't', text: z.color }));
+    if (typeOf(z.color) === 'n') { const g = grouper(z.color); cap(g.labels, (l, k) => add(item(swatch('dot', pc(k)), l, S.hide.color.includes(l), () => toggleHide('color', l)))); }
+    else { const [lo, hi] = visExtent(z.color); add(h('div', { class: 'gb-grad' }, h('div', { class: 'bar' }), h('div', { class: 'lab' }, h('span', { text: fmt.best(+hi.toPrecision(5)) }), h('span', { text: fmt.best(+lo.toPrecision(5)) })))); }
+  }
+  if (!z.overlay && m.kind !== 'none') {
+    const nm = m.kind === 'hist' ? 'Count' : (m.ax[m.valAxis || (z.y ? 'y' : 'x')]?.name || z.y || z.x); const rows = [];
+    const fitName = ['Linear Fit', 'Quadratic Fit', 'Cubic Fit'][S.opts.fit_degree - 1] || 'Linear Fit';
+    for (const e of DRAW_ORDER.filter((q) => S.elements.includes(q) && q !== 'caption')) rows.push([e === 'points' ? 'dot' : e === 'fit' ? (S.elements.includes('smoother') ? 'dash' : 'line') : e === 'smoother' ? 'line' : e === 'box' ? 'box' : 'bar', e === 'fit' || e === 'smoother' ? RED : BLUE, e === 'points' ? nm : e === 'smoother' ? 'Smooth' : e === 'fit' ? fitName : e === 'bar' ? (m.valVar ? { mean: 'Mean', sum: 'Sum', median: 'Median', count: 'N' }[S.opts.bar_stat] : 'Count') : e === 'box' ? 'Box' : 'Histogram']);
+    if (!z.color) for (const [k, c, t] of rows) add(item(swatch(k, c), t));
+  }
+}
+
+// ---------------------------------------------------------------- control panel pieces
+function renderZones() {
+  for (const zn of ZN) {
+    const el = els.zone[zn], name = S.zones[zn]; const inner = el.querySelector('.zin'); inner.replaceChildren(); el.classList.toggle('filled', !!name);
+    if (!name) { inner.textContent = ZLABEL[zn]; continue; }
+    const btn = h('button', { type: 'button', title: `Remove ${name} from ${ZLABEL[zn]}`, 'aria-label': `Remove ${name} from ${ZLABEL[zn]}`, text: '×' });
+    btn.addEventListener('click', (e) => { e.stopPropagation(); clearZone(zn); });
+    const chip = h('span', { class: 'gb-chip', draggable: 'true', title: `${ZLABEL[zn]}: ${name}` }, h('span', { class: 'gb-g ' + typeOf(name) }), h('span', { class: 'nm', text: name }), btn);
+    chip.addEventListener('dragstart', (e) => { drag = { name, from: zn }; e.dataTransfer.setData('text/plain', name); e.dataTransfer.effectAllowed = 'move'; els.stage.classList.add('dragging'); });
+    chip.addEventListener('dragend', () => { const d = drag; endDrag(); if (d && d.from && S.zones[d.from] === d.name && d.dropped !== true) clearZone(d.from); });
+    inner.append(chip);
+  }
+}
+function renderPalette() {
+  const xt = typeOf(S.zones.x), yt = typeOf(S.zones.y);
+  for (const [key] of ELS) { const b = els.elBtn[key]; const ok = applicable(key, xt, yt); b.classList.toggle('dim', !ok); b.classList.toggle('on', S.elements.includes(key)); b.title = ok ? `${b.textContent}: click to use alone, Shift-click to combine` : 'Not available for the variables in X and Y'; }
+  els.undo.disabled = !undoStack.length; els.stage.classList.toggle('armed', !!selVar);
+}
+function renderPager() {
+  const pgEl = els.pager; pgEl.replaceChildren(); const nm = S.zones.page; pgEl.hidden = !nm; if (!nm) return;
+  const g = grouper(nm), k = Math.max(0, g.labels.indexOf(S.pageLevel)); const go = (d) => commit(() => { S.pageLevel = g.labels[(k + d + g.labels.length) % g.labels.length]; });
+  const sel = h('select', { 'aria-label': `Page level of ${nm}` }, ...g.labels.slice(0, 200).map((l) => h('option', { value: l, text: l })));
+  sel.value = S.pageLevel ?? ''; sel.addEventListener('change', () => commit(() => { S.pageLevel = sel.value; }));
+  const prev = h('button', { class: 'gb-btn', type: 'button', text: '‹ Previous', title: 'Previous page' }), next = h('button', { class: 'gb-btn', type: 'button', text: 'Next ›', title: 'Next page' });
+  prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1)); prev.disabled = next.disabled = g.labels.length < 2;
+  pgEl.append(h('b', { text: `Page: ${nm}` }), prev, sel, next, h('span', { class: 'sl-muted', text: `${k + 1} of ${g.labels.length}` }));
+}
+/** Element properties: one outline per element that is in use, plus a Graph section (lock scales, color theme). All of it is saved in the spec. */
+function renderOpts() {
+  const box = els.opts; box.replaceChildren(); const has = (e) => S.elements.includes(e); const o = S.opts; const xt = typeOf(S.zones.x), yt = typeOf(S.zones.y);
+  const sec = (t, ...rows) => box.append(h('div', { class: 'gb-opt-h', text: t }), ...rows);
+  const row = (label, ctl) => h('label', { class: 'gb-opt-r' }, h('span', { text: label }), ctl);
+  const select = (key, vals) => { const s = h('select', { 'aria-label': key }, ...vals.map(([v, t]) => h('option', { value: v, text: t }))); s.value = String(o[key]); s.addEventListener('change', () => setOpt(key, typeof DEF_OPTS[key] === 'number' ? Number(s.value) : s.value)); return s; };
+  const check = (key) => { const c = h('input', { type: 'checkbox', 'aria-label': key }); c.checked = !!o[key]; c.addEventListener('change', () => setOpt(key, c.checked)); return c; };
+  const slider = (key, min, max, step, show) => { // live label while dragging, one undoable change on release
+    const lab = h('span', { class: 'val', text: show(o[key]) }); const r = h('input', { type: 'range', min, max, step, value: o[key], 'aria-label': key });
+    r.addEventListener('input', () => { lab.textContent = show(Number(r.value)); }); r.addEventListener('change', () => setOpt(key, Number(r.value))); return h('span', { class: 'sl' }, r, lab);
+  };
+  const cats = xt === 'n' || yt === 'n' || !(xt && yt);
+  sec('Graph', row('Lock scales', check('lock_scales')), row('Colors', select('palette', Object.entries(PALETTE_LABEL))));
+  if (has('points')) sec('Points',
+    row('Marker size', slider('marker_size', 0, 8, 0.5, (v) => (v ? v.toFixed(1) : 'Auto'))),
+    row('Marker shape', select('marker_shape', [['circle', 'Circle'], ['square', 'Square'], ['triangle', 'Triangle']])),
+    row('Transparency', slider('transparency', 0, 0.9, 0.05, (v) => v.toFixed(2))),
+    ...(cats ? [row('Jitter', select('jitter', [['auto', 'Auto'], ['none', 'None']])), row('Jitter amount', slider('jitter_amount', 0, 1, 0.05, (v) => v.toFixed(2)))] : []));
+  if (has('smoother')) sec('Smoother', row('Span', slider('bandwidth', 0.2, 1, 0.05, (v) => v.toFixed(2))), row('Confidence band', check('smoother_band')));
+  if (has('fit')) sec('Line of Fit', row('Degree', select('fit_degree', [[1, '1 Linear'], [2, '2 Quadratic'], [3, '3 Cubic']])), row('Confidence of Fit', check('fit_band')));
+  if (has('bar')) { const hasVal = (xt === 'n' && yt === 'c') || (yt === 'n' && xt === 'c') || (xt === 'c' && !yt) || (yt === 'c' && !xt); sec('Bar', ...(hasVal ? [row('Statistic', select('bar_stat', [['mean', 'Mean'], ['sum', 'Sum'], ['median', 'Median'], ['count', 'N']])), row('Error bars', select('error_bars', [['none', 'None'], ['sem', 'Std Err'], ['sd', 'Std Dev'], ['ci', '95% CI']]))] : [h('div', { class: 'gb-opt-r', text: 'Counts per level' })])); }
+  if (has('box')) sec('Box Plot', row('Style', select('box_style', [['outlier', 'Outlier'], ['quantile', 'Quantile']])), ...(o.box_style === 'outlier' ? [row('Outliers', check('outliers'))] : []), row('Mean marker', check('box_mean')));
+  if (has('histogram')) sec('Histogram', row('Bins', select('bins', [[0, 'Auto'], [5, '5'], [8, '8'], [10, '10'], [15, '15'], [20, '20'], [30, '30']])), row('Scale', select('hist_stat', [['count', 'Counts'], ['density', 'Density']])));
+  if (has('caption')) {
+    const on = new Set(String(o.caption_stats).split(',')); const boxes = [['mean', 'Mean'], ['median', 'Median'], ['n', 'N'], ['sd', 'Std Dev']].map(([k, t]) => {
+      const c = h('input', { type: 'checkbox', 'aria-label': t }); c.checked = on.has(k);
+      c.addEventListener('change', () => { const next = new Set(on); if (c.checked) next.add(k); else next.delete(k); const csv = ['mean', 'median', 'n', 'sd'].filter((q) => next.has(q)).join(','); setOpt('caption_stats', csv || 'mean'); });
+      return h('label', { class: 'gb-opt-c' }, c, t);
+    });
+    sec('Caption Box', h('div', { class: 'gb-opt-cs' }, ...boxes), row('Position', select('caption_pos', [['tl', 'Top left'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['br', 'Bottom right']])));
+  }
+}
+function renderVars() {
+  els.vars.replaceChildren(); els.vh.textContent = `${D.columns.length} Columns`;
+  for (const c of D.columns) {
+    const it = h('div', { class: 'gb-var' + (selVar === c.name ? ' sel' : ''), draggable: 'true', title: `${c.name} (${c.type === 'continuous' ? 'continuous' : 'nominal'}). Drag to a zone, or click to select then click a zone; double-click to place automatically.` }, h('span', { class: 'gb-g ' + (c.type === 'continuous' ? 'c' : 'n') }), c.name);
+    it.addEventListener('click', () => { selVar = selVar === c.name ? null : c.name; renderVars(); renderPalette(); say(selVar ? `Selected ${selVar}: click a zone to assign it.` : ''); });
+    it.addEventListener('dblclick', () => { selVar = null; const zn = guess(c.name); assign(zn, c.name); say(`${c.name} placed in ${ZLABEL[zn]}.`); });
+    it.addEventListener('dragstart', (e) => { drag = { name: c.name }; e.dataTransfer.setData('text/plain', c.name); e.dataTransfer.effectAllowed = 'copyMove'; els.stage.classList.add('dragging'); });
+    it.addEventListener('dragend', () => endDrag()); els.vars.append(it);
+  }
+}
+function endDrag() { drag = null; els.stage.classList.remove('dragging'); for (const zn of ZN) els.zone[zn].classList.remove('over'); els.graph.classList.remove('over'); }
+function renderAll(changed) {
+  root.classList.toggle('gb-done', !!S.done); renderVars(); renderZones(); renderPalette(); renderPager(); renderOpts();
+  drawGraph(); pushNow(changed);
+  if (ctx) ctx.status(`Chart Builder ${D.dataset} · ${D.nvis} of ${D._nrow_total ?? D.nrow_total ?? D.nrow} rows · server call #${D._call ?? '?'}`);
+}
+/** The Data Filter changed: recompute the row mask, then redraw. Levels, pages and legends follow the visible rows. */
+function filterChanged() { computeVis(); normalize(); renderAll(true); }
+function showFilter(on) { els.filterWrap.hidden = !on; els.main.classList.toggle('has-filter', !!on); els.filterBtn.classList.toggle('on', !!on); }
+
+// ---------------------------------------------------------------- shell
+function wireZone(zn, el) {
+  const over = (e) => { if (!drag) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; el.classList.add('over'); };
+  el.addEventListener('dragenter', over); el.addEventListener('dragover', over);
+  el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove('over'); });
+  el.addEventListener('drop', (e) => {
+    e.preventDefault(); el.classList.remove('over'); const d = drag; const name = d ? d.name : (e.dataTransfer && e.dataTransfer.getData('text/plain')); if (d) d.dropped = true; endDrag();
+    if (!name || !(name in D.type)) return; if (d && d.from && d.from !== zn) moveVar(d.from, zn); else assign(zn, name);
+  });
+  el.addEventListener('click', () => { if (selVar) { const nm = selVar; selVar = null; assign(zn, nm); } else say(S.zones[zn] ? `${ZLABEL[zn]} holds ${S.zones[zn]}; click × to remove it.` : 'Select a variable in the list first, then click a zone (or drag it here).'); });
+}
+function buildShell() {
+  els.zone = {}; els.elBtn = {};
+  els.undo = h('button', { class: 'gb-btn', type: 'button', text: 'Undo', title: 'Reverse the last change' }); els.undo.addEventListener('click', undo);
+  const start = h('button', { class: 'gb-btn', type: 'button', text: 'Start Over', title: 'Remove all variables from the zones' }); start.addEventListener('click', startOver);
+  const done = h('button', { class: 'gb-btn primary', type: 'button', text: 'Done', title: 'Hide the control panel and zones' }); done.addEventListener('click', () => { S.done = true; root.classList.add('gb-done'); drawGraph(); pushNow(true); });
+  const show = h('button', { class: 'gb-btn gb-show', type: 'button', text: 'Show Control Panel' }); show.addEventListener('click', () => { S.done = false; root.classList.remove('gb-done'); drawGraph(); pushNow(true); });
+  const palette = ELS.map(([key, label]) => { const b = h('button', { class: 'gb-btn gb-el', type: 'button', text: label }); b.addEventListener('click', (e) => pickElement(key, e.shiftKey || e.ctrlKey || e.metaKey)); els.elBtn[key] = b; return b; });
+  els.filterBtn = h('button', { class: 'gb-btn', type: 'button', text: 'Data Filter', title: 'Show or hide the Data Filter' }); els.filterBtn.addEventListener('click', () => showFilter(els.filterWrap.hidden));
+  const selBar = K.select.toolbar(); K.select.on(afterSelect); // one selection shared by every panel; highlighting is re-applied after each draw
+  K.select.on(() => schedulePush(false)); // a changed selection is news for Claude (a note), not a change to the saved tile
+  // Claude bridge: ask about the current view, and open the tile in the host's fullscreen view.
+  const ask = K.chat.button(() => `${viewNote()} What pattern do you see?`, () => specNow(), () => numbersNow(), 'Ask Claude about this graph');
+  const bar = h('div', { class: 'gb-bar' }, els.undo, start, done, K.display.fullscreenButton(), ask, h('span', { class: 'sep' }), ...palette, h('span', { class: 'sep' }), selBar, h('span', { class: 'sep' }), els.filterBtn);
+  els.vh = h('div', { class: 'gb-vh' }); els.vars = h('div', { class: 'gb-vars', role: 'listbox' }); els.tip = h('div', { class: 'gb-tip', 'aria-live': 'polite' }); els.opts = h('div', { class: 'gb-opts' });
+  els.filterWrap = h('div', { class: 'gb-filter', hidden: '' });
+  const left = h('div', { class: 'gb-left' }, els.vh, els.vars, h('div', { class: 'gb-tip', text: 'Drag a variable onto a zone, or select it and click a zone. Double-click places it. Shift-click an element to combine. Scroll to zoom; drag or double-click an axis.' }), els.tip, els.opts);
+  const mk = (zn, cls, vert, vl) => { const el = h('div', { class: `gb-zone ${cls}${vert ? ' v' : ''}${vl ? ' vl' : ''}`, 'data-zone': zn }, h('div', { class: 'zin' })); els.zone[zn] = el; wireZone(zn, el); return el; };
+  els.pager = h('div', { class: 'gb-pager', hidden: '' }); els.graph = h('div', { class: 'gb-graph' }); els.note = h('div', { class: 'gb-note' }); els.legend = h('div', { class: 'gb-legend' });
+  els.graph.addEventListener('dragover', (e) => { if (!drag) return; e.preventDefault(); els.graph.classList.add('over'); });
+  els.graph.addEventListener('drop', (e) => { e.preventDefault(); const d = drag; const name = d ? d.name : e.dataTransfer.getData('text/plain'); if (d) d.dropped = true; endDrag(); if (name in D.type) { if (d && d.from) moveVar(d.from, guess(name)); else assign(guess(name), name); } });
+  const side = h('div', { class: 'gb-side' }, mk('wrap', 'gb-w'), mk('page', 'gb-p'), mk('color', 'gb-c'), mk('overlay', 'gb-o'), els.legend);
+  els.trim = h('div', { class: 'gb-note gb-trim' });
+  els.stage = h('div', { class: 'gb-stage' }, els.pager, mk('group_x', 'gb-gx'), mk('y', 'gb-y', true, true), h('div', { class: 'gb-graph-wrap', style: { gridArea: 'graph', minWidth: '0' } }, els.graph, els.note, els.trim), mk('group_y', 'gb-gy', true, false), mk('x', 'gb-x'), side);
+  els.main = h('div', { class: 'gb-main' }, left, els.filterWrap, els.stage);
+  const wrapper = h('div', { class: 'gb' }, show, bar, els.main);
+  root.replaceChildren(K.node('Chart Builder', wrapper)); root.classList.add('gb-root');
+  if (window.ResizeObserver) { let t = null; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { const w = els.graph.clientWidth; if (D && S && Math.abs(w - lastW) > 8) drawGraph(); }, 150); }).observe(els.graph); }
+}
+
+// ---------------------------------------------------------------- load
+function load(sc) {
+  if (!els.stage) buildShell();
+  if (sc.error) { els.graph.replaceChildren(h('div', { class: 'gb-empty', text: 'Error: ' + sc.error })); return; }
+  D = sc; D.type = Object.fromEntries(sc.columns.map((c) => [c.name, c.type])); gcache = new Map(); undoStack = []; selVar = null; drag = null; K.select.clear(); gfx = null;
+  const sp = sc._spec || {}; const zones = {}; for (const zn of ZN) zones[zn] = sc.zones?.[zn] && sc.zones[zn] in D.type ? sc.zones[zn] : null;
+  const opts = { ...DEF_OPTS }; for (const k of Object.keys(DEF_OPTS)) if (sp[k] !== undefined && sp[k] !== null) opts[k] = sp[k];
+  const xt = typeOf(zones.x), yt = typeOf(zones.y); const el = (sc.element || '').split('+').filter(Boolean); const def = defaultEls(xt, yt);
+  // Data Filter: a saved filter_state wins. A model call with `filter` has already narrowed the shipped rows on the
+  // server, so its items seed the panel (it can narrow further; widening needs a new call).
+  let fs = sp.filter_state && Array.isArray(sp.filter_state.items) ? { items: sp.filter_state.items.map((it) => ({ ...it })) } : { items: [] };
+  if (!fs.items.length && Array.isArray(sp.filter)) fs = { items: sp.filter.filter((f) => f && f.column in D.type).map((f) => (Array.isArray(f.in) ? { column: f.column, levels: f.in.map(String) } : { column: f.column, min: f.min, max: f.max })) };
+  fs.items = fs.items.filter((it) => it.column in D.type);
+  const lockDom = opts.lock_scales && sp.lock ? Object.fromEntries(Object.entries(sp.lock).filter(([, d]) => Array.isArray(d) && d.length === 2 && d[0] < d[1])) : {};
+  S = { zones, elements: el, auto: !el.length || el.join('+') === def.join('+'), opts, pageLevel: sc.page_level ?? null, done: !!sp.done, filterState: fs,
+    hide: { overlay: (sp.hide && sp.hide.o) || [], color: (sp.hide && sp.hide.c) || [] }, lockDom };
+  AX = K.axes.state(sp.axes); dirty = false; // zoom, pan, log and increments saved with the tile
+  computeVis(); normalize();
+  // The filter pane: the Data Filter and the linked data table (rows select with the points; Keep/Exclude selected is a row subset).
+  const gbTable = () => { const names = sc.columns.map((c) => c.name).slice(0, 25); const n = sc.nrow; if (n > 1000) return { names, rows: null, nrow: n, limit: 1000 }; return { names, rows: Array.from({ length: n }, (_, i) => names.map((nm) => (sc.data[nm] ? sc.data[nm][i] : null))), nrow: n, truncated_columns: Math.max(0, sc.columns.length - names.length) }; };
+  const mountFilter = () => els.filterWrap.replaceChildren(
+    K.filter.panel({ columns: sc._filter_columns || K.filter.describe(sc.data, sc.columns), state: S.filterState, onChange: (st) => { S.filterState = st; filterChanged(); } }),
+    K.rows.panel({ table: gbTable(), ids: null, states: sc._row_states || null, dataset: sc.dataset, ctx, rerun: () => { filterChanged(); mountFilter(); }, spec: () => specNow(), onSubset: (item) => { S.filterState.items.push(item); K.select.clear(); filterChanged(); mountFilter(); showFilter(true); } }));
+  mountFilter();
+  showFilter(fs.items.length > 0);
+  renderAll(false);
+}
+window.__tileDebug = { render: (sc) => load(sc), viewNote, toggleHide, polyFit, barStat, get state() { return S; }, get model() { return lastModel; }, get axes() { return AX; }, get gfx() { return gfx; }, assign, clearZone, pickElement, startOver, undo, setOpt, specNow, filterChanged, lowessCurve, olsFit, boxStats, get data() { return D; } };
+ctx = await K.connect({
+  toolName: 'graph_builder',
+  onInput: () => {},
+  onResult: (r) => { if (r.structuredContent) load(r.structuredContent); else ctx.status('No structured content in result'); },
+});
+K.chat.init(ctx);          // lets K.chat push notes and ask questions through this connection
+if (D && S) pushNow(false); // a result that arrived while connecting could not push yet
+</script>
+</body>
+</html>

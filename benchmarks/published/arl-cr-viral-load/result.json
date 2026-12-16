@@ -1,0 +1,39 @@
+{
+  "id": "arl-cr-viral-load",
+  "runs": {
+    "primary": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "x_level_1": ">=50",
+        "y_level_1": "CR",
+        "or_as_reported": 0.121739130434783,
+        "or_lo_as_reported": 0.0397351381036551,
+        "or_hi_as_reported": 0.372980102405979
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 65,
+          "ncol": 3,
+          "rows_used": 65,
+          "sha256": "bea648b047a8dbdab514a3280b69875be1ce0a109f0ee9d99f50dfa66e60a081"
+        }
+      }
+    },
+    "derived": {
+      "tool": null,
+      "error": null,
+      "values": {
+        "or": 8.214285714285687,
+        "or_lo": 2.681108170514486,
+        "or_hi": 25.166642113872843
+      },
+      "missing": [],
+      "note": "computed in run.mjs from the values of the other runs (arithmetic only)"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "fit_y_by_x",
+      "args": { "y": "complete_remission", "x": "viral_load", "options": ["oddsratio"] },
+      "extract": {
+        "x_level_1": "x_levels.0",
+        "y_level_1": "y_levels.0",
+        "or_as_reported": "odds_ratio.estimate",
+        "or_lo_as_reported": "odds_ratio.lower_95",
+        "or_hi_as_reported": "odds_ratio.upper_95"
+      }
+    }
+  ],
+  "derived": {
+    "or": { "op": "inverse", "of": ["primary.or_as_reported"] },
+    "or_lo": { "op": "inverse", "of": ["primary.or_hi_as_reported"] },
+    "or_hi": { "op": "inverse", "of": ["primary.or_lo_as_reported"] }
+  }
+}

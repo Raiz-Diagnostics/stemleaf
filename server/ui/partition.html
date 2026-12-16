@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Partition</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.pt .sl-axis line) { stroke: #444; }
+:where(.pt .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.pt .sl-axis-label) { font-size: 12px; }
+:where(.pt .pt-edge) { fill: none; stroke: #8a8a8a; stroke-width: 1.2; }
+:where(.pt .pt-edge-lbl) { font-size: 10.5px; fill: #333; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
+:where(.pt .pt-lw) { font-size: 9.5px; fill: #666; }
+:where(.pt .pt-box) { fill: #f3f3f3; stroke: #9a9a9a; stroke-width: 1; }
+:where(.pt .pt-leaf .pt-box) { fill: #eaf2fb; }
+:where(.pt .pt-node.pt-focus .pt-box) { stroke: #d0021b; stroke-width: 2.4; }
+:where(.pt .pt-node:hover .pt-box) { stroke: #1f5fa8; }
+:where(.pt .pt-node:focus-visible .pt-box) { stroke: #1f5fa8; stroke-width: 2.4; }
+:where(.pt .pt-txt) { font-size: 11px; fill: #1a1a1a; }
+:where(.pt .pt-txt.pt-b) { font-weight: 600; }
+:where(.pt .pt-txt.pt-m) { fill: #555; font-size: 10px; }
+:where(.pt .pt-badge) { fill: #d0021b; font-size: 10px; font-weight: 600; }
+:where(.pt .pt-fit) { fill: none; stroke: #2f6189; stroke-width: 2; }
+:where(.pt .pt-pt) { fill: #2f6189; }
+:where(.pt .pt-frame) { fill: none; stroke: #b9b9b9; }
+.pt-plot { max-width: 100%; height: auto; display: block; }
+.pt-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.pt-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.pt-bar .sl-toolbar { margin: 0; }
+.pt-bar input[type=number] { width: 64px; }
+.pt-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.pt-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.pt-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.pt-side { flex: 0 0 220px; max-width: 280px; }
+.pt-report { flex: 1 1 520px; min-width: 0; }
+.pt-treewrap { overflow-x: auto; max-width: 100%; padding-bottom: 4px; }
+.pt-launch { display: none; margin: 4px 0 8px; }
+.pt-launch.open { display: block; }
+.pt-cols { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
+.pt-share { display: inline-block; height: 8px; background: #2f6189; vertical-align: middle; }
+tr.pt-row { cursor: pointer; }
+tr.pt-row:hover { background: #e4eef9; }
+tr.pt-row.pt-focus { background: #fbe6e8; }
+.pt-mini { padding: 0 6px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="sl-report pt">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view state)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  let busy = false;
+  let focus = null;           // the node the buttons and the candidates table act on
+  let fstate = { items: [] }; // Data Filter state
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  const collapsed = {};       // node title -> collapsed, kept across redraws
+  const selToolbar = K.select.toolbar();
+  const palette = ['#2f6189', '#e08a2c', '#3f9d5a', '#b5473c', '#7b5ea7', '#a0824a', '#2aa3a3', '#888888'];
+
+  const SERVER_KEYS = ['dataset', 'y', 'x', 'nominal', 'min_split', 'adjust', 'target', 'splits', 'grow'];
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  const lwTxt = (v) => (v == null ? '' : v >= 300 ? '>300' : sg(v, 4));
+  const pTxt = (p) => (p == null ? '' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+
+  // ---------- the tree as data ----------
+  const nodeById = (sc, id) => sc.nodes[id];
+  const children = (sc, n) => { if (n.split == null) return []; const s = sc.splits[n.split - 1]; return [sc.nodes[s.left_node], sc.nodes[s.right_node]]; };
+  function condText(s, side) {
+    if (s.type === 'continuous') return `${s.column} ${side === 'left' ? '<' : '>='} ${sg(s.cut, 6)}${s.missing_side === side ? ' or missing' : ''}`;
+    return `${s.column} in {${[].concat(side === 'left' ? s.left_levels : s.right_levels).join(', ')}}`;
+  }
+  function ruleOf(sc, id) {
+    const parts = [];
+    for (let n = sc.nodes[id]; n && n.parent != null; n = sc.nodes[n.parent]) parts.unshift(condText(sc.splits[sc.nodes[n.parent].split - 1], n.side));
+    return parts.length ? parts.join(' and ') : 'all rows';
+  }
+  function leavesUnder(sc, id) { const n = sc.nodes[id]; if (n.split == null) return [id]; return children(sc, n).flatMap((c) => leavesUnder(sc, c.id)); }
+  function rowsOfNode(sc, id) { const set = new Set(leavesUnder(sc, id)); const out = []; for (let k = 0; k < sc.leaf_of.length; k++) if (set.has(sc.leaf_of[k])) out.push(sc.rows[k]); return out; }
+  const focusNode = (sc) => { if (focus != null && sc.nodes[focus] && sc.nodes[focus].leaf) return focus; if (sc.next_split) return sc.next_split.node; const lf = sc.nodes.filter((n) => n.leaf); return lf.length ? lf[0].id : 0; };
+  const criterion = (sc) => (sc.response.type === 'continuous' ? 'SS' : 'G2');
+
+  // ---------- spec, context, calls ----------
+  function pushSpec() {
+    const s = { dataset: spec.dataset, y: spec.y, x: spec.x };
+    for (const k of ['nominal', 'target']) if (spec[k] != null) s[k] = spec[k];
+    if (spec.min_split != null && spec.min_split !== 5) s.min_split = spec.min_split;
+    if (spec.adjust === false) s.adjust = false;
+    s.splits = (spec.splits || []).map((q) => ({ node: q.node, column: q.column }));
+    if (spec.show_lw) s.show_lw = true;
+    if (focus != null) s.focus = focus;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  function numbersFor(sc) { const n = { rsquare: sc.rsquare, n_leaves: sc.n_leaves, n: sc.n }; for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k]; return n; }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const cont = sc.response.type === 'continuous';
+    const parts = [`Partition of ${sc.response.name} by ${sc.factors.map((f) => f.name).join(', ')}: n ${sc.n}, ${sc.n_splits} split${sc.n_splits === 1 ? '' : 's'}, ${sc.n_leaves} leaves, RSquare ${sg(sc.rsquare, 4)}${cont ? '' : `, misclassification ${sg(sc.misclassification_rate, 4)}`}.`];
+    const f = focusNode(sc); if (sc.nodes[f]) parts.push(`Node ${f} [${ruleOf(sc, f)}] is the node in focus (n ${sc.nodes[f].n}).`);
+    if (sc.next_split) parts.push(`Best split now: node ${sc.next_split.node} on ${sc.next_split.column}, -log10(p) ${lwTxt(sc.next_split.logworth)}.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} rows selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null) a[k] = s[k];
+    if (s.adjust === true) delete a.adjust;
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  async function rerun(patch, { keepSel = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    busy = true; draw(false, false);
+    ctx?.status('Calling partition on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      busy = false;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      next.splits = (sc._spec && sc._spec.splits) || []; delete next.grow; spec = next; notice = '';
+      if (!keepSel) K.select.clear();
+      render(sc, true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  const curSplits = () => (spec.splits || []).map((q) => ({ node: q.node, column: q.column }));
+  const doSplit = () => rerun({ splits: curSplits(), grow: 1 }, { keepSel: true });
+  const doGo = () => rerun({ splits: curSplits(), grow: 100 }, { keepSel: true });
+  const doPrune = () => { const c = curSplits(); if (c.length) rerun({ splits: c.slice(0, -1), grow: undefined }, { keepSel: true }); };
+  const doReset = () => { if ((spec.splits || []).length) rerun({ splits: [], grow: undefined }, { keepSel: true }); };
+  const splitHere = (node, column) => { focus = node; rerun({ splits: [...curSplits(), { node, column }], grow: undefined }, { keepSel: true }); };
+  function focusOn(id) { focus = id; K.select.replace(rowsOfNode(last, id)); draw(false, true); }
+  K.select.on(() => { if (last) { drawTreeOnly(); } schedulePush(false); });
+
+  // ---------- controls ----------
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked; i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function btn(label, title, fn, disabled) {
+    const b = h('button', { class: 'sl-btn', type: 'button', text: label, title }); b.disabled = !!disabled || busy; b.addEventListener('click', fn); return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', null, 'Y, Response: ', h('b', null, sc.response.name), ' (', sc.response.type, ') X, Factors: ', h('b', null, sc.factors.map((f) => f.name).join(', ')));
+    const line1 = h('div', { class: 'pt-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const ms = h('input', { type: 'number', min: '2', step: '1', value: String(spec.min_split ?? sc.min_split ?? 5), 'aria-label': 'Minimum size split' });
+    ms.addEventListener('change', () => { const v = Math.round(+ms.value); if (v >= 2) { spec = { ...spec, min_split: v }; rerun({ min_split: v, splits: curSplits(), grow: undefined }, { keepSel: true }); } else { ms.value = String(spec.min_split ?? 5); } });
+    const canSplit = !!sc.next_split;
+    const f = focusNode(sc); const fn = sc.nodes[f];
+    const line2 = h('div', { class: 'pt-bar' },
+      btn('Split', 'Split the leaf whose best split gives the largest gain', doSplit, !canSplit),
+      btn('Prune', 'Undo the last split', doPrune, !(spec.splits || []).length),
+      btn('Go', 'Keep splitting until the minimum size or no gain', doGo, !canSplit),
+      btn('Reset', 'Remove every split', doReset, !(spec.splits || []).length),
+      h('label', null, 'Minimum size split ', ms),
+      chk('Adjust -log10(p) for the number of cuts', on('adjust'), (v) => rerun({ adjust: v ? undefined : false, splits: curSplits(), grow: undefined }, { keepSel: true })),
+      chk('Show -log10(p) on the branches', on('show_lw', false), (v) => { spec = { ...spec, show_lw: v }; draw(true, true); }));
+    const line3 = h('div', { class: 'pt-bar' }, selToolbar,
+      fn && fn.leaf ? h('span', { class: 'sl-muted', text: `Node ${f} in focus` }) : null,
+      fn && fn.leaf && fn.best_column ? btn(`Split Node ${f} Here`, `Split node ${f} on ${fn.best_column}, its best column`, () => splitHere(f, fn.best_column), !fn.can_split && !fn.best_column) : null);
+    if (K.chat && K.chat.button) line3.append(K.chat.button(() => `${noteText()} Which factors matter and where are the cut points?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line3.append(K.display.fullscreenButton());
+    return [line1, line2, line3];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'pt-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Response', required: true }, { key: 'x', label: 'X, Factors', multiple: true, required: true }],
+      values: { y: spec.y ? [spec.y] : [], x: spec.x || [] },
+      onOk: (v) => {
+        const y = v.y[0], x = v.x.filter((n) => n !== y);
+        if (!y || !x.length) { notice = 'Choose one column for Y, Response and at least one for X, Factors.'; draw(false, false); return; }
+        launchOpen = false; focus = null;
+        rerun({ y, x, splits: [], grow: 1, nominal: undefined, target: undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- the tree ----------
+  const BW = 128, HG = 16, VG = 50;
+  function layoutTree(sc) {
+    const BH = sc.response.type === 'continuous' ? 50 : 60;
+    let leafIx = 0; const pos = {};
+    const place = (n) => {
+      const kids = children(sc, n);
+      if (!kids.length) pos[n.id] = { x: leafIx++ * (BW + HG) + BW / 2 + 4, y: n.depth * (BH + VG) + 4 };
+      else { kids.forEach(place); pos[n.id] = { x: (pos[kids[0].id].x + pos[kids[1].id].x) / 2, y: n.depth * (BH + VG) + 4 }; }
+    };
+    place(sc.nodes[0]);
+    const depth = Math.max(...sc.nodes.map((n) => n.depth));
+    return { pos, BH, W: leafIx * (BW + HG) + 8 - HG + HG, H: (depth + 1) * (BH + VG) - VG + 10 };
+  }
+  function selectedCounts(sc) {
+    const sel = K.select.get(); const cnt = {}; if (!sel.size) return cnt;
+    const posToK = new Map(); sc.rows.forEach((p, k) => posToK.set(p, k));
+    for (const i of sel) { const k = posToK.get(i); if (k == null) continue; const lf = sc.leaf_of[k]; for (let n = sc.nodes[lf]; n; n = n.parent == null ? null : sc.nodes[n.parent]) cnt[n.id] = (cnt[n.id] || 0) + 1; }
+    return cnt;
+  }
+  function treeSvg(sc) {
+    const cont = sc.response.type === 'continuous';
+    const { pos, BH, W, H } = layoutTree(sc);
+    const svg = S.create(W, H, 'pt-plot'); svg.removeAttribute('height'); svg.setAttribute('width', W); svg.style.maxWidth = 'none'; svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Partition tree of ${sc.response.name}: ${sc.n_splits} splits, ${sc.n_leaves} leaves`);
+    const sel = selectedCounts(sc); const fid = focusNode(sc);
+    const gEdges = S.el('g'), gNodes = S.el('g'); svg.append(gEdges, gNodes);
+    for (const n of sc.nodes) {
+      const p = pos[n.id];
+      if (n.split != null) {
+        const s = sc.splits[n.split - 1];
+        for (const [side, cid] of [['left', s.left_node], ['right', s.right_node]]) {
+          const c = pos[cid]; const y0 = p.y + BH, y1 = c.y, ym = (y0 + y1) / 2;
+          gEdges.append(S.el('path', { class: 'pt-edge', d: `M${p.x} ${y0} L${p.x} ${ym} L${c.x} ${ym} L${c.x} ${y1}` }));
+          let txt = condText(s, side); if (spec.show_lw && side === 'left') txt += `  (-log10(p) ${lwTxt(s.logworth)})`;
+          const short = txt.length > 34 ? txt.slice(0, 33) + '…' : txt;
+          const t = S.el('text', { class: 'pt-edge-lbl', x: c.x, y: y1 - 6, 'text-anchor': 'middle' }); t.textContent = short;
+          const tt = S.el('title'); tt.textContent = txt; t.append(tt); gEdges.append(t);
+        }
+      }
+      const g = S.el('g', { class: 'pt-node' + (n.leaf ? ' pt-leaf' : '') + (n.id === fid ? ' pt-focus' : ''), 'data-node': n.id, tabindex: 0, role: 'button', 'aria-label': `Node ${n.id}, ${n.n} rows${n.leaf ? ', leaf' : ''}` });
+      g.append(S.el('rect', { class: 'pt-box', x: p.x - BW / 2, y: p.y, width: BW, height: BH, rx: 3 }));
+      const tx = (y, text, cls) => { const e = S.el('text', { class: 'pt-txt ' + (cls || ''), x: p.x - BW / 2 + 6, y: p.y + y }); e.textContent = text; g.append(e); return e; };
+      tx(13, `Node ${n.id}`, 'pt-b');
+      const nn = S.el('text', { class: 'pt-txt', x: p.x + BW / 2 - 6, y: p.y + 13, 'text-anchor': 'end' }); nn.textContent = `n ${n.n}`; g.append(nn);
+      if (cont) { tx(27, `mean ${sg(n.mean, 5)}`); tx(41, n.sd != null ? `SD ${sg(n.sd, 4)}` : 'SD n/a', 'pt-m'); }
+      else {
+        let x = p.x - BW / 2 + 6; const wTot = BW - 12;
+        n.counts.forEach((c, i) => { if (!c) return; const w = wTot * c / n.n; g.append(S.el('rect', { x, y: p.y + 20, width: w, height: 9, fill: palette[i % palette.length] })); x += w; });
+        tx(43, `predicts ${n.predicted}`); tx(55, n.counts.map((c, i) => `${sc.response.levels[i]} ${c}`).join(' ').slice(0, 24), 'pt-m');
+      }
+      if (sel[n.id]) { const b = S.el('text', { class: 'pt-badge', x: p.x + BW / 2 - 6, y: p.y + BH - 5, 'text-anchor': 'end' }); b.textContent = `${sel[n.id]} sel`; g.append(b); }
+      const act = () => focusOn(n.id);
+      g.addEventListener('click', act); g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } });
+      gNodes.append(g);
+    }
+    return svg;
+  }
+  let treeHost = null;
+  function drawTreeOnly() { if (treeHost && last) treeHost.replaceChildren(treeSvg(last)); }
+  function treeNode(sc) {
+    treeHost = h('div', { class: 'pt-treewrap' }, treeSvg(sc));
+    const cap = sc.response.type === 'continuous' ? 'Each box shows the number of rows, the mean and the standard deviation of the response. ' : `Each box shows the number of rows, a bar of the response levels (${sc.response.levels.join(', ')}) and the level it predicts. `;
+    return mk('Partition Tree', [treeHost, h('div', { class: 'pt-note', text: cap + 'Click a box to put it in focus and select its rows; the red outline is the node the buttons act on. Branch labels give the condition for each side.' })]);
+  }
+
+  // ---------- reports ----------
+  function mk(title, body, dflt = false) {
+    const el = K.node(title, body, { collapsed: collapsed[title] ?? dflt });
+    el.querySelector('.sl-node-head').addEventListener('click', () => { collapsed[title] = el.classList.contains('collapsed'); });
+    return el;
+  }
+  function summaryNode(sc) {
+    const cont = sc.response.type === 'continuous';
+    const rows = [['Response', `${sc.response.name} (${sc.response.type})`], ['Rows used', fmt.int(sc.n)], ['RSquare', sg(sc.rsquare, 5)]];
+    if (cont) rows.push(['RMSE', sg(sc.rmse, 5)]); else rows.push(['Misclassification rate', sg(sc.misclassification_rate, 5)], ['Target level', sc.response.target]);
+    rows.push(['Number of splits', String(sc.n_splits)], ['Number of leaves', String(sc.n_leaves)], ['Minimum size split', String(sc.min_split)], ['-log10(p)', sc.adjust ? 'adjusted for the number of candidate cuts (Bonferroni)' : 'not adjusted']);
+    const extra = [];
+    if (sc.stopped === 'min_split') extra.push(`Growth stopped: no leaf has ${sc.min_split} or more rows.`);
+    else if (sc.stopped === 'no_gain') extra.push('Growth stopped: no leaf of the minimum size has a split that reduces the criterion.');
+    else if (sc.stopped === 'cap') extra.push('Growth stopped at the cap of 100 splits.');
+    const miss = sc.factors.filter((f) => f.n_missing > 0).map((f) => `${f.name} (${f.n_missing})`);
+    if (miss.length) extra.push(`Missing values in ${miss.join(', ')}: a nominal factor treats them as a level, a continuous factor sends them to the side that fits better.`);
+    return mk('Summary', [K.kv(rows), ...extra.map((t) => h('div', { class: 'pt-note', text: t }))]);
+  }
+  function historyPlot(sc) {
+    const W = 440, Hh = 250, M = { l: 52, r: 14, t: 12, b: 40 };
+    const svg = S.create(W, Hh, 'pt-plot'); svg.removeAttribute('height'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'RSquare against the number of splits');
+    const hs = sc.history; const xmax = Math.max(1, hs.length - 1);
+    const sx = S.linear([0, xmax], [M.l, W - M.r]), ymax = Math.max(0.01, ...hs.map((q) => q.rsquare)); const sy = S.linear([0, Math.min(1, ymax * 1.08)], [Hh - M.b, M.t]);
+    svg.append(S.el('rect', { class: 'pt-frame', x: M.l, y: M.t, width: W - M.l - M.r, height: Hh - M.t - M.b }));
+    S.axisX(svg, sx, Hh - M.b, { ticks: xmax <= 12 ? hs.map((_, i) => i) : S.niceTicks(0, xmax, 8), label: 'Number of splits', format: (v) => String(v) });
+    S.axisY(svg, sy, M.l, { label: 'RSquare', format: (v) => sg(v, 3) });
+    svg.append(S.el('path', { class: 'pt-fit', d: hs.map((q, i) => `${i ? 'L' : 'M'}${sx(i)} ${sy(q.rsquare)}`).join(' ') }));
+    hs.forEach((q, i) => { const c = S.el('circle', { class: 'pt-pt', cx: sx(i), cy: sy(q.rsquare), r: 3.2 }); const t = S.el('title'); t.textContent = `${i} splits: RSquare ${sg(q.rsquare, 5)}`; c.append(t); svg.append(c); });
+    return svg;
+  }
+  function historyNode(sc) {
+    const cont = sc.response.type === 'continuous';
+    const rows = sc.history.map((q, i) => ({ splits: q.splits, leaves: q.leaves, rsquare: q.rsquare, crit: cont ? q.sse : q.neg_loglik, mis: q.misclassified, step: i ? `node ${sc.splits[i - 1].node}: ${condText(sc.splits[i - 1], 'left')} | ${condText(sc.splits[i - 1], 'right')}${sc.splits[i - 1].auto ? '' : ' (chosen)'}` : 'root' }));
+    const cols = [{ key: 'splits', label: 'Splits', align: 'num', fmt: (v) => String(v) }, { key: 'leaves', label: 'Leaves', align: 'num', fmt: (v) => String(v) }, { key: 'rsquare', label: 'RSquare', align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'crit', label: cont ? 'SSE' : '-LogLikelihood', align: 'num', fmt: (v) => sg(v, 6) }];
+    if (!cont) cols.push({ key: 'mis', label: 'Misclassified', align: 'num', fmt: (v) => String(v) });
+    cols.push({ key: 'step', label: 'Split made' });
+    return mk('Split History', [historyPlot(sc), K.table({ columns: cols, rows })]);
+  }
+  function leafReport(sc) {
+    const cont = sc.response.type === 'continuous';
+    const lf = sc.nodes.filter((n) => n.leaf);
+    const cols = [{ key: 'id', label: 'Node', align: 'num', fmt: (v) => String(v) }, { key: 'rule', label: 'Rule', fmt: (v) => h('span', { title: v, text: v.length > 110 ? v.slice(0, 109) + '…' : v }) }, { key: 'n', label: 'N', align: 'num', fmt: (v) => String(v) }];
+    if (cont) cols.push({ key: 'mean', label: 'Mean', align: 'num', fmt: (v) => sg(v, 6) }, { key: 'sd', label: 'Std Dev', align: 'num', fmt: (v) => sg(v, 5) });
+    else cols.push({ key: 'rates', label: `Rate (${sc.response.levels.join(' / ')})` }, { key: 'predicted', label: 'Predicts' });
+    const rows = lf.map((n) => ({ id: n.id, rule: ruleOf(sc, n.id), n: n.n, mean: n.mean, sd: n.sd, predicted: n.predicted, rates: cont ? '' : (n.counts || []).map((c) => sg(c / n.n, 3)).join(' / ') }));
+    const t = K.table({ columns: cols, rows });
+    [...t.querySelectorAll('tbody tr')].forEach((tr, i) => { tr.classList.add('pt-row'); if (lf[i].id === focusNode(sc)) tr.classList.add('pt-focus'); tr.tabIndex = 0; tr.setAttribute('role', 'button'); const act = () => focusOn(lf[i].id); tr.addEventListener('click', act); tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') act(); }); });
+    return mk('Leaf Report', [t, h('div', { class: 'pt-note', text: 'Click a leaf to select its rows.' })]);
+  }
+  function contributionsNode(sc) {
+    const cols = [{ key: 'column', label: 'Column' }, { key: 'n_splits', label: 'Number of Splits', align: 'num', fmt: (v) => String(v) }, { key: 'gain', label: criterion(sc), align: 'num', fmt: (v) => sg(v, 6) },
+      { key: 'portion', label: 'Portion', align: 'num', fmt: (v) => sg(v, 4) }, { key: 'portion', label: '', fmt: (v) => h('span', { class: 'pt-share', style: { width: Math.round(120 * v) + 'px' } }) }];
+    const rows = sc.contributions.slice().sort((a, b) => b.gain - a.gain);
+    return mk('Column Contributions', [K.table({ columns: cols, rows }), h('div', { class: 'pt-note', text: sc.response.type === 'continuous' ? 'SS is the reduction in the sum of squares from the splits made on that column.' : 'G2 is the likelihood-ratio chi-square of the splits made on that column.' })]);
+  }
+  function candidatesNode(sc) {
+    const f = focusNode(sc); const n = sc.nodes[f]; if (!n || !n.leaf) return null;
+    const cols = [{ key: 'column', label: 'Column' }, { key: 'cond', label: 'Best split' }, { key: 'logworth', label: '-log10(p)', align: 'num', fmt: (v) => lwTxt(v) }, { key: 'gain', label: criterion(sc), align: 'num', fmt: (v) => (v == null ? '' : sg(v, 6)) },
+      { key: 'p', label: 'p (unadjusted)', align: 'num', fmt: (v) => pTxt(v) }, { key: 'm', label: 'Cuts tried', align: 'num', fmt: (v) => (v == null ? '' : String(v)) },
+      { key: 'column', label: '', fmt: (v, r) => (r.valid ? (() => { const b = h('button', { class: 'sl-btn pt-mini', type: 'button', text: 'Split here', title: `Split node ${f} on ${v}` }); b.disabled = busy; b.addEventListener('click', () => splitHere(f, v)); return b; })() : '') }];
+    const rows = n.candidates.map((c) => ({ ...c, cond: c.valid ? `${condText({ ...c, type: c.type }, 'left')}  |  ${condText({ ...c, type: c.type }, 'right')}` : 'no valid split', _bold: c.column === n.best_column }));
+    return mk(`Candidates for Node ${f}`, [h('div', { class: 'pt-note', text: `Node ${f} [${ruleOf(sc, f)}] has ${n.n} rows. The best split is the column with the largest -log10(p) (in bold)${n.can_split ? '' : `; the node is below the minimum size ${sc.min_split} or has no useful split, so Split and Go leave it alone`}.` }), K.table({ columns: cols, rows })]);
+  }
+  function footNode() {
+    return h('div', { class: 'pt-note', text: 'Greedy binary partitioning (Breiman, Friedman, Olshen and Stone 1984). A continuous response splits by the reduction in the sum of squares (F test, 1 and n - 2 DF), a nominal one by the likelihood-ratio chi-square (K - 1 DF). Levels of a nominal factor are ordered by response mean (or the rate of the target level) and cut once (Fisher 1958 for the continuous case). -log10(p) is -log10 of the p-value times the number of candidate cuts (Bonferroni, capped at 1). No pruning or cross-validation: read it as exploration, not as a validated classifier.' });
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({ splits: curSplits(), grow: undefined }) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({ splits: curSplits(), grow: undefined }, { keepSel: true }), spec: () => spec,
+      onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({ splits: curSplits(), grow: undefined }); } });
+    return h('div', { class: 'pt-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    const cand = candidatesNode(sc);
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'pt-notice', text: notice })] : []),
+      h('div', { class: 'pt-layout' }, sidePanel(), h('div', { class: 'pt-report' }, treeNode(sc), summaryNode(sc), historyNode(sc), leafReport(sc), contributionsNode(sc), cand, footNode())));
+    K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Partition · ${sc.n_splits} split${sc.n_splits === 1 ? '' : 's'} · ${sc.n_leaves} leaves${rows}${busy ? ' · working…' : ''} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'pt-notice', text: sc.error })); ctx?.status('Partition: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the filter, the focus and the view settings
+      if (sc._spec) spec = { ...sc._spec };
+      if (spec.focus != null) focus = spec.focus;
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    spec.splits = (sc._spec && sc._spec.splits) || spec.splits || [];
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, get focus() { return focus; }, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'partition',
+    onInput: () => ctx?.status('Running partition…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

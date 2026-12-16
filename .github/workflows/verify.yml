@@ -1,0 +1,63 @@
+# Runs the whole verification (server/verify.mjs) on every push and pull request, once GitHub Actions is switched on
+# for the repository. The run takes about 90 minutes. Nothing here publishes or deploys.
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # R 4.5 like the hosted image (server/Dockerfile): the density() grid of R 4.4 and later is what the JavaScript port
+      # follows. jsonlite is the one package the analysis layer loads; MASS (a recommended package) is only used by
+      # r/lod-reference.mjs, which compares the detection limits with MASS::dose.p.
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.5'
+          use-public-rspm: true
+
+      - name: R packages
+        run: Rscript -e 'install.packages(c("jsonlite", "MASS"), repos = "https://packagemanager.posit.co/cran/__linux__/noble/latest")' -e 'library(jsonlite); library(MASS); cat(R.version.string, "| jsonlite", as.character(packageVersion("jsonlite")), "| MASS", as.character(packageVersion("MASS")), "\n")'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Chromium for the browser checks
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Verify
+        run: npm run verify
+
+      - name: Upload logs on failure
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/verify-logs"
+          cp -r "${TMPDIR:-/tmp}"/stemleaf-verify-* "$RUNNER_TEMP/verify-logs/" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: verify-logs
+          path: ${{ runner.temp }}/verify-logs
+          if-no-files-found: ignore

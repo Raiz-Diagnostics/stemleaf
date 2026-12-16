@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Precision Study</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.pr .sl-pt) { fill: #2f6189; fill-opacity: .8; }
+:where(.pr .sl-axis line) { stroke: #444; }
+:where(.pr .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.pr .sl-axis-label) { font-size: 12px; }
+:where(.pr .pr-frame) { fill: none; stroke: #b9b9b9; }
+:where(.pr .pr-band) { fill: rgba(0, 0, 0, .045); stroke: none; }
+:where(.pr .pr-grand) { stroke: #666; stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+:where(.pr .pr-daymean) { stroke: #d0021b; stroke-width: 2.4; fill: none; }
+:where(.pr .pr-runmean) { fill: #fff; stroke: #222; stroke-width: 1.3; }
+:where(.pr .pr-lbl) { fill: #222; font-size: 10.5px; }
+:where(.pr .pr-site-lbl) { fill: #444; font-size: 11px; font-weight: 600; }
+:where(.pr .pr-site-sep) { stroke: #999; stroke-width: 1; }
+:where(.pr .pr-bar) { fill: #4f86c6; }
+:where(.pr .pr-bar.pr-rep) { fill: #2f6189; }
+:where(.pr .pr-bar.pr-neg) { fill: #fff; stroke: #888; stroke-dasharray: 3 2; }
+:where(.pr .pr-bar.pr-site) { fill: #3f9142; }
+:where(.pr .pr-barlbl) { fill: #222; font-size: 11.5px; }
+:where(.pr .pr-barval) { fill: #222; font-size: 11px; }
+:where(.pr .pr-ser-rep) { fill: #2f6189; stroke: #fff; stroke-width: 1; }
+:where(.pr .pr-ser-wl) { fill: #d0021b; stroke: #fff; stroke-width: 1; }
+:where(.pr .pr-ser-rp) { fill: #3f9142; stroke: #fff; stroke-width: 1; }
+:where(.pr .pr-ln-rep) { fill: none; stroke: #2f6189; stroke-width: 1.4; }
+:where(.pr .pr-ln-wl) { fill: none; stroke: #d0021b; stroke-width: 1.4; }
+:where(.pr .pr-ln-rp) { fill: none; stroke: #3f9142; stroke-width: 1.4; }
+:where(.pr .pr-goal) { stroke: #2f7d2f; stroke-width: 1.2; stroke-dasharray: 6 3; fill: none; }
+.pr-plot { max-width: 100%; height: auto; display: block; }
+.pr-bar-row { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.pr-bar-row label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.pr-bar-row .sl-toolbar { margin: 0; }
+.pr-params input[type=number] { width: 70px; font-size: 12px; }
+.pr-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.pr-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.pr-verdict { margin: 4px 0 8px; padding: 5px 9px; border: 1px solid #2f7d2f; background: #eef7ee; font-size: 12.5px; }
+.pr-verdict.fail { border-color: #b3261e; background: #fdeef0; }
+.pr-verdict.info { border-color: #8aa4c4; background: #f2f6fb; }
+.pr-verdict b { font-weight: 600; }
+.pr-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.pr-legend .item { display: inline-flex; gap: 6px; align-items: center; }
+.pr-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #d0021b; }
+.pr-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.pr-side { flex: 0 0 220px; max-width: 280px; }
+.pr-report { flex: 1 1 520px; min-width: 0; }
+.pr-launch { display: none; margin: 4px 0 8px; }
+.pr-launch.open { display: block; }
+.pr-sub { font-weight: 600; margin: 8px 0 2px; font-size: 12px; }
+.sl-table tr.pr-negrow td { color: #6b6b6b; font-style: italic; }
+.sl-table tr.pr-comb td { font-weight: 600; }
+.sl-table td.pr-ok { color: #1d6b1d; font-weight: 600; }
+.sl-table td.pr-bad { color: #8a0013; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="sl-report pr">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  const axStates = new Map(); // one interactive axes state per plot
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar();
+  const applySel = () => K.select.apply(root);
+  K.select.on(() => { applySel(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'y', 'day', 'run', 'site', 'sample', 'conf_level', 'verify_alpha', 'claim_repeatability_sd', 'claim_repeatability_cv', 'claim_within_lab_sd', 'claim_within_lab_cv'];
+  const CLAIM_KEYS = ['claim_repeatability_sd', 'claim_repeatability_cv', 'claim_within_lab_sd', 'claim_within_lab_cv'];
+  const VIEW_KEYS = ['sd', 'logx'];
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const view = (k) => !!(spec.view && spec.view[k]);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function setView(k, v) { spec = { ...spec, view: { ...(spec.view || {}), [k]: v } }; draw(true, true); }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, y: spec.y, day: spec.day };
+    for (const k of ['run', 'site', 'sample', 'conf_level', 'verify_alpha', ...CLAIM_KEYS]) if (spec[k] != null) s[k] = spec[k];
+    const v = {}; for (const k of VIEW_KEYS) if (view(k)) v[k] = true; if (Object.keys(v).length) s.view = v;
+    const a = {}; for (const [k, st] of axStates) { const t = st.toSpec(); if (t) { for (const q of ['x', 'y']) if (t[q]) t[q] = t[q].map((n) => +n.toPrecision(7)); a[k] = t; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const goodReports = (sc) => (sc.reports || []).filter((r) => !r.message);
+  const rowOf = (r, key) => (r.rows || []).find((x) => x.key === key);
+  function numbersFor(sc) {
+    const r = goodReports(sc)[0]; const n = { n: r.n };
+    const rep = rowOf(r, 'repeatability'), wl = rowOf(r, 'within_lab');
+    n.repeatability_cv = rep.cv; n.within_lab_cv = wl.cv;
+    n.n_fail = goodReports(sc).reduce((s, q) => s + (q.verify || []).filter((v) => v.pass === false).length, 0);
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const g = goodReports(sc); const r = g[0]; if (!r) return 'Precision study: no report.';
+    const rep = rowOf(r, 'repeatability'), wl = rowOf(r, 'within_lab');
+    const parts = [`Precision of ${sc.y}${r.level != null ? ` [${sc.sample} = ${r.level}]` : ''}, n ${r.n}, mean ${sg(r.mean, 4)}: repeatability SD ${sg(rep.std_dev, 4)}${rep.cv == null ? '' : ` (CV ${sg(rep.cv, 3)}%)`}, within-laboratory SD ${sg(wl.std_dev, 4)}${wl.cv == null ? '' : ` (CV ${sg(wl.cv, 3)}%)`}.`];
+    const fails = g.reduce((s, q) => s + (q.verify || []).filter((v) => v.pass === false).length, 0), checks = g.reduce((s, q) => s + (q.verify || []).filter((v) => v.pass != null).length, 0);
+    if (checks) parts.push(`${fails} of ${checks} verifications against the claim fail.`);
+    if (g.length > 1) parts.push(`${g.length} samples on screen.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc || !goodReports(sc).length) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling precision on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  // a numeric field; scale converts between the shown value and the stored one (percent shown, fraction stored)
+  function numField(label, key, dflt, { min = 0, max, step = 'any', blankOk = false, unit = '', scale = 1 } = {}) {
+    const inp = h('input', { type: 'number', min: String(min), step: String(step), 'aria-label': label });
+    if (max != null) inp.max = String(max);
+    const shown = () => (spec[key] != null ? String(+(spec[key] * scale).toPrecision(10)) : (dflt != null ? String(dflt) : ''));
+    inp.value = shown();
+    const apply = () => {
+      const t = inp.value.trim();
+      if (t === '') { if (blankOk) rerun({ [key]: undefined }, { keepView: true }); else inp.value = String(dflt); return; }
+      const v = Number(t); if (!Number.isFinite(v) || v < min || (max != null && v > max) || (blankOk && v <= 0)) { inp.value = shown(); return; }
+      const stored = v / scale;
+      if (stored !== (spec[key] ?? (dflt != null ? dflt / scale : undefined))) rerun({ [key]: stored }, { keepView: true });
+    };
+    inp.addEventListener('change', apply);
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(); });
+    return h('label', null, label, ' ', inp, unit ? ` ${unit}` : '');
+  }
+  function paramBar() {
+    return [h('div', { class: 'pr-bar-row pr-params' }, numField('Confidence level', 'conf_level', 95, { min: 50, max: 99.9, step: 0.5, unit: '%', scale: 100 }), numField('Verification alpha (one-sided)', 'verify_alpha', 0.05, { min: 0.001, max: 0.5, step: 0.01 })),
+      h('div', { class: 'pr-bar-row pr-params' }, h('span', { class: 'sl-muted', text: 'Claims:' }),
+        numField('Repeatability SD', 'claim_repeatability_sd', null, { min: 0, blankOk: true }), numField('CV', 'claim_repeatability_cv', null, { min: 0, blankOk: true, unit: '%' }),
+        numField('Within-laboratory SD', 'claim_within_lab_sd', null, { min: 0, blankOk: true }), numField('CV', 'claim_within_lab_cv', null, { min: 0, blankOk: true, unit: '%' }))];
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', null, 'Y, Result: ', h('b', null, spec.y || ''), ' Day: ', h('b', null, spec.day || ''), spec.run ? [' Run: ', h('b', null, spec.run)] : null, spec.site ? [' Site: ', h('b', null, spec.site)] : null, spec.sample ? [' Sample: ', h('b', null, spec.sample)] : null);
+    const line1 = h('div', { class: 'pr-bar-row' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'pr-bar-row' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Does this assay meet its claimed precision, and which component of variation matters most?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2, ...paramBar()];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'pr-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Result' }, { key: 'day', label: 'Day' }, { key: 'run', label: 'Run (within day)' }, { key: 'sample', label: 'Sample or level' }, { key: 'site', label: 'Site or lot (above day)' }],
+      values: { y: spec.y ? [spec.y] : [], day: spec.day ? [spec.day] : [], run: spec.run ? [spec.run] : [], sample: spec.sample ? [spec.sample] : [], site: spec.site ? [spec.site] : [] },
+      onOk: (v) => {
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        const picked = ['y', 'day', 'run', 'sample', 'site'].map((k) => v[k][0]).filter(Boolean);
+        if (!v.y[0] || !v.day[0] || !cont.has(v.y[0])) { notice = 'Choose a continuous Y, Result column and a Day column.'; draw(false, false); return; }
+        if (new Set(picked).size < picked.length) { notice = 'Each role needs a different column.'; draw(false, false); return; }
+        launchOpen = false; rerun({ y: v.y[0], day: v.day[0], run: v.run[0] || undefined, sample: v.sample[0] || undefined, site: v.site[0] || undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 560, PH = 320; const M = { l: 62, r: 16, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key) => { if (!axStates.has(key)) axStates.set(key, K.axes.state(spec.axes && spec.axes[key])); return axStates.get(key); };
+  const finite = (a) => a.filter((v) => Number.isFinite(v));
+  function makeScale(ax, axis, values, range) {
+    const all = finite(values); const auto = S.pad([Math.min(...all), Math.max(...all)]);
+    const dom = ax.get(axis, auto);
+    const f = S.linear(dom, range); f.tickList = () => K.axes.ticks(ax, axis, dom); return f;
+  }
+  // cfg: { key, xlab, ylab, xvals, yvals, draw(g, sx, sy), after(svg, sx, sy), points: [{i, x, y}], xticks?, xformat?, height? }
+  function xyPlot(cfg) {
+    const ax = axFor(cfg.key); const ph = cfg.height || PH; const svg = S.create(PW, ph); svg.setAttribute('class', 'sl-svg pr-plot'); svg.removeAttribute('height');
+    const prect = () => [M.l, M.t, PW - M.r, ph - M.b];
+    const opts = { plot: prect(), state: ax, labels: { x: cfg.xlab, y: cfg.ylab }, points: () => [] };
+    const paint = () => {
+      svg.replaceChildren(); opts.plot = prect();
+      const sx = makeScale(ax, 'x', cfg.xvals, [M.l, PW - M.r]), sy = makeScale(ax, 'y', cfg.yvals, [ph - M.b, M.t]);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: ph - M.t - M.b, class: 'pr-frame' }));
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: 'pr-clip-' + cfg.key }); cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: ph - M.t - M.b })); defs.append(cp); svg.append(defs);
+      const g = S.el('g', { 'clip-path': `url(#pr-clip-${cfg.key})` }); svg.append(g);
+      cfg.draw(g, sx, sy);
+      const xt = cfg.xticks ? cfg.xticks(sx) : sx.tickList();
+      S.axisX(svg, sx, ph - M.b, { ticks: xt, label: cfg.xlab, format: cfg.xformat });
+      S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: cfg.ylab });
+      if (cfg.after) cfg.after(svg, sx, sy);
+      opts.x = { scale: sx, strip: [M.l, ph - M.b, PW - M.r, ph] }; opts.y = { scale: sy, strip: [0, M.t, M.l, ph - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.points = () => (cfg.points || []).map((p) => ({ i: p.i, x: sx(p.x), y: sy(p.y) }));
+    };
+    const repaint = () => {
+      paint(); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    paint();
+    if (cfg.points && cfg.points.length) K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    return svg;
+  }
+  const tipEl = (el, text) => { const t = S.el('title'); t.textContent = text; el.append(t); return el; };
+  const hline = (g, sy, v, x0, x1, cls) => { if (Number.isFinite(v)) g.append(S.el('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), class: cls })); };
+  const item = (text, color, dash) => { const sw = h('span', { class: 'pr-swatch' }); if (color) sw.style.borderTopColor = color; if (dash) sw.style.borderTopStyle = 'dashed'; return h('span', { class: 'item' }, sw, text); };
+
+  // ---------- results by day and run ----------
+  function dayLayout(r) {
+    const gs = r.groups || [];
+    const dayLvl = gs.find((g) => g.role === 'day') || gs.filter((g) => g.role !== 'run').pop() || null;
+    const hasSite = (r.roles || []).includes('site');
+    const groups = dayLvl ? dayLvl.groups.map((g) => ({ labels: g.labels, mean: g.mean, cells: g.cells })) : [{ labels: [''], mean: r.mean, cells: r.cells.map((c) => c.cell) }];
+    const pos = new Map(); const out = []; let p = 0; let prevSite = null;
+    groups.forEach((g, gi) => {
+      const site = hasSite ? g.labels[0] : null;
+      if (gi > 0) p += hasSite && site !== prevSite ? 1.7 : 0.9;
+      prevSite = site;
+      const first = p; for (const c of g.cells) { pos.set(c, p); p += 1; }
+      p -= 1;
+      out.push({ label: String(g.labels[g.labels.length - 1]), site, from: first, to: p, mean: g.mean, n: g.cells.length });
+      void gi;
+    });
+    return { groups: out, pos, hasSite, nCells: r.cells.length, multiRun: r.cells.length > groups.length };
+  }
+  function dayPlot(key, r) {
+    const L = dayLayout(r); const P = r.points; const used = new Map(); const pts = [];
+    P.y.forEach((y, k) => {
+      const c = P.cell[k]; const cn = r.cells[c].n; const idx = used.get(c) || 0; used.set(c, idx + 1);
+      pts.push({ i: P.row[k], x: L.pos.get(c) + (idx - (cn - 1) / 2) * 0.16, y, cell: c });
+    });
+    const xmax = Math.max(...[...L.pos.values()]) + 0.7;
+    const yv = P.y.concat(r.cells.map((c) => c.mean), L.groups.map((g) => g.mean), [r.mean]);
+    const showLbl = L.groups.length <= 40; const step = L.groups.length > 24 ? 2 : 1;
+    return xyPlot({ key, xlab: `${(r.factors || []).filter((_, i) => (r.roles || [])[i] !== 'run').join(' / ') || 'day'}${L.multiRun ? ' (runs within each)' : ''}`, ylab: r.y, xvals: [-0.7, xmax], yvals: yv, points: pts, height: 340,
+      xticks: () => [], xformat: () => '',
+      draw: (g, sx, sy) => {
+        L.groups.forEach((d, gi) => { if (gi % 2 === 0) g.append(S.el('rect', { x: sx(d.from - 0.5), y: M.t, width: Math.max(1, sx(d.to + 0.5) - sx(d.from - 0.5)), height: 340 - M.t - M.b, class: 'pr-band' })); });
+        hline(g, sy, r.mean, M.l, PW - M.r, 'pr-grand');
+        L.groups.forEach((d) => g.append(tipEl(S.el('line', { x1: sx(d.from - 0.42), x2: sx(d.to + 0.42), y1: sy(d.mean), y2: sy(d.mean), class: 'pr-daymean' }), `${r.factors[r.roles.indexOf('day') >= 0 ? r.roles.indexOf('day') : 0] || 'Day'} ${d.label}: mean ${sg(d.mean, 6)} (${d.n} ${d.n === 1 ? 'cell' : 'runs'})`)));
+        if (L.multiRun) r.cells.forEach((c) => { const x = sx(L.pos.get(c.cell)), y = sy(c.mean); g.append(tipEl(S.el('path', { d: `M${x},${y - 4.5}L${x + 4.5},${y}L${x},${y + 4.5}L${x - 4.5},${y}Z`, class: 'pr-runmean' }), `${c.labels.join(' / ')}: mean ${sg(c.mean, 6)} (n ${c.n})`)); });
+        pts.forEach((q) => { if (!Number.isFinite(sx(q.x)) || !Number.isFinite(sy(q.y))) return; g.append(tipEl(S.el('circle', { cx: sx(q.x), cy: sy(q.y), r: 2.8, class: 'sl-pt', 'data-i': q.i }), `Row ${q.i + 1}: ${r.cells[q.cell].labels.join(' / ')}, ${r.y} ${sg(q.y, 6)}`)); });
+      },
+      after: (svg, sx) => {
+        const yb = 340 - M.b;
+        if (showLbl) L.groups.forEach((d, gi) => { if (gi % step) return; const t = S.el('text', { x: sx((d.from + d.to) / 2), y: yb + 12, 'text-anchor': 'middle', class: 'pr-lbl' }); t.textContent = d.label; svg.append(t); });
+        if (L.hasSite) {
+          let start = 0;
+          for (let gi = 1; gi <= L.groups.length; gi++) if (gi === L.groups.length || L.groups[gi].site !== L.groups[start].site) {
+            const x0 = sx(L.groups[start].from - 0.5), x1 = sx(L.groups[gi - 1].to + 0.5); const t = S.el('text', { x: (x0 + x1) / 2, y: yb + 26, 'text-anchor': 'middle', class: 'pr-site-lbl' }); t.textContent = String(L.groups[start].site); svg.append(t);
+            if (gi < L.groups.length) svg.append(S.el('line', { x1: x1, x2: x1, y1: yb, y2: yb + 30, class: 'pr-site-sep' }));
+            start = gi;
+          }
+        }
+        // the x axis label sits below the day labels
+        const lab = [...svg.querySelectorAll('.sl-axis-label')].find((e) => e.getAttribute('text-anchor') === 'middle' && !e.getAttribute('transform')); if (lab) lab.setAttribute('y', yb + (L.hasSite ? 40 : 28));
+      } });
+  }
+  function dayLegend(r) {
+    const L = dayLayout(r); const out = [h('span', { class: 'item' }, h('svg', { width: 12, height: 12 }, S.el('circle', { cx: 6, cy: 6, r: 3.5, class: 'sl-pt' })), 'Result'), item('Day mean', '#d0021b')];
+    if (L.multiRun) out.push(h('span', { class: 'item' }, h('span', { text: '◇' }), 'Run mean'));
+    out.push(item('Grand mean', '#666', true));
+    return h('div', { class: 'pr-legend' }, ...out);
+  }
+
+  // ---------- variance components bars ----------
+  function compPlot(r) {
+    const sd = view('sd'); const comps = r.rows.filter((x) => x.type === 'component');
+    const W = PW, rowH = 26, T = 8, labelW = 150, barMax = W - labelW - 130;
+    const val = (x) => (sd ? x.std_dev : x.percent_of_total);
+    const top = Math.max(...comps.map(val), 1e-300);
+    const svg = S.create(W, T + rowH * comps.length + 24); svg.setAttribute('class', 'sl-svg pr-plot'); svg.removeAttribute('height');
+    comps.forEach((x, k) => {
+      const y = T + k * rowH; const w = Math.max(x.negative ? 0 : 0, (val(x) / top) * barMax);
+      const t = S.el('text', { x: labelW - 6, y: y + 16, 'text-anchor': 'end', class: 'pr-barlbl' }); t.textContent = x.label; svg.append(t);
+      const cls = 'pr-bar' + (x.key === 'repeatability' ? ' pr-rep' : x.key === 'site' ? ' pr-site' : '') + (x.negative ? ' pr-neg' : '');
+      svg.append(tipEl(S.el('rect', { x: labelW, y: y + 3, width: x.negative ? 14 : Math.max(1, w), height: rowH - 8, class: cls }), `${x.label}: SD ${sg(x.std_dev, 5)}, ${sg(x.percent_of_total, 4)}% of the total variance${x.negative ? ` (raw estimate ${sg(x.raw, 4)} is negative, set to 0)` : ''}`));
+      const v = S.el('text', { x: labelW + (x.negative ? 20 : Math.max(1, w)) + 6, y: y + 16, class: 'pr-barval' });
+      v.textContent = x.negative ? '0 (negative estimate)' : sd ? `${sg(x.std_dev, 4)}` : `${sg(x.percent_of_total, 3)}%`; svg.append(v);
+    });
+    const ax = S.el('line', { x1: labelW, x2: labelW, y1: T, y2: T + rowH * comps.length, stroke: '#444' }); svg.append(ax);
+    const cap = S.el('text', { x: labelW, y: T + rowH * comps.length + 16, class: 'pr-barval' }); cap.textContent = sd ? 'Standard deviation (units of the result)' : 'Percent of the total variance (repeatability + between components)'; svg.append(cap);
+    return svg;
+  }
+
+  // ---------- CV profile ----------
+  function profilePlot(sc) {
+    const S2 = sc.summary; const lg = view('logx') && S2.every((s) => s.mean > 0);
+    const fx = (m) => (lg ? Math.log10(m) : m);
+    const series = [{ k: 'repeatability_cv', cls: 'rep', label: 'Repeatability' }, { k: 'within_lab_cv', cls: 'wl', label: 'Within-laboratory' }];
+    if (S2.some((s) => s.reproducibility_cv != null)) series.push({ k: 'reproducibility_cv', cls: 'rp', label: 'Reproducibility' });
+    const yv = S2.flatMap((s) => series.map((q) => s[q.k])).filter((v) => v != null);
+    const claimLines = [sc.claims?.repeatability_cv, sc.claims?.within_lab_cv].filter((v) => v != null);
+    const xticks = (sx) => { if (!lg) return sx.tickList(); const dom = sx.domain; const lo = Math.floor(dom[0]), hi = Math.ceil(dom[1]); const t = []; for (let e = lo; e <= hi; e++) for (const m of [1, 2, 5]) { const v = Math.log10(m * 10 ** e); if (v >= dom[0] && v <= dom[1]) t.push(v); } return t; };
+    return xyPlot({ key: 'profile', xlab: lg ? `Mean of ${sc.y} (log scale)` : `Mean of ${sc.y}`, ylab: 'CV (%)', xvals: S2.map((s) => fx(s.mean)), yvals: yv.concat(claimLines, [0]), xticks, xformat: lg ? (v) => sg(10 ** v, 3) : undefined,
+      draw: (g, sx, sy) => {
+        for (const v of claimLines) hline(g, sy, v, M.l, PW - M.r, 'pr-goal');
+        for (const q of series) {
+          const pts = S2.filter((s) => s[q.k] != null); if (pts.length > 1) g.append(S.el('path', { d: pts.map((s, i) => `${i ? 'L' : 'M'}${sx(fx(s.mean)).toFixed(2)},${sy(s[q.k]).toFixed(2)}`).join(''), class: `pr-ln-${q.cls}` }));
+          for (const s of pts) g.append(tipEl(S.el('circle', { cx: sx(fx(s.mean)), cy: sy(s[q.k]), r: 4.4, class: `pr-ser-${q.cls}` }), `${s.level ?? sc.y}: mean ${sg(s.mean, 5)}, ${q.label} CV ${sg(s[q.k], 4)}%`));
+        }
+      } });
+  }
+  function profileLegend(sc) {
+    const out = [item('Repeatability CV', '#2f6189'), item('Within-laboratory CV', '#d0021b')];
+    if (sc.summary.some((s) => s.reproducibility_cv != null)) out.push(item('Reproducibility CV', '#3f9142'));
+    if (sc.claims && (sc.claims.repeatability_cv != null || sc.claims.within_lab_cv != null)) out.push(item('Claimed CV', '#2f7d2f', true));
+    return h('div', { class: 'pr-legend' }, ...out);
+  }
+
+  // ---------- tables ----------
+  const num = (f = (v) => sg(v, 5)) => (v) => (v == null ? '' : f(v));
+  function componentsNode(r, sc) {
+    const pct = sg(100 * sc.conf_level, 4);
+    const rows = r.rows.map((x) => ({ label: x.label + (x.negative ? ' (negative, set to 0)' : ''), raw: x.raw, variance: x.variance, sd: x.std_dev, cv: x.cv, df: x.df, sl: x.sd_lower, su: x.sd_upper, cl: x.cv_lower, cu: x.cv_upper, pct: x.percent_of_total, _x: x }));
+    const t = K.table({ columns: [{ key: 'label', label: 'Component', align: 'text' }, { key: 'raw', label: 'Estimate (raw)', align: 'num', fmt: num() }, { key: 'variance', label: 'Variance', align: 'num', fmt: num() }, { key: 'sd', label: 'Std Dev', align: 'num', fmt: num((v) => sg(v, 5)) },
+      { key: 'cv', label: 'CV %', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'df', label: 'DF', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'sl', label: `SD lower ${pct}%`, align: 'num', fmt: num() }, { key: 'su', label: `SD upper ${pct}%`, align: 'num', fmt: num() },
+      { key: 'cl', label: 'CV lower %', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'cu', label: 'CV upper %', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'pct', label: '% of Total Variance', align: 'num', fmt: num((v) => sg(v, 4)) }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { const x = rows[k]._x; if (x.negative) tr.classList.add('pr-negrow'); if (x.type === 'combined') tr.classList.add('pr-comb'); });
+    const notes = (r.notes || []).map((n) => h('div', { class: 'pr-note', text: `Note: ${n}.` }));
+    return K.node('Variance Components', [t, h('div', { class: 'pr-note', text: 'Nested random-effects ANOVA by the method of moments. Repeatability is the within-run mean square. Within-laboratory variance = repeatability + between-run + between-day; reproducibility adds the between-site component. A negative estimate is set to 0 (the raw value is shown) and has no interval. DF are Satterthwaite approximations (exact for repeatability); the SD limits are chi-square limits, and the CV limits divide them by the mean, treated as fixed.' }), ...notes]);
+  }
+  function anovaNode(r) {
+    const emsRows = r.anova.map((a) => ({ source: a.source, df: a.df, ss: a.ss, ms: a.ms,
+      ems: a.ems ? ['var(Repeatability)', ...a.ems.filter((e) => e.component !== 'Repeatability').map((e) => `${sg(e.coefficient, 4)} var(${e.component})`)].join(' + ') : '' }));
+    return K.node('Analysis of Variance (Nested)', [K.table({ columns: [{ key: 'source', label: 'Source', align: 'text' }, { key: 'df', label: 'DF', align: 'num', fmt: num(fmt.int) }, { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: num() }, { key: 'ms', label: 'Mean Square', align: 'num', fmt: num() }, { key: 'ems', label: 'Expected Mean Square', align: 'text' }], rows: emsRows }),
+      h('div', { class: 'pr-note', text: 'Hierarchical sums of squares; the expected mean squares use Searle coefficients for hierarchical data, which reduce to the usual run and replicate counts when the design is balanced.' })]);
+  }
+  function verifyNode(r, sc) {
+    if (!r.verify.length) return null;
+    const rows = r.verify.map((v) => ({ label: v.label, claim: v.claim, df: v.df, factor: v.factor, limit: v.limit, obs: v.observed, verdict: v.pass == null ? 'n/a' : v.pass ? 'passes' : 'fails', _v: v }));
+    const t = K.table({ columns: [{ key: 'label', label: 'Quantity', align: 'text' }, { key: 'claim', label: 'Claim', align: 'num', fmt: num() }, { key: 'df', label: 'DF', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'factor', label: 'sqrt(χ²/DF)', align: 'num', fmt: num((v) => sg(v, 6)) },
+      { key: 'limit', label: 'Upper Verification Limit', align: 'num', fmt: num() }, { key: 'obs', label: 'Observed', align: 'num', fmt: num() }, { key: 'verdict', label: 'Verdict', align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { const v = rows[k]._v; if (v.pass != null) tr.children[6].classList.add(v.pass ? 'pr-ok' : 'pr-bad'); });
+    return K.node('Verification Against the Claim', [t, h('div', { class: 'pr-note', text: `Upper verification limit = claim × sqrt(χ²(${sg(100 * (1 - sc.verify_alpha), 4)}%, DF) / DF): the observed value passes when it does not exceed the limit, so a sample can sit above the claim and still verify. The limit is yours to set; this tile does not claim compliance with any guideline.` })]);
+  }
+  function summaryBlock(r, sc) {
+    const rep = rowOf(r, 'repeatability'), wl = rowOf(r, 'within_lab'), rp = rowOf(r, 'reproducibility');
+    const fails = r.verify.filter((v) => v.pass === false), tested = r.verify.filter((v) => v.pass != null);
+    const base = `Repeatability SD ${sg(rep.std_dev, 4)}${rep.cv == null ? '' : ` (CV ${sg(rep.cv, 3)}%)`}; within-laboratory SD ${sg(wl.std_dev, 4)}${wl.cv == null ? '' : ` (CV ${sg(wl.cv, 3)}%)`}${rp ? `; reproducibility SD ${sg(rp.std_dev, 4)}${rp.cv == null ? '' : ` (CV ${sg(rp.cv, 3)}%)`}` : ''}. ${r.n} results, mean ${sg(r.mean, 5)}.`;
+    let box;
+    if (!tested.length) box = h('div', { class: 'pr-verdict info' }, base);
+    else box = h('div', { class: 'pr-verdict' + (fails.length ? ' fail' : '') }, h('b', { text: fails.length ? 'Does not verify. ' : 'Verifies. ' }), fails.length ? `${fails.map((v) => v.label).join(', ')} above the upper verification limit. ` : 'Every observed value is within its upper verification limit. ', base);
+    return box;
+  }
+
+  // ---------- one report ----------
+  function reportNode(sc, r) {
+    const title = `Precision: ${r.y}${r.level != null ? ` (${sc.sample} = ${r.level})` : ''}`;
+    if (r.message) return K.node(title, h('div', { class: 'pr-note', text: `${r.message}. ${r.n_rows} rows in this group.` }));
+    const k = (s) => `${r.level ?? 'all'}-${s}`;
+    const sdBar = h('div', { class: 'pr-bar-row' }, chk('Show standard deviations instead of percent of variance', view('sd'), (v) => setView('sd', v)));
+    const vn = verifyNode(r, sc);
+    const kids = [summaryBlock(r, sc),
+      K.node('Results by Day and Run', [dayPlot(k('day'), r), dayLegend(r)]),
+      componentsNode(r, sc),
+      K.node('Variance Components Plot', [sdBar, compPlot(r)]),
+      ...(vn ? [vn] : []), anovaNode(r)];
+    return K.node(title, kids);
+  }
+  function acrossNode(sc) {
+    const S2 = sc.summary;
+    const rows = S2.map((s) => ({ level: s.level ?? sc.y, n: s.n, mean: s.mean, rsd: s.repeatability_sd, rcv: s.repeatability_cv, wsd: s.within_lab_sd, wcv: s.within_lab_cv, psd: s.reproducibility_sd, pcv: s.reproducibility_cv }));
+    const cols = [{ key: 'level', label: sc.sample || 'Sample', align: 'text' }, { key: 'n', label: 'N', align: 'num', fmt: num(fmt.int) }, { key: 'mean', label: 'Mean', align: 'num', fmt: num() }, { key: 'rsd', label: 'Repeatability SD', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'rcv', label: 'Repeatability CV %', align: 'num', fmt: num((v) => sg(v, 4)) },
+      { key: 'wsd', label: 'Within-lab SD', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'wcv', label: 'Within-lab CV %', align: 'num', fmt: num((v) => sg(v, 4)) }];
+    if (S2.some((s) => s.reproducibility_sd != null)) cols.push({ key: 'psd', label: 'Reproducibility SD', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'pcv', label: 'Reproducibility CV %', align: 'num', fmt: num((v) => sg(v, 4)) });
+    const kids = [K.table({ columns: cols, rows })];
+    if (S2.length > 1) kids.push(h('div', { class: 'pr-bar-row' }, chk('Log scale for the mean', view('logx'), (v) => setView('logx', v))), profilePlot(sc), profileLegend(sc));
+    else kids.push(h('div', { class: 'pr-note', text: 'The CV profile (CV against mean) needs two or more samples: pass a sample column.' }));
+    return K.node('CV Profile Across Samples', kids);
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'pr-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    const reports = sc.reports.map((r) => reportNode(sc, r));
+    const across = sc.summary.length ? [acrossNode(sc)] : [];
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'pr-notice', text: notice })] : []),
+      h('div', { class: 'pr-layout' }, sidePanel(), h('div', { class: 'pr-report' }, ...(sc.summary.length > 1 ? across : []), reports, ...(sc.summary.length > 1 ? [] : across))));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Precision study · ${sc.reports.length} report${sc.reports.length === 1 ? '' : 's'}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'pr-notice', text: sc.error })); ctx?.status('Precision study: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'precision',
+    onInput: () => ctx?.status('Running precision study…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

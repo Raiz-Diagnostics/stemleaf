@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classification Performance</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.cp .sl-axis line) { stroke: #444; }
+:where(.cp .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.cp .sl-axis-label) { font-size: 12px; }
+:where(.cp .cp-frame) { fill: none; stroke: #b9b9b9; }
+:where(.cp .cp-grid) { stroke: #e3e3e3; }
+:where(.cp .cp-ref) { stroke: #d0021b; stroke-dasharray: 5 3; }
+:where(.cp .cp-lbl) { font-size: 11px; fill: #222; }
+.cp-plot { max-width: 100%; height: auto; display: block; }
+.cp-bar-row { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.cp-bar-row label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.cp-bar-row input[type=number] { width: 70px; font: inherit; padding: 1px 3px; }
+.cp-bar-row input[type=text] { width: 120px; font: inherit; padding: 1px 3px; }
+.cp-bar-row select { font: inherit; }
+.cp-roles b { font-weight: 600; }
+.cp-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.cp-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.cp-side { flex: 0 0 220px; max-width: 280px; }
+.cp-report { flex: 1 1 520px; min-width: 0; }
+.cp-note { font-size: 11px; color: #555; margin: 3px 0 4px; }
+.cp-launch { display: none; margin: 4px 0 8px; }
+.cp-launch.open { display: block; }
+.cp-pass { background: #e3f1e4; font-weight: 600; } .cp-fail { background: #f8e1e1; font-weight: 600; }
+.cp-cm { border-collapse: collapse; }
+.cp-cm th, .cp-cm td { border: 1px solid #c8c8c8; padding: 3px 8px; vertical-align: top; text-align: right; }
+.cp-cm th { background: #f1f1f1; font-weight: 600; text-align: left; }
+.cp-cm th.cp-click, .cp-cm td.cp-cell { cursor: pointer; }
+.cp-cm th.cp-click:hover { background: #dfeaf5; }
+.cp-cm td.cp-cell:hover { outline: 2px solid #2f6189; outline-offset: -2px; }
+.cp-cm td.cp-cur, .cp-cm th.cp-cur { outline: 2px solid #1a3d99; outline-offset: -2px; }
+.cp-cm .cp-n { font-weight: 600; display: block; }
+.cp-cm .cp-sub { display: block; font-size: 10.5px; color: #444; font-weight: 400; }
+.cp-click-rows tbody tr { cursor: pointer; } .cp-click-rows tbody tr:hover td { background: #eef5fb; }
+.cp-scroll { max-height: 280px; overflow: auto; }
+.cp-two { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: flex-start; }
+.cp-two > div { flex: 0 1 auto; min-width: 240px; }
+</style>
+</head>
+<body>
+<div class="sl-report cp">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec
+  let columns = [];
+  let notice = '';
+  let launchOpen = false, optsOpen = false;
+  let fstate = { items: [] }, filterCols = [], fpanel = null, fpanelKey = null;
+  let pushTimer = null;
+  let cells = [];             // [{ el, ids }] confusion-matrix cells and headers, for the "current selection" outline
+  const selToolbar = K.select.toolbar();
+  K.select.on(() => { K.select.apply(root); markCells(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'truth', 'call', 'indeterminate', 'missing_is_indeterminate', 'probabilities', 'prob_prefix', 'ordered', 'weights', 'sample', 'run', 'conf_level', 'ci_method', 'n_boot', 'seed',
+    'criterion_measure', 'criterion_min', 'criterion_mode', 'criterion_one_sided', 'target_halfwidth', 'repro_indeterminate'];
+  const COLORS = { ppa: '#d55e00', npa: '#2f6189', ppv: '#009e73', npv: '#e69f00' };
+  const MNAME = { ppa: 'PPA', npa: 'NPA', ppv: 'PPV', npv: 'NPV' };
+  const sg = (x, d = 4) => (x == null || Number.isNaN(x) ? '' : String(Number(Number(x).toPrecision(d))));
+  const f4 = (v) => (v == null ? '' : fmt.f4(v));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const asArr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const method = () => (spec.ci_method === 'clopper_pearson' ? 'exact' : 'wilson');
+  const lo = (p) => (method() === 'exact' ? p.exact_lower : p.wilson_lower);
+  const hi = (p) => (method() === 'exact' ? p.exact_upper : p.wilson_upper);
+  const levelTxt = () => `${sg(100 * (last.conf_level ?? 0.95), 4)}%`;
+  const mname = () => (method() === 'exact' ? 'Clopper-Pearson (exact)' : 'Wilson');
+
+  // ---------- selection: confusion cells, class margins, discordant samples ----------
+  function idsOf(a, b) { // a: truth class index or -1 (any); b: call index (K = indeterminate) or -1 (any)
+    const R = last.rows, ti = asArr(R.truth), ci = asArr(R.call), ii = asArr(R.i), out = [];
+    for (let k = 0; k < ii.length; k++) if ((a < 0 || ti[k] === a) && (b < 0 || ci[k] === b)) out.push(ii[k]);
+    return out;
+  }
+  function pick(ids, additive) { K.select.toggle(ids, additive); }
+  function markCells() {
+    const cur = K.select.get();
+    for (const c of cells) {
+      const same = cur.size > 0 && cur.size === c.ids.length && c.ids.every((i) => cur.has(i));
+      c.el.classList.toggle('cp-cur', same);
+    }
+  }
+  const tint = (rgb, a) => `rgba(${rgb}, ${a.toFixed(3)})`;
+
+  // ---------- tables ----------
+  const ciCols = [{ key: 'lo', label: 'Lower', align: 'num', fmt: f4 }, { key: 'hi', label: 'Upper', align: 'num', fmt: f4 }];
+  const wilsonExactCols = [{ key: 'wl', label: 'Wilson lower', align: 'num', fmt: f4 }, { key: 'wu', label: 'Wilson upper', align: 'num', fmt: f4 }, { key: 'el', label: 'Exact lower', align: 'num', fmt: f4 }, { key: 'eu', label: 'Exact upper', align: 'num', fmt: f4 }];
+  const propRow = (label, p, extra = {}) => ({ label, count: p.n > 0 ? `${p.x} / ${p.n}` : '0 / 0', est: p.estimate, wl: p.wilson_lower, wu: p.wilson_upper, el: p.exact_lower, eu: p.exact_upper, lo: lo(p), hi: hi(p), ...extra });
+
+  function confusionNode(sc) {
+    const cls = asArr(sc.classes), K1 = cls.length, C = sc.confusion[0].length, M = sc.confusion.map(asArr);
+    const rt = M.map((r) => r.reduce((s, v) => s + v, 0)), ct = Array.from({ length: C }, (_, j) => M.reduce((s, r) => s + r[j], 0)), N = rt.reduce((s, v) => s + v, 0);
+    const showInd = sc.has_indeterminate || sc.indeterminate != null;
+    const nc = showInd ? C : K1;
+    cells = [];
+    const pct = (a, b) => (b ? `${fmt.fixed(100 * a / b, 1)}%` : '');
+    const head = h('thead', null,
+      h('tr', null, h('th', { colspan: 2 }), h('th', { colspan: nc + 1, style: 'text-align:center', text: `Call (${sc.call})` })),
+      h('tr', null, h('th', { text: `Truth (${sc.truth})` }), h('th', { text: 'N' }), ...Array.from({ length: nc }, (_, j) => {
+        const th = h('th', { class: 'cp-click', title: j < K1 ? `Select the samples called ${cls[j]}` : 'Select the indeterminate calls', style: 'text-align:right', text: j < K1 ? cls[j] : `${sc.indeterminate ?? 'blank call'} (indeterminate)` });
+        const ids = idsOf(-1, j); th.addEventListener('click', (ev) => pick(ids, ev.shiftKey)); cells.push({ el: th, ids }); return th;
+      }), h('th', { text: 'Total' })));
+    const body = h('tbody');
+    M.forEach((row, i) => {
+      const tr = h('tr');
+      const rh = h('th', { class: 'cp-click', title: `Select the samples whose truth is ${cls[i]}`, text: cls[i] }); const rids = idsOf(i, -1); rh.addEventListener('click', (ev) => pick(rids, ev.shiftKey)); cells.push({ el: rh, ids: rids });
+      tr.append(rh, h('td', { text: String(rt[i]) }));
+      for (let j = 0; j < nc; j++) {
+        const v = row[j], rp = rt[i] ? v / rt[i] : 0;
+        const td = h('td', { class: 'cp-cell', title: `${v} samples with truth ${cls[i]} called ${j < K1 ? cls[j] : 'indeterminate'}: click to select them`, 'data-cell': `${i},${j}` },
+          h('span', { class: 'cp-n', text: String(v) }), h('span', { class: 'cp-sub', text: `row ${pct(v, rt[i])}` }), h('span', { class: 'cp-sub', text: `col ${pct(v, ct[j])}` }));
+        td.style.background = v === 0 ? '' : i === j ? tint('63, 174, 70', 0.12 + 0.55 * rp) : j >= K1 ? tint('240, 160, 42', 0.12 + 0.5 * rp) : tint('214, 72, 88', 0.12 + 0.6 * rp);
+        const ids = idsOf(i, j); td.addEventListener('click', (ev) => pick(ids, ev.shiftKey)); cells.push({ el: td, ids });
+        tr.append(td);
+      }
+      tr.append(h('td', { text: String(rt[i]) })); body.append(tr);
+    });
+    const tot = h('tr', null, h('th', { text: 'Total' }), h('td', { text: String(N) }), ...Array.from({ length: nc }, (_, j) => h('td', { text: String(ct[j]) })), h('td', { text: String(N) }));
+    body.append(tot);
+    const note = h('div', { class: 'cp-note', text: 'Rows are the reference, columns the calls. "row %" is the cell over its row total (all samples of that true class, indeterminate included); "col %" is the cell over its column total (all samples called that class). Click a cell, a class name or a column head to select those samples (Shift adds); the Rows panel and every table follow.' });
+    return K.node('Confusion Matrix', [h('table', { class: 'cp-cm' }, head, body), note]);
+  }
+
+  function agreementNode(sc, v, title, calledView) {
+    const rows = [propRow('Overall percent agreement', v.overall)];
+    const kids = [K.table({ columns: [{ key: 'label', label: 'Measure', align: 'text' }, { key: 'count', label: 'Count', align: 'num', fmt: (x) => x }, { key: 'est', label: 'Estimate', align: 'num', fmt: f4 }, ...wilsonExactCols], rows })];
+    const k = v.kappa, kr = [{ k: "Cohen's kappa", kappa: k.kappa, se: k.se, lower: k.lower, upper: k.upper, z: k.z, prob: k.prob, po: k.po, pe: k.pe }];
+    if (v.weighted_kappa) { const w = v.weighted_kappa; kr.push({ k: `Weighted kappa (${w.weights})`, kappa: w.kappa, se: w.se, lower: w.lower, upper: w.upper, z: w.z, prob: w.prob, po: w.po, pe: w.pe }); }
+    kids.push(K.table({ columns: [{ key: 'k', label: 'Chance-corrected', align: 'text' }, { key: 'kappa', label: 'Kappa', align: 'num', fmt: f4 }, { key: 'se', label: 'Std Error', align: 'num', fmt: f4 }, { key: 'lower', label: `Lower ${levelTxt()}`, align: 'num', fmt: f4 }, { key: 'upper', label: `Upper ${levelTxt()}`, align: 'num', fmt: f4 },
+      { key: 'po', label: 'Observed', align: 'num', fmt: f4 }, { key: 'pe', label: 'By chance', align: 'num', fmt: f4 }, { key: 'z', label: 'z (no agreement)', align: 'num', fmt: fmt.f2 }, { key: 'prob', label: 'Prob>|z|', align: 'p' }], rows: kr }));
+    const b = sc.bootstrap && (calledView ? sc.bootstrap.called : sc.bootstrap.all);
+    const bi = (name, est, q) => ({ k: name, est, lower: q && q.lower, upper: q && q.upper, nv: q && q.n_valid });
+    kids.push(K.table({ columns: [{ key: 'k', label: 'Class-averaged', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: f4 }, { key: 'lower', label: `Bootstrap lower ${levelTxt()}`, align: 'num', fmt: f4 }, { key: 'upper', label: 'Upper', align: 'num', fmt: f4 }, { key: 'nv', label: 'Valid resamples', align: 'num', fmt: (x) => (x == null ? '' : String(x)) }],
+      rows: [bi('Balanced accuracy (mean PPA)', v.balanced_accuracy, b && b.balanced_accuracy), bi('Macro F1', v.macro_f1, b && b.macro_f1)] }));
+    const bn = sc.bootstrap ? `Bootstrap: ${sc.bootstrap.n_boot} resamples of ${sc.bootstrap.units} (${sc.bootstrap.n_units} units), seed ${sc.bootstrap.seed}, percentile intervals.` : 'Bootstrap is off (n_boot 0).';
+    kids.push(h('div', { class: 'cp-note', text: `Percent agreement = calls equal to the truth / ${calledView ? 'called samples' : 'all samples'}. Kappa: Cohen 1960${v.weighted_kappa ? ', weighted Cohen 1968' : ''}, standard error of Fleiss, Cohen and Everitt 1969 (normal interval, clipped to [-1, 1]); the z test uses the standard error under no agreement. Balanced accuracy and macro F1 average over the classes that have samples in this view. ${bn}` }));
+    return K.node(title, kids);
+  }
+
+  function rateRows(v, cls) {
+    const rows = [];
+    cls.forEach((c, k) => {
+      const q = v.classes[k]; if (!(q.n_truth > 0) && !(q.n_called > 0)) return;
+      for (const m of ['ppa', 'npa', 'ppv', 'npv']) rows.push({ cls: c, m, measure: MNAME[m], ...propRow(MNAME[m], q[m]), f1: m === 'ppa' ? q.f1 : null });
+    });
+    return rows;
+  }
+  function forest(rows, bound) {
+    const W = 560, rowH = 17, top = 10, left = 118, right = 16, Hh = top + rows.length * rowH + 40;
+    const svg = S.create(W, Hh); svg.setAttribute('class', 'sl-svg cp-plot'); svg.removeAttribute('height');
+    const x = S.linear([0, 1], [left, W - right]);
+    svg.append(S.el('rect', { x: left, y: top, width: W - right - left, height: rows.length * rowH, class: 'cp-frame' }));
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) svg.append(S.el('line', { x1: x(t), x2: x(t), y1: top, y2: top + rows.length * rowH, class: 'cp-grid' }));
+    if (bound != null) svg.append(S.el('line', { x1: x(bound), x2: x(bound), y1: top, y2: top + rows.length * rowH, class: 'cp-ref' }));
+    rows.forEach((r, i) => {
+      const y = top + i * rowH + rowH / 2;
+      const lab = S.el('text', { x: left - 6, y: y + 4, 'text-anchor': 'end', class: 'cp-lbl' }); lab.textContent = `${r.cls.length > 12 ? r.cls.slice(0, 11) + '…' : r.cls} ${r.measure}`; svg.append(lab);
+      if (r.est == null || Number.isNaN(r.est)) return;
+      const g = S.el('g'); const t = S.el('title'); t.textContent = `${r.cls} ${r.measure}: ${r.count} = ${sg(r.est, 4)} (${sg(r.lo, 4)} to ${sg(r.hi, 4)})`; g.append(t);
+      g.append(S.el('line', { x1: x(r.lo), x2: x(r.hi), y1: y, y2: y, stroke: COLORS[r.m], 'stroke-width': 2 }));
+      g.append(S.el('circle', { cx: x(r.est), cy: y, r: 3.4, fill: COLORS[r.m] })); svg.append(g);
+    });
+    S.axisX(svg, x, top + rows.length * rowH, { ticks: [0, 0.25, 0.5, 0.75, 1], label: `Rate with ${levelTxt()} ${mname()} interval` });
+    return svg;
+  }
+  function classNode(sc, v, title, calledView) {
+    const cls = asArr(sc.classes), rows = rateRows(v, cls);
+    const t = K.table({ columns: [{ key: 'cls', label: 'Class', align: 'text' }, { key: 'measure', label: 'Measure', align: 'text' }, { key: 'count', label: 'Count', align: 'num', fmt: (x) => x }, { key: 'est', label: 'Estimate', align: 'num', fmt: f4 }, { key: 'lo', label: `Lower ${levelTxt()}`, align: 'num', fmt: f4 }, { key: 'hi', label: 'Upper', align: 'num', fmt: f4 }, { key: 'f1', label: 'F1', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }], rows });
+    t.classList.add('cp-click-rows');
+    t.querySelectorAll('tbody tr').forEach((tr, i) => { const r = rows[i], k = cls.indexOf(r.cls); tr.title = `Select the samples whose truth is ${r.cls}`; tr.addEventListener('click', (ev) => pick(idsOf(k, -1), ev.shiftKey)); });
+    const crit = sc.criterion && sc.criterion.view === (calledView ? 'called' : 'all') && !['overall_agreement', 'indeterminate_rate'].includes(sc.criterion.measure) ? sc.criterion.bound : null;
+    const nd = calledView ? 'Called samples only: indeterminate rows are removed from every count.' : 'All samples: an indeterminate call is a call that does not agree. It is a missed call for its true class and counts among the samples not called any class.';
+    const note = h('div', { class: 'cp-note', text: `${nd} PPA = samples of the class called that class / samples of the class. NPA = samples not of the class that were not called it / samples not of the class. PPV = samples called the class that are of the class / samples called the class. NPV = samples not called the class that are not of the class / samples not called the class. Intervals: ${mname()}; change the interval in Options (both are in the table above for the overall rate). F1 = 2 TP / (samples of the class + samples called the class).` });
+    return K.node(title, [h('div', { class: 'cp-two' }, h('div', null, t), h('div', null, forest(rows, crit))), note]);
+  }
+
+  function indeterminateNode(sc) {
+    const ir = sc.indeterminate_rates, cls = asArr(sc.classes);
+    const rows = [propRow('All samples', ir.overall), ...cls.map((c, k) => propRow(`Truth ${c}`, asArr(ir.classes)[k])).filter((r, k) => r.count !== '0 / 0')];
+    const t = K.table({ columns: [{ key: 'label', label: 'Samples', align: 'text' }, { key: 'count', label: 'Indeterminate / samples', align: 'num', fmt: (x) => x }, { key: 'est', label: 'Rate', align: 'num', fmt: f4 }, ...ciCols], rows });
+    return K.node('Indeterminate Calls', [t, h('div', { class: 'cp-note', text: `Rate = indeterminate calls / samples (of the true class, or all). ${mname()} ${levelTxt()} interval.` })]);
+  }
+
+  function aucNode(sc) {
+    const a = sc.auc, rows = asArr(a.one_vs_rest).map((o) => ({ cls: o.class, col: o.column, np: `${o.n_pos} / ${o.n_neg}`, auc: o.auc, se: o.se, lower: o.lower, upper: o.upper }));
+    rows.push({ cls: 'Macro average (one against rest)', col: '', np: '', auc: a.macro }, { cls: `Hand and Till M (${a.n_pairs} class pairs)`, col: '', np: '', auc: a.hand_till });
+    const t = K.table({ columns: [{ key: 'cls', label: 'Class', align: 'text' }, { key: 'col', label: 'Probability column', align: 'text' }, { key: 'np', label: 'Of class / others', align: 'num', fmt: (x) => x }, { key: 'auc', label: 'AUC', align: 'num', fmt: f4 }, { key: 'se', label: 'Std Error', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }, { key: 'lower', label: `Lower ${levelTxt()}`, align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }, { key: 'upper', label: 'Upper', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }], rows });
+    return K.node('Multi-class AUC', [t, h('div', { class: 'cp-note', text: `From ${a.n} rows with every needed probability${a.n_dropped ? ` (${a.n_dropped} rows without one are left out of the AUC only)` : ''}. One against rest uses the class's own probability (Mann-Whitney, ties 1/2; DeLong standard error, DeLong, DeLong and Clarke-Pearson 1988). Hand and Till (2001) averages the pairwise AUCs. Probabilities are used as given and the AUC does not depend on the indeterminate rule.` })]);
+  }
+
+  function runNode(sc) {
+    const rows = asArr(sc.by_run).map((b) => ({ run: b.run, n: b.n, a: b.agreement_all.n ? `${b.agreement_all.x} / ${b.agreement_all.n}` : '', ae: b.agreement_all.estimate, al: lo(b.agreement_all), au: hi(b.agreement_all),
+      c: b.agreement_called.n ? `${b.agreement_called.x} / ${b.agreement_called.n}` : '', ce: b.agreement_called.estimate, i: b.indeterminate.x, ie: b.indeterminate.estimate }));
+    const t = K.table({ columns: [{ key: 'run', label: sc.run ?? 'Run', align: 'text' }, { key: 'n', label: 'Samples', align: 'num', fmt: fmt.int }, { key: 'a', label: 'Agree / all', align: 'num', fmt: (x) => x }, { key: 'ae', label: 'Agreement', align: 'num', fmt: f4 }, { key: 'al', label: 'Lower', align: 'num', fmt: f4 }, { key: 'au', label: 'Upper', align: 'num', fmt: f4 },
+      { key: 'c', label: 'Agree / called', align: 'num', fmt: (x) => x }, { key: 'ce', label: 'Among called', align: 'num', fmt: f4 }, { key: 'i', label: 'Indeterminate', align: 'num', fmt: fmt.int }, { key: 'ie', label: 'Rate', align: 'num', fmt: f4 }], rows });
+    t.classList.add('cp-click-rows');
+    t.querySelectorAll('tbody tr').forEach((tr, i) => { tr.title = 'Select the rows of this run'; tr.addEventListener('click', (ev) => { const lv = rows[i].run, R = last.rows; const ids = []; const ii = asArr(R.i); const cm = last._table; if (cm && cm.rows && sc.run) { const ci = cm.names.indexOf(sc.run); if (ci >= 0) ii.forEach((p) => { if (String(cm.rows[p][ci]) === String(lv)) ids.push(p); }); } pick(ids, ev.shiftKey); }); });
+    return K.node('Accuracy by Run', [t, h('div', { class: 'cp-note', text: 'Each run is scored against the reference on its own rows: agreement = calls equal to the truth / all rows of the run (indeterminate counts as not agreeing); among called = the same over rows with a call.' })]);
+  }
+
+  function reproNode(sc) {
+    const rp = sc.reproducibility, kids = [];
+    if (!(rp.n_replicated > 0)) return K.node('Reproducibility', h('div', { class: 'cp-note', text: `No sample has two or more calls (${rp.n_samples} samples, ${rp.n_rows} rows).` }));
+    const f = rp.fleiss, bs = rp.bootstrap, ai = rp.all_identical;
+    const rows = [
+      { k: 'Samples with two or more calls', v: `${rp.n_replicated} / ${rp.n_samples}`, e: null, l: null, u: null },
+      { k: 'Pairwise agreement within sample (mean over samples)', v: '', e: rp.pairwise_agreement, l: bs && bs.pairwise && bs.pairwise.lower, u: bs && bs.pairwise && bs.pairwise.upper },
+      { k: 'Pairwise agreement pooled over all pairs', v: '', e: rp.pairwise_pooled, l: null, u: null },
+      { k: 'All calls of a sample identical', v: `${ai.x} / ${ai.n}`, e: ai.estimate, l: lo(ai), u: hi(ai) },
+    ];
+    if (f) rows.push({ k: `Fleiss' kappa (${f.n_samples} samples with ${f.m} calls each)`, v: '', e: f.kappa, l: bs && bs.fleiss && bs.fleiss.lower, u: bs && bs.fleiss && bs.fleiss.upper });
+    kids.push(K.table({ columns: [{ key: 'k', label: 'Measure', align: 'text' }, { key: 'v', label: 'Count', align: 'num', fmt: (x) => x }, { key: 'e', label: 'Estimate', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }, { key: 'l', label: 'Lower', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }, { key: 'u', label: 'Upper', align: 'num', fmt: (x) => (x == null ? '' : f4(x)) }], rows }));
+    kids.push(h('div', { class: 'cp-note', text: `Pairwise agreement of a sample = agreeing pairs of its calls / pairs of its calls. "All calls identical" interval: ${mname()}. Pairwise and Fleiss intervals are percentile bootstrap over samples${bs ? ` (${bs.n_boot} resamples, seed ${bs.seed})` : ' (off)'}. Fleiss' kappa (1971) uses the samples with the most common number of calls${f ? ` (${f.m}; z against no agreement ${sg(f.z, 3)}, Prob>|z| ${pTxt(f.prob)})` : ''}; indeterminate calls are ${rp.indeterminate_as === 'excluded' ? 'left out' : 'a category of their own'}.` }));
+    if (asArr(rp.run_pairs).length) {
+      const pr = asArr(rp.run_pairs).map((q) => ({ pair: `${q.run_a} vs ${q.run_b}`, count: `${q.x} / ${q.n}`, est: q.estimate, lo: lo(q), hi: hi(q) }));
+      kids.push(K.node('Agreement Between Runs', [K.table({ columns: [{ key: 'pair', label: 'Runs', align: 'text' }, { key: 'count', label: 'Same call / samples with both', align: 'num', fmt: (x) => x }, { key: 'est', label: 'Agreement', align: 'num', fmt: f4 }, { key: 'lo', label: 'Lower', align: 'num', fmt: f4 }, { key: 'hi', label: 'Upper', align: 'num', fmt: f4 }], rows: pr }), h('div', { class: 'cp-note', text: 'A sample counts once per pair of runs (its first row in each run); the interval is binomial over samples.' })]));
+    }
+    const disc = asArr(rp.discordant);
+    const head = h('div', { class: 'cp-bar-row' }, h('b', { text: `${rp.n_discordant} discordant sample${rp.n_discordant === 1 ? '' : 's'}${disc.length < rp.n_discordant ? ` (first ${disc.length} listed)` : ''}` }));
+    const selAll = h('button', { class: 'sl-btn', type: 'button', text: 'Select all discordant', title: 'Select every row of every discordant sample' });
+    selAll.disabled = !disc.length;
+    selAll.addEventListener('click', () => K.select.replace(disc.flatMap((d) => asArr(d.rows))));
+    head.append(selAll);
+    const drows = disc.map((d) => ({ sample: d.sample, truth: d.truth ?? '', n: d.n_calls, calls: asArr(d.runs).map((r, i) => `${r}: ${asArr(d.calls)[i]}`).join('  |  ') }));
+    const dt = K.table({ columns: [{ key: 'sample', label: 'Sample', align: 'text' }, { key: 'truth', label: 'Truth', align: 'text' }, { key: 'n', label: 'Calls', align: 'num', fmt: fmt.int }, { key: 'calls', label: 'Calls by run', align: 'text' }], rows: drows });
+    dt.classList.add('cp-click-rows');
+    dt.querySelectorAll('tbody tr').forEach((tr, i) => { tr.title = 'Select the rows of this sample'; tr.addEventListener('click', (ev) => pick(asArr(disc[i].rows), ev.shiftKey)); });
+    kids.push(K.node('Discordant Samples', [head, h('div', { class: 'cp-scroll' }, dt), h('div', { class: 'cp-note', text: 'Click a sample to select all of its rows (Shift adds); the Rows panel shows them.' })]));
+    return K.node('Reproducibility Across Runs', kids);
+  }
+
+  function criterionNode(sc) {
+    const c = sc.criterion;
+    const rows = asArr(c.rows).map((q) => ({ label: q.label, count: `${q.x} / ${q.n}`, est: q.estimate, limit: q.limit, bound: q.bound, res: q.pass === true ? 'PASS' : q.pass === false ? 'FAIL' : 'n/a' }));
+    const t = K.table({ columns: [{ key: 'label', label: 'Rate', align: 'text' }, { key: 'count', label: 'Count', align: 'num', fmt: (x) => x }, { key: 'est', label: 'Estimate', align: 'num', fmt: f4 }, { key: 'limit', label: c.upper ? 'Upper limit' : 'Lower limit', align: 'num', fmt: f4 }, { key: 'bound', label: c.upper ? 'Must be at most' : 'Must be at least', align: 'num', fmt: f4 }, { key: 'res', label: 'Result', align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, i) => { const cell = tr.lastElementChild; cell.classList.add(rows[i].res === 'PASS' ? 'cp-pass' : rows[i].res === 'FAIL' ? 'cp-fail' : 'x'); });
+    const verdict = c.all_pass == null ? '' : c.all_pass ? ' Every row passes.' : ' At least one row fails.';
+    return K.node('Acceptance Criterion', [t, h('div', { class: 'cp-note', text: `${c.measure.replace(/_/g, ' ')} ${c.upper ? 'at most' : 'at least'} ${sg(c.bound, 4)}, tested on the ${c.upper ? 'upper' : 'lower'} limit of a ${c.one_sided ? 'one-sided' : 'two-sided'} ${levelTxt()} ${c.method === 'exact' ? 'exact (Clopper-Pearson)' : 'Wilson'} interval, ${c.view === 'called' ? 'called samples only' : 'all samples'}: pass when the limit is on the right side of the bound; the estimate alone is not tested.${verdict}` })]);
+  }
+
+  function sampleSizeNode(sc) {
+    const ss = sc.sample_size;
+    const rows = asArr(ss.classes).filter((q) => q.n_truth > 0).map((q) => ({ cls: q.class, n: q.n_truth, ppa: q.ppa, hw: q.halfwidth, need: q.n_needed }));
+    const t = K.table({ columns: [{ key: 'cls', label: 'Class', align: 'text' }, { key: 'n', label: 'Samples of the class', align: 'num', fmt: fmt.int }, { key: 'ppa', label: 'PPA', align: 'num', fmt: f4 }, { key: 'hw', label: 'Wilson half-width', align: 'num', fmt: f4 }, { key: 'need', label: `Samples for half-width ${sg(ss.target_halfwidth, 3)}`, align: 'num', fmt: (x) => (x == null ? '' : String(x)) }], rows });
+    const z = Number.isFinite(ss.zero_fail_n) ? ` If every call agreed, ${ss.zero_fail_n} samples per class would be needed for the exact lower limit to reach ${sg(sc.criterion && sc.criterion.bound, 4)}.` : '';
+    return K.node('Sample Size Note', [t, h('div', { class: 'cp-note', text: `The half-width of the Wilson interval of PPA now, and the samples of that class a half-width of ${sg(ss.target_halfwidth, 3)} would need if the rate stayed where it is.${z} The Sample Size and Power tile plans a study from a target rate.` })]);
+  }
+
+  // ---------- controls ----------
+  function field(label, el) { return h('label', null, label + ' ', el); }
+  function optionsBox(sc) {
+    const sel = (opts, cur) => { const s = h('select'); for (const [v, t] of opts) s.append(h('option', { value: v, text: t })); s.value = cur; return s; };
+    const ind = h('input', { type: 'text', value: spec.indeterminate ?? '', placeholder: 'e.g. Indeterminate' });
+    const miss = h('input', { type: 'checkbox' }); miss.checked = !!spec.missing_is_indeterminate;
+    const conf = sel([['0.9', '90%'], ['0.95', '95%'], ['0.99', '99%']], String(spec.conf_level ?? 0.95));
+    const meth = sel([['wilson', 'Wilson'], ['clopper_pearson', 'Clopper-Pearson (exact)']], spec.ci_method ?? 'wilson');
+    const nb = h('input', { type: 'number', min: 0, max: 5000, step: 100, value: spec.n_boot ?? 1000 });
+    const seed = h('input', { type: 'number', min: 0, step: 1, value: spec.seed ?? 2026 });
+    const pref = h('input', { type: 'text', value: spec.prob_prefix ?? '', placeholder: 'e.g. p_' });
+    const ord = h('input', { type: 'text', value: asArr(spec.ordered).join(', '), placeholder: 'class order, comma-separated' });
+    const wt = sel([['linear', 'linear'], ['quadratic', 'quadratic']], spec.weights ?? 'linear');
+    const cm = sel([['', 'none'], ['overall_agreement', 'overall agreement'], ['ppa', 'PPA'], ['npa', 'NPA'], ['ppv', 'PPV'], ['npv', 'NPV'], ['indeterminate_rate', 'indeterminate rate (upper)']], spec.criterion_measure ?? '');
+    const cb = h('input', { type: 'number', min: 0.01, max: 0.999, step: 0.01, value: spec.criterion_min ?? 0.9 });
+    const cmode = sel([['all', 'all samples'], ['called', 'called samples']], spec.criterion_mode ?? 'all');
+    const one = h('input', { type: 'checkbox' }); one.checked = !!spec.criterion_one_sided;
+    const rex = sel([['category', 'a category'], ['exclude', 'left out']], spec.repro_indeterminate ?? 'category');
+    const apply = h('button', { class: 'sl-btn', type: 'button', text: 'Apply' });
+    const txt = (v) => (v.value.trim() === '' ? undefined : v.value.trim());
+    apply.addEventListener('click', () => {
+      const ordered = ord.value.trim() ? ord.value.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+      rerun({ indeterminate: txt(ind), missing_is_indeterminate: miss.checked || undefined, conf_level: Number(conf.value), ci_method: meth.value, n_boot: Number(nb.value), seed: Number(seed.value), prob_prefix: txt(pref), ordered, weights: wt.value,
+        criterion_measure: cm.value || undefined, criterion_min: cm.value ? Number(cb.value) : undefined, criterion_mode: cmode.value, criterion_one_sided: one.checked || undefined, repro_indeterminate: rex.value }, { keepView: true });
+    });
+    return K.node('Options', [
+      h('div', { class: 'cp-bar-row' }, field('Indeterminate label', ind), field('blank call is indeterminate', miss), field('Confidence', conf), field('Interval', meth), field('Bootstrap resamples', nb), field('Seed', seed)),
+      h('div', { class: 'cp-bar-row' }, field('Probability prefix', pref), field('Ordered classes', ord), field('Weights', wt), field('Reproducibility: indeterminate is', rex)),
+      h('div', { class: 'cp-bar-row' }, field('Acceptance criterion', cm), field('bound', cb), field('on', cmode), field('one-sided', one), apply),
+    ], { collapsed: !optsOpen });
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', { class: 'cp-roles' }, 'Truth: ', h('b', null, sc.truth), ' Call: ', h('b', null, sc.call), spec.sample ? [' Sample: ', h('b', null, spec.sample)] : null, spec.run ? [' Run: ', h('b', null, spec.run)] : null);
+    const line1 = h('div', { class: 'cp-bar-row' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    if (sc.n_missing_truth || sc.n_missing_call) line1.append(h('span', { class: 'sl-muted', text: `${sc.n_missing_truth + sc.n_missing_call} rows without a truth or a call left out` }));
+    const line2 = h('div', { class: 'cp-bar-row' }, selToolbar);
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Does this meet the acceptance criterion, and where do the discordant samples cluster?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'cp-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'truth', label: 'Truth (reference)' }, { key: 'call', label: 'Call' }, { key: 'sample', label: 'Sample id' }, { key: 'run', label: 'Run, site or operator' }, { key: 'probabilities', label: 'Probabilities (one per class)', multiple: true }],
+      values: { truth: spec.truth ? [spec.truth] : [], call: spec.call ? [spec.call] : [], sample: spec.sample ? [spec.sample] : [], run: spec.run ? [spec.run] : [], probabilities: asArr(spec.probabilities) },
+      onOk: (v) => {
+        if (!v.truth[0] || !v.call[0]) { notice = 'Choose a Truth column and a Call column.'; draw(false, false); return; }
+        launchOpen = false; K.select.clear();
+        rerun({ truth: v.truth[0], call: v.call[0], sample: v.sample[0], run: v.run[0], probabilities: v.probabilities.length ? v.probabilities : undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- spec, context, notes ----------
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && !(Array.isArray(s[k]) && !s[k].length)) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const pushSpec = () => serverArgs(spec);
+  function numbersFor(sc) {
+    const n = { n: sc.n, overall_agreement: sc.all.overall.estimate, kappa: sc.all.kappa.kappa, balanced_accuracy: sc.all.balanced_accuracy };
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const v = sc.all, p = v.overall, parts = [`Classification performance of ${sc.call} against ${sc.truth}: ${sc.n} rows, ${asArr(sc.classes).length} classes.`,
+      `Overall agreement ${p.x}/${p.n} = ${sg(p.estimate, 3)} (${mname()} ${sg(lo(p), 3)} to ${sg(hi(p), 3)}), kappa ${sg(v.kappa.kappa, 3)}.`];
+    if (sc.called) parts.push(`Called samples only (${sc.called.n} of ${sc.n}): agreement ${sc.called.overall.x}/${sc.called.overall.n} = ${sg(sc.called.overall.estimate, 3)}.`);
+    if (sc.criterion) parts.push(`Criterion ${sc.criterion.measure}: ${sc.criterion.all_pass ? 'all rows pass' : 'at least one row fails'}.`);
+    if (sc.reproducibility && sc.reproducibility.n_replicated) parts.push(`${sc.reproducibility.n_discordant} of ${sc.reproducibility.n_replicated} replicated samples are discordant.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} rows selected.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) { clearTimeout(pushTimer); if (!last) return; const ps = pushSpec(), nums = numbersFor(last), note = noteText(last); window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note }; ctx?.pushContext(ps, nums, changed, note); }
+  const schedulePush = (changed = true) => { clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(changed), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    const fl = K.filter.toToolArg(fstate); if (fl) next.filter = fl; else delete next.filter;
+    ctx?.status('Calling classification_performance on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) K.select.clear();
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- report ----------
+  function report(sc) {
+    const kids = [], cls = asArr(sc.classes);
+    kids.push(confusionNode(sc));
+    const both = !!sc.called;
+    kids.push(agreementNode(sc, sc.all, both ? 'Agreement: All Samples (indeterminate counts as not agreeing)' : 'Agreement', false));
+    if (both) kids.push(agreementNode(sc, sc.called, `Agreement: Called Samples Only (${sc.called.n} of ${sc.all.n}; indeterminate removed)`, true));
+    kids.push(classNode(sc, sc.all, both ? 'Per-Class Rates: All Samples' : 'Per-Class Rates', false));
+    if (both) kids.push(classNode(sc, sc.called, 'Per-Class Rates: Called Samples Only', true));
+    if (sc.indeterminate_rates) kids.push(indeterminateNode(sc));
+    if (sc.auc) kids.push(aucNode(sc));
+    if (sc.criterion) kids.push(criterionNode(sc));
+    if (sc.by_run) kids.push(runNode(sc));
+    if (sc.reproducibility) kids.push(reproNode(sc));
+    kids.push(sampleSizeNode(sc));
+    kids.push(h('div', { class: 'cp-note', text: 'Sources: Wilson 1927 and Clopper and Pearson 1934 intervals; Cohen 1960 and 1968 kappa with the standard errors of Fleiss, Cohen and Everitt 1969; Fleiss 1971; Hand and Till 2001; DeLong, DeLong and Clarke-Pearson 1988. These estimates describe the samples given (repeated rows of one sample are not independent, so binomial intervals on rows are optimistic when samples are measured more than once); a research and assay-development tool, not a claim of clinical validity or of compliance with any guideline.' }));
+    return K.node(`Classification Performance: ${sc.call} against ${sc.truth}`, kids);
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'cp-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'cp-notice', text: notice })] : []), optionsBox(sc),
+      h('div', { class: 'cp-layout' }, sidePanel(), h('div', { class: 'cp-report' }, report(sc))));
+    K.select.apply(root); markCells();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Classification Performance · agreement ${f4(sc.all.overall.estimate)} · n ${sc.n}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'cp-notice', text: sc.error })); ctx?.status('Classification Performance: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved spec, filter and selection
+      if (sc._spec) spec = { ...sc._spec };
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    cellIds: (a, b) => idsOf(a, b), cells: () => cells.length };
+  ctx = await K.connect({
+    toolName: 'classification_performance',
+    onInput: () => ctx?.status('Running classification_performance…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+{
+  "id": "bland-altman-1986-pefr",
+  "section": "reference-classics",
+  "title": "Bland and Altman (1986): agreement of the Wright and mini Wright peak flow meters (PEFR, 17 subjects)",
+  "citation": {
+    "authors": "Bland JM, Altman DG",
+    "title": "Statistical methods for assessing agreement between two methods of clinical measurement",
+    "journal_or_publisher": "Lancet",
+    "year": 1986,
+    "volume_pages": "i: 307-310",
+    "doi": null,
+    "pmid": null,
+    "verified_from": "Authors' reprint at https://www-users.york.ac.uk/~mb55/meas/ba.pdf (title, authors and '(Lancet, 1986; i: 307-310)' printed on page 1), read 2026-11-12",
+    "unverified_fields": [
+      "doi",
+      "pmid (not looked up; not needed to identify the reprint)"
+    ]
+  },
+  "license": {
+    "status": "Lancet copyright; the authors' reprint is hosted on Martin Bland's University of York pages with no stated reuse terms",
+    "where_stated": "https://www-users.york.ac.uk/~mb55/meas/meas.htm lists the paper as '(Full text.)' with no permission or copyright text",
+    "redistribution": false
+  },
+  "data": {
+    "url": "https://www-users.york.ac.uk/~mb55/meas/ba.pdf",
+    "retrieved": "2026-11-12",
+    "raw_file": "ba.pdf",
+    "sha256": "79695cfcf1468719845c7aa89d6ab04c82135d104c24f4fbd44645fe4f1d4286",
+    "bytes": 215192,
+    "committed": false,
+    "fetch_script": "fetch.mjs (then curate.mjs writes table.csv; both raw/ and table.csv are listed in this folder's .gitignore)"
+  },
+  "analysis": {
+    "method": "Bland-Altman agreement: mean difference, SD of differences, limits of agreement with confidence intervals; Pearson correlation",
+    "tool": "matched_pairs (options bland_altman), y1 = mini1, y2 = wright1, so the difference is large meter minus mini meter as in the paper",
+    "description": "First reading of each meter for 17 subjects (the paper uses the second readings only for repeatability).",
+    "curation_decisions": [
+      "Only the first reading of each meter is analyzed, as the paper states.",
+      "Difference = Wright (large) minus mini Wright, as the paper defines it; Stemleaf's difference is Y2 - Y1, so Y1 = mini1 and Y2 = wright1.",
+      "No subject is excluded."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "a44ce8e646ba0513b00b592ac2dc521d5a8df83550b86aa05a337124fcdb11b7"
+  },
+  "published_values": [
+    {
+      "key": "bias",
+      "label": "Mean difference (large minus mini), l/min",
+      "printed": "-2.1",
+      "value": -2.1,
+      "location": "p. 4 of the reprint, 'Measuring agreement'",
+      "quote": "the mean difference (large meter minus small meter) is -2.1 l/min"
+    },
+    {
+      "key": "sd_diff",
+      "label": "SD of the differences, l/min",
+      "printed": "38.8",
+      "value": 38.8,
+      "location": "p. 4",
+      "quote": "and s is 38.8 l/min"
+    },
+    {
+      "key": "se_bias",
+      "label": "Standard error of the mean difference",
+      "printed": "9.4",
+      "value": 9.4,
+      "location": "p. 5, 'Precision of estimated limits of agreement'",
+      "quote": "The standard error of d is thus 9.4"
+    },
+    {
+      "key": "bias_lower",
+      "label": "95% CI of the bias, lower",
+      "printed": "-22.0",
+      "value": -22,
+      "location": "p. 5",
+      "quote": "giving -22.0 to 17.8 l/min"
+    },
+    {
+      "key": "bias_upper",
+      "label": "95% CI of the bias, upper",
+      "printed": "17.8",
+      "value": 17.8,
+      "location": "p. 5",
+      "quote": "giving -22.0 to 17.8 l/min"
+    },
+    {
+      "key": "loa_lower",
+      "label": "Lower limit of agreement (d - 2s)",
+      "printed": "-79.7",
+      "value": -79.7,
+      "location": "p. 4",
+      "quote": "d - 2s = -2.1 - (2 x 38.8) = -79.7 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "loa_upper",
+      "label": "Upper limit of agreement (d + 2s)",
+      "printed": "75.5",
+      "value": 75.5,
+      "location": "p. 4 (the reprint's equation line shows '-75.5', a sign slip: -2.1 + 77.6 = 75.5 and the next sentence says 76 l/min above)",
+      "quote": "the mini meter may be 80 l/min below or 76 l/min above",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "se_loa",
+      "label": "Standard error of a limit, approximately sqrt(3 s^2 / n)",
+      "printed": "16.3",
+      "value": 16.3,
+      "location": "p. 5",
+      "quote": "The standard error of the limit d - 2s is 16.3 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "loa_lower_lo",
+      "label": "95% CI of the lower limit, lower",
+      "printed": "-114.3",
+      "value": -114.3,
+      "location": "p. 5",
+      "quote": "giving -114.3 to -45.1 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "loa_lower_hi",
+      "label": "95% CI of the lower limit, upper",
+      "printed": "-45.1",
+      "value": -45.1,
+      "location": "p. 5",
+      "quote": "giving -114.3 to -45.1 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "loa_upper_lo",
+      "label": "95% CI of the upper limit, lower",
+      "printed": "40.9",
+      "value": 40.9,
+      "location": "p. 5",
+      "quote": "the 95% confidence interval is 40.9 to 110.1 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "loa_upper_hi",
+      "label": "95% CI of the upper limit, upper",
+      "printed": "110.1",
+      "value": 110.1,
+      "location": "p. 5",
+      "quote": "the 95% confidence interval is 40.9 to 110.1 l/min",
+      "alt_run": "limits at 2 SD"
+    },
+    {
+      "key": "r",
+      "label": "Pearson correlation of the two meters",
+      "printed": "0.94",
+      "value": 0.94,
+      "location": "p. 2, 'Inappropriate use of correlation coefficient'",
+      "quote": "For the data in fig 1, r = 0.94 (p < 0.001)"
+    }
+  ],
+  "convention": "The paper's limits of agreement are d +/- 2s (it notes 1.96s is more precise). Stemleaf's Bland-Altman limits are d +/- 1.96s by default and, since 2026-11-12, have a limit_multiplier option (1.96 or 2, any value from 1 to 3); the run \"limits at 2 SD\" applies it, and the confidence limits of each limit follow the multiplier. The primary run stays at the default, so the first-run numbers remain in this file.",
+  "verdict_note": "Not reproduced, 6 of 13 values match, the same 6 as in the first run. The bias, its SD, standard error and 95% interval, and r match. With the 2 SD option the limits come to -79.6 and 75.4 against -79.7 and 75.5 printed: the paper rounded d and s before computing d +/- 2s (-2.1 - 77.6 = -79.7), and under rule 9 a value matches only when Stemleaf rounded to the printed precision equals it. The standard error of a limit gets further from the printed value (16.6 with multiplier 2 against 16.3; 16.4 at 1.96) because the paper uses the approximation sqrt(3 s^2 / n) and Stemleaf uses the 1999 formula sqrt(s^2 / n + z^2 s^2 / (2 (n - 1))), which is not an option. The limit intervals follow (-114.9 to -44.4 against -114.3 to -45.1; 40.2 to 110.6 against 40.9 to 110.1). These are conventions of the 1986 paper, not errors.",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 6,
+    "published_values": 13,
+    "note": "First run, before the limits multiplier existed (fixed at 1.96): 6 of 13 matched; the limits (-78.1 and 73.9), their standard error (16.4) and their intervals did not."
+  }
+}

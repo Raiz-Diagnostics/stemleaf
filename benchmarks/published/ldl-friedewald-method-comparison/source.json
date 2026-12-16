@@ -1,0 +1,397 @@
+{
+  "id": "ldl-friedewald-method-comparison",
+  "section": "published",
+  "title": "Passing-Bablok regression and percentage bias of calculated (Friedewald, Martin-Hopkins) versus measured LDL cholesterol",
+  "citation": {
+    "authors": "Dintshi M, Kone N, Khoza S",
+    "title": "Comparison of measured LDL cholesterol with calculated LDL-cholesterol using the Friedewald and Martin-Hopkins formulae in diabetic adults at Charlotte Maxeke Johannesburg Academic Hospital/NHLS Laboratory",
+    "journal": "PLoS One",
+    "year": 2022,
+    "volume_pages": "17(12): e0277981",
+    "doi": "10.1371/journal.pone.0277981",
+    "pmid": "36516155",
+    "pmcid": "PMC9749991",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC9749991"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC9749991), linking https://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Dataset (XLSX), sheet \"Filtered Data\": age, gender, total cholesterol, triglycerides, HDL and measured LDL (mmol/L and mg/dL) and the authors' calculated Friedewald and Martin-Hopkins LDL",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0277981.s002",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0277981.s002.xlsx",
+    "sha256": "6d789d1fd1addd7538af45339b65f6d653e2c70e2cad82be9f4e1ae4d0546634",
+    "bytes": 8889406,
+    "committed": false,
+    "fetch_script": "fetch.mjs",
+    "not_committed_reason": "The raw workbook is 8.9 MB (formatted empty rows), above the ~5 MB limit for committed raw files. The license allows redistribution, so the curated table.csv (1301 rows) is committed and run.mjs does not need the raw file.",
+    "human_data": "Laboratory results deposited by the authors; age and gender only, no identifiers"
+  },
+  "analysis": {
+    "method_in_paper": "Passing-Bablok regression of calculated on measured LDL-C; Bland-Altman mean percentage bias with 95% CI; MedCalc 19.8; 54 of 1301 results excluded as outliers by \"the Tukey test\"",
+    "tool": "matched_pairs (passing_bablok; ba_percent = differences as a percentage of the pair mean)",
+    "curation_decisions": [
+      "Units mmol/L; calculated LDL taken from the authors' columns (Friedewald SI, Martin SI).",
+      "Primary reading: all complete deposited rows (1301), because the variable the paper's Tukey outlier test was applied to is not stated and the deposit does not mark the 54 excluded results. The paper's N (1247, 898, 349) is compared as a check of this.",
+      "Reading named in advance and reported but not used for the verdict: Tukey fences (1.5 IQR) on triglycerides.",
+      "Passing-Bablok: y = calculated, x = measured (Y1 = measured, Y2 = calculated in Stemleaf). Percentage bias: (measured - calculated) / mean x 100, so that the published positive bias is positive (Y1 = calculated, Y2 = measured).",
+      "Triglyceride groups: < 1.7 and >= 1.7 mmol/L, as in Table 3.",
+      "Correlation coefficients of Table 3 are not compared: the text calls them Spearman coefficients and matched_pairs reports Pearson. The overall r = 0.952 is compared (printed with a Fisher-type CI next to the regression)."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "69a4f7dd2e73aa57c1fef997fcf168c4e75b9787c67682d17637b9909cc658e5"
+  },
+  "published_values": [
+    {
+      "key": "n",
+      "run": "Friedewald overall PB",
+      "label": "N analyzed",
+      "printed": "1247",
+      "value": 1247,
+      "location": "Abstract and Statistical analysis",
+      "quote": "54 results were excluded from the 1301 original sample size",
+      "reading_runs": [
+        "Friedewald overall PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_intercept",
+      "run": "Friedewald overall PB",
+      "label": "PB intercept, Friedewald vs measured, all",
+      "printed": "-0.201",
+      "value": -0.201,
+      "location": "Results, before Fig 1",
+      "quote": "y = -0.201 + 0.966x (r = 0.952",
+      "reading_runs": [
+        "Friedewald overall PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_slope",
+      "run": "Friedewald overall PB",
+      "label": "PB slope, Friedewald vs measured, all",
+      "printed": "0.966",
+      "value": 0.966,
+      "location": "Results, before Fig 1",
+      "quote": "y = -0.201 + 0.966x (r = 0.952",
+      "reading_runs": [
+        "Friedewald overall PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "r",
+      "run": "Friedewald overall PB",
+      "label": "correlation r, all",
+      "printed": "0.952",
+      "value": 0.952,
+      "location": "Results, before Fig 1",
+      "quote": "y = -0.201 + 0.966x (r = 0.952",
+      "reading_runs": [
+        "Friedewald overall PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Friedewald overall bias",
+      "label": "mean % bias, Friedewald, all",
+      "printed": "14.9",
+      "value": 14.9,
+      "location": "Abstract",
+      "quote": "Friedewald formula and the Martin-Hopkins formula had 14.9% and 10.9%",
+      "reading_runs": [
+        "Friedewald overall bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Martin overall bias",
+      "label": "mean % bias, Martin-Hopkins, all",
+      "printed": "10.9",
+      "value": 10.9,
+      "location": "Abstract",
+      "quote": "Friedewald formula and the Martin-Hopkins formula had 14.9% and 10.9%",
+      "reading_runs": [
+        "Martin overall bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "n",
+      "run": "Friedewald TG < 1.7 PB",
+      "label": "N, TG < 1.7",
+      "printed": "898",
+      "value": 898,
+      "location": "Table 3",
+      "quote": "TG <1.7 mmol/L (N = 898)",
+      "reading_runs": [
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_intercept",
+      "run": "Friedewald TG < 1.7 PB",
+      "label": "PB intercept, Friedewald, TG < 1.7",
+      "printed": "-0.161",
+      "value": -0.161,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.161 + 0.965 x",
+      "reading_runs": [
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_slope",
+      "run": "Friedewald TG < 1.7 PB",
+      "label": "PB slope, Friedewald, TG < 1.7",
+      "printed": "0.965",
+      "value": 0.965,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.161 + 0.965 x",
+      "reading_runs": [
+        "Friedewald TG < 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Friedewald TG < 1.7 bias",
+      "label": "mean % bias, Friedewald, TG < 1.7",
+      "printed": "12.3",
+      "value": 12.3,
+      "location": "Table 3",
+      "quote": "Mean bias (95% Confidence interval) ... 12.3% (11.5–13)",
+      "reading_runs": [
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_lo",
+      "run": "Friedewald TG < 1.7 bias",
+      "label": "lower 95%",
+      "printed": "11.5",
+      "value": 11.5,
+      "location": "Table 3",
+      "quote": "12.3% (11.5–13)",
+      "reading_runs": [
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_hi",
+      "run": "Friedewald TG < 1.7 bias",
+      "label": "upper 95%",
+      "printed": "13",
+      "value": 13,
+      "location": "Table 3",
+      "quote": "12.3% (11.5–13)",
+      "reading_runs": [
+        "Friedewald TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_intercept",
+      "run": "Martin TG < 1.7 PB",
+      "label": "PB intercept, Martin-Hopkins, TG < 1.7",
+      "printed": "-0.148",
+      "value": -0.148,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.148 + 0.957 x",
+      "reading_runs": [
+        "Martin TG < 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_slope",
+      "run": "Martin TG < 1.7 PB",
+      "label": "PB slope, Martin-Hopkins, TG < 1.7",
+      "printed": "0.957",
+      "value": 0.957,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.148 + 0.957 x",
+      "reading_runs": [
+        "Martin TG < 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Martin TG < 1.7 bias",
+      "label": "mean % bias, Martin-Hopkins, TG < 1.7",
+      "printed": "12.6",
+      "value": 12.6,
+      "location": "Table 3",
+      "quote": "Mean bias (95% Confidence interval) ... 12.6% (11.9–13.3)",
+      "reading_runs": [
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_lo",
+      "run": "Martin TG < 1.7 bias",
+      "label": "lower 95%",
+      "printed": "11.9",
+      "value": 11.9,
+      "location": "Table 3",
+      "quote": "12.6% (11.9–13.3)",
+      "reading_runs": [
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_hi",
+      "run": "Martin TG < 1.7 bias",
+      "label": "upper 95%",
+      "printed": "13.3",
+      "value": 13.3,
+      "location": "Table 3",
+      "quote": "12.6% (11.9–13.3)",
+      "reading_runs": [
+        "Martin TG < 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "n",
+      "run": "Friedewald TG >= 1.7 PB",
+      "label": "N, TG >= 1.7",
+      "printed": "349",
+      "value": 349,
+      "location": "Table 3",
+      "quote": "TG ≥1.7 mmol/L (N = 349)",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_intercept",
+      "run": "Friedewald TG >= 1.7 PB",
+      "label": "PB intercept, Friedewald, TG >= 1.7",
+      "printed": "-0.448",
+      "value": -0.448,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.448 + 1.012 x",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_slope",
+      "run": "Friedewald TG >= 1.7 PB",
+      "label": "PB slope, Friedewald, TG >= 1.7",
+      "printed": "1.012",
+      "value": 1.012,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = -0.448 + 1.012 x",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Friedewald TG >= 1.7 bias",
+      "label": "mean % bias, Friedewald, TG >= 1.7",
+      "printed": "21.8",
+      "value": 21.8,
+      "location": "Table 3",
+      "quote": "Mean bias (95% Confidence interval) ... 21.8% (19.9–23.8)",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_lo",
+      "run": "Friedewald TG >= 1.7 bias",
+      "label": "lower 95%",
+      "printed": "19.9",
+      "value": 19.9,
+      "location": "Table 3",
+      "quote": "21.8% (19.9–23.8)",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_hi",
+      "run": "Friedewald TG >= 1.7 bias",
+      "label": "upper 95%",
+      "printed": "23.8",
+      "value": 23.8,
+      "location": "Table 3",
+      "quote": "21.8% (19.9–23.8)",
+      "reading_runs": [
+        "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_intercept",
+      "run": "Martin TG >= 1.7 PB",
+      "label": "PB intercept, Martin-Hopkins, TG >= 1.7",
+      "printed": "0.071",
+      "value": 0.071,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = 0.071 + 0.920 x",
+      "reading_runs": [
+        "Martin TG >= 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pb_slope",
+      "run": "Martin TG >= 1.7 PB",
+      "label": "PB slope, Martin-Hopkins, TG >= 1.7",
+      "printed": "0.920",
+      "value": 0.92,
+      "location": "Table 3",
+      "quote": "Regression equation ... y = 0.071 + 0.920 x",
+      "reading_runs": [
+        "Martin TG >= 1.7 PB | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias",
+      "run": "Martin TG >= 1.7 bias",
+      "label": "mean % bias, Martin-Hopkins, TG >= 1.7",
+      "printed": "4.2",
+      "value": 4.2,
+      "location": "Table 3",
+      "quote": "Mean bias (95% Confidence interval) ... 4.2% (3.0–5.5)",
+      "reading_runs": [
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_lo",
+      "run": "Martin TG >= 1.7 bias",
+      "label": "lower 95%",
+      "printed": "3.0",
+      "value": 3,
+      "location": "Table 3",
+      "quote": "4.2% (3.0–5.5)",
+      "reading_runs": [
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    },
+    {
+      "key": "pct_bias_hi",
+      "run": "Martin TG >= 1.7 bias",
+      "label": "upper 95%",
+      "printed": "5.5",
+      "value": 5.5,
+      "location": "Table 3",
+      "quote": "4.2% (3.0–5.5)",
+      "reading_runs": [
+        "Martin TG >= 1.7 bias | reading: Tukey fences on TG"
+      ]
+    }
+  ],
+  "convention": null,
+  "verdict_note": "Not reproduced, 3 of 28 values match (the same 3 as in the first run). The deposit has all 1301 results; the paper excluded 54 by \"the Tukey test\" on an unnamed variable, and the deposit does not mark them, so the analyzed rows cannot be rebuilt (N 1301 against 1247; the reading named in advance, Tukey fences on triglycerides, removes 78, not 54). Values are close: for TG < 1.7 the Friedewald Passing-Bablok intercept and slope match (-0.161, 0.965); the other values differ, from 0.001 (Martin-Hopkins slope, TG < 1.7) up to 2.6 percentage points (Friedewald bias, TG >= 1.7). Since 2026-11-12 the overall Passing-Bablok fit runs (limit raised from 1000 to 3000 pairs): on all 1301 rows the Friedewald line is -0.196 + 0.963x against -0.201 + 0.966x printed (not equal at the printed precision); on the 1223 rows left by the Tukey-fence reading it is -0.18 + 0.960x. The paper's 1247-row subset still cannot be rebuilt.",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 3,
+    "published_values": 28,
+    "note": "First run, before the Passing-Bablok limit was raised: 3 of 28 matched; the overall Passing-Bablok fit (n = 1301) was refused with a message (limit 1000 pairs), so its intercept, slope and correlation were empty."
+  }
+}

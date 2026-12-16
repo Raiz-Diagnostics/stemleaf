@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design of Experiments</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.dx .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.dx .sl-fit) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.dx .sl-fit-ci) { fill: none; stroke: #d0021b; stroke-width: 1; stroke-dasharray: 4 3; }
+:where(.dx .sl-band) { fill: rgba(208, 2, 27, .12); stroke: none; }
+:where(.dx .sl-axis line) { stroke: #444; }
+:where(.dx .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.dx .sl-axis-label) { font-size: 12px; }
+:where(.dx .dx-frame) { fill: none; stroke: #b9b9b9; }
+:where(.dx .dx-zero) { stroke: #777; stroke-width: 1; fill: none; }
+:where(.dx .dx-lbl) { font-size: 11px; fill: #222; }
+:where(.dx .dx-cur) { stroke: #d0021b; stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+:where(.dx .dx-curtxt) { fill: #d0021b; font-size: 11px; }
+:where(.dx .dx-ref) { stroke: #3b6fd4; stroke-width: 1.2; stroke-dasharray: 5 3; fill: none; }
+.dx-plot { max-width: 100%; height: auto; display: block; }
+.dx-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.dx-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.dx-bar .sl-toolbar { margin: 0; }
+.dx-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.dx-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.dx-cap { font-size: 11px; color: #333; margin: 2px 0 4px; }
+.dx-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.dx-side { flex: 0 0 220px; max-width: 280px; }
+.dx-report { flex: 1 1 520px; min-width: 0; }
+.dx-tabs { display: flex; gap: 0; margin: 2px 0 6px; border-bottom: 1px solid #9a9a9a; }
+.dx-tab { padding: 3px 14px; border: 1px solid #b9b9b9; border-bottom: 0; background: #ececec; font-size: 12px; cursor: pointer; margin-right: 2px; font-family: inherit; }
+.dx-tab.on { background: #fff; font-weight: 600; position: relative; top: 1px; }
+.dx-launch { border: 1px solid #b9b9b9; background: #f4f4f4; padding: 6px 8px; margin: 4px 0 8px; font-size: 12px; }
+.dx-launch h4 { margin: 6px 0 3px; font-size: 12px; font-weight: 600; }
+.dx-launch h4:first-child { margin-top: 0; }
+.dx-grid { border-collapse: collapse; }
+.dx-grid th { font-weight: 600; text-align: left; padding: 1px 6px 1px 0; font-size: 11px; color: #333; }
+.dx-grid td { padding: 1px 4px 1px 0; }
+.dx-launch input[type=text], .dx-launch input[type=number], .dx-launch select { font: inherit; font-size: 12px; padding: 1px 3px; box-sizing: border-box; }
+.dx-launch input.nm { width: 110px; } .dx-launch input.nn { width: 64px; } .dx-launch input.lv { width: 190px; }
+.dx-x { border: 0; background: transparent; color: #8a0013; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+.dx-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0; }
+.dx-opts label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.dx-readout { font-weight: 600; margin-left: 4px; }
+.dx-pick { display: flex; flex-wrap: wrap; gap: 2px 12px; max-height: 120px; overflow: auto; border: 1px solid #b9b9b9; background: #fff; padding: 2px 6px; }
+.dx-pick label { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.dx-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; align-items: center; }
+.dx-heat td, .dx-heat th { padding: 0; }
+.dx-heat table { border-collapse: collapse; font-size: 10px; }
+.dx-heat td.c { width: 24px; height: 20px; text-align: center; border: 1px solid #e6e6e6; font-size: 9px; color: #222; }
+.dx-heat th.r { text-align: right; padding-right: 4px; font-weight: 400; white-space: nowrap; font-size: 11px; }
+.dx-heat th.col { height: 74px; vertical-align: bottom; font-weight: 400; font-size: 11px; }
+.dx-heat th.col div { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; }
+.dx-legend { display: inline-block; width: 160px; height: 10px; vertical-align: middle; margin: 0 4px; border: 1px solid #aaa; background: linear-gradient(90deg, rgb(68,114,214), #fff, rgb(214,72,88)); }
+.dx-pw { display: inline-block; height: 9px; background: #2f6189; vertical-align: middle; margin-right: 5px; }
+.dx-sel { stroke: #000 !important; stroke-width: 2.2 !important; }
+tr.dx-sel td { background: #fff3b0; }
+.dx-dim { opacity: .35; }
+[data-term] { cursor: pointer; }
+/* options menus */
+.dx-has-menu > .sl-node-head { position: relative; }
+.dx-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 210px; font-size: 12px; }
+.dx-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.dx-mi:hover { background: #cdebfa; }
+.dx-ck { width: 14px; text-align: center; flex: none; }
+.dx-sep { height: 1px; background: #ccc; margin: 3px 0; }
+/* prediction explorer */
+.dx-prof { overflow-x: auto; }
+.dx-pgrid { display: grid; gap: 0; align-items: stretch; }
+.dx-pcell { border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; min-width: 0; }
+.dx-pcell svg { display: block; touch-action: none; cursor: ew-resize; }
+.dx-phead { font-size: 11px; font-weight: 600; text-align: center; padding: 2px 0; background: #ececec; border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dx-ylab { font-size: 12px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: #f7f7f7; border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; }
+.dx-ylab b { font-weight: 600; }
+.dx-ylab .dx-pv { color: #d0021b; font-variant-numeric: tabular-nums; }
+.dx-goals input[type=number] { width: 62px; font: inherit; }
+.dx-goals select { font: inherit; }
+.dx-eq { margin: 2px 0 6px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+</style>
+</head>
+<body>
+<div class="sl-report dx">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  const results = {};         // last good structuredContent per mode
+  let tab = 'design';         // the mode on show
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let notice = '';
+  let busy = false;
+  let axStates = {};
+  let fstate = { items: [] }; // Data Filter state
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  let lp = null;              // design launch state
+  let ap = null;              // analyze / evaluate launch state
+  let launchOpen = true;
+  const selTerms = new Set();
+  const prof = { set: {}, panels: [], rows: [], dlab: null };
+  const selToolbar = K.select.toolbar();
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'mode', 'factors', 'responses', 'design', 'fraction', 'resolution', 'runs', 'center_points', 'replicates', 'randomize', 'seed', 'blocks', 'ccd_alpha', 'starts', 'model_type', 'terms', 'alpha', 'anticipated', 'fds_samples', 'confidence'];
+  const VIEW_FALSE = ['v_sof', 'v_anova', 'v_est', 'v_eff', 'v_pareto', 'v_half', 'v_res', 'v_prof', 'v_coded', 'v_alias', 'v_cmap', 'v_power', 'v_fds', 'v_amat'];
+  const DESIGN_NAMES = { full: 'Full Factorial', fractional: 'Fractional Factorial', plackett_burman: 'Plackett-Burman', box_behnken: 'Box-Behnken', ccd: 'Central Composite', dsd: 'Definitive Screening', d_optimal: 'Custom D-Optimal' };
+  const FFRES = { '3_1': 3, '4_1': 4, '5_1': 5, '5_2': 3, '6_1': 6, '6_2': 4, '6_3': 3, '7_1': 7, '7_2': 4, '7_3': 4, '7_4': 3, '8_2': 5, '8_3': 4, '8_4': 4, '9_3': 4, '9_4': 4, '9_5': 3, '10_4': 4, '10_5': 4, '10_6': 3, '11_5': 4, '11_6': 4, '11_7': 3 };
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+  // ---------- small helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  const est6 = (v) => (v == null ? '' : (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 1e-4) ? sg(v, 6) : fmt.f6(v)));
+  const note = (t) => h('div', { class: 'dx-note', text: t });
+  const noStop = (el) => { el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; };
+  const btn = (label, onClick, title) => { const b = h('button', { class: 'sl-btn', type: 'button', text: label, title: title || null }); b.addEventListener('click', onClick); return b; };
+  const cur = () => results[tab] || null;
+  const dsInPlay = (sc) => !!sc && sc.mode !== 'design' && !spec.design && !sc.example;
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+  function pushSpec() {
+    const s = {}; for (const k of SERVER_KEYS) if (spec[k] != null && spec[k] !== '') s[k] = spec[k];
+    if (spec.filter) s.filter = spec.filter;
+    for (const k of VIEW_FALSE) if (spec[k] === false) s[k] = false;
+    const view = {};
+    const axes = {}; for (const [k, st] of Object.entries(axStates)) { const a = st.toSpec(); if (a) { for (const q of ['x', 'y']) if (a[q]) a[q] = a[q].map((v) => +v.toPrecision(7)); axes[k] = a; } }
+    if (Object.keys(axes).length) view.axes = axes;
+    if (Object.keys(prof.set).length) { const ps = {}; for (const [k, v] of Object.entries(prof.set)) ps[k] = typeof v === 'number' ? +v.toPrecision(6) : v; view.ps = ps; }
+    if (spec.goals && Object.keys(spec.goals).length) view.goals = spec.goals;
+    const out = { ...s, ...view };
+    for (const k of ['axes', 'goals', 'ps', 'factors']) { if (K.spec.encode(out).length <= 1000) break; delete out[k]; }
+    return out;
+  }
+  function numbersFor(sc) {
+    const n = { n: sc.n }; for (const k of ['rsquare', 'rmse']) if (typeof sc[k] === 'number' && Number.isFinite(sc[k])) n[k] = sc[k];
+    if (sc.d_efficiency != null) n.d_efficiency = sc.d_efficiency;
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || cur(); if (!sc) return '';
+    const sel = K.select.size(); const parts = [];
+    if (sc.mode === 'design') parts.push(`DOE design: ${sc.label}, ${sc.n} runs${sc.resolution_label ? `, resolution ${sc.resolution_label}` : ''}${sc.design_dataset ? `, table ${sc.design_dataset}` : ''}.`);
+    else if (sc.mode === 'evaluate') parts.push(`DOE evaluation: ${sc.n} runs, ${sc.p} parameters, D-efficiency ${sg(sc.d_efficiency, 4)}, G-efficiency ${sg(sc.g_efficiency, 4)}; lowest power ${sg(Math.min(...sc.power.filter((p) => p.power != null).map((p) => p.power)), 3)}.`);
+    else for (const r of sc.reports) { const top = r.pareto.slice(0, 4).map((p) => `${p.term} ${sg(p.estimate, 3)}`).join(', '); parts.push(`DOE analysis of ${r.y} (n ${r.n}): RSquare ${sg(r.summary_of_fit.rsquare, 4)}, RMSE ${sg(r.summary_of_fit.rmse, 4)}. Largest scaled estimates: ${top}.`); }
+    if (selTerms.size) parts.push(`Selected terms: ${[...selTerms].join(', ')}.`);
+    if (sel) parts.push(`${sel} points selected.`);
+    if (sc.mode === 'analyze' && Object.keys(prof.set).length) parts.push(`Explorer settings: ${profFactors(sc).map((f) => `${f.name} ${fmtVal(f, prof.set[f.name])}`).join(', ')}.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total && dsInPlay(sc)) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = cur(); if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), nt = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note: nt };
+    ctx?.pushContext(ps, nums, changed, nt);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+
+  // ---------- run through the server ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa && patch.mode !== 'design' && (patch.mode || tab) !== 'design') next.filter = fa; else delete next.filter;
+    busy = true; ctx?.status('Calling doe on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent; busy = false;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates = {}; delete next.axes; K.select.clear(); selTerms.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+  const flip = (k, dflt = true) => setView(k, !on(k, dflt));
+
+  // ---------- options menus ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items) {
+    const m = h('div', { class: 'dx-menu', role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'dx-sep' })); continue; }
+      const row = h('div', { class: 'dx-mi', role: 'menuitem' }, h('span', { class: 'dx-ck', text: it.checked ? '✓' : '' }), h('span', { text: it.label }));
+      row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'dx-has-menu');
+    const b = h('button', { class: 'dx-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(b, getItems()); });
+    b.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(b); return el;
+  }
+  const mi = (label, checked, onClick) => ({ label, checked, onClick });
+  const SEP = { sep: true };
+  const sectionMenu = (items) => () => [...items.map(([label, key]) => mi(label, on(key), () => flip(key))), SEP, mi('Reset Axes', false, () => { axStates = {}; spec = { ...spec }; delete spec.axes; draw(true, true); })];
+
+  // ---------- plot scaffolding (copied from fit_model's pattern) ----------
+  const axFor = (key) => { if (!axStates[key]) axStates[key] = K.axes.state(spec.axes && spec.axes[key]); return axStates[key]; };
+  function makeScale(ax, axis, values, range, extra = []) {
+    const all = values.concat(extra); const lo = Math.min(...all), hi = Math.max(...all);
+    const dom = ax.get(axis, S.pad([lo, hi > lo ? hi : lo + 1]));
+    const f = S.linear(dom, range); f.tickList = () => K.axes.ticks(ax, axis, dom); return f;
+  }
+  const sized = (svg) => { svg.setAttribute('class', 'sl-svg dx-plot'); svg.removeAttribute('height'); return svg; };
+  function interactivePlot(key, W, H, M, paint) {
+    const ax = axFor(key); const svg = sized(S.create(W, H));
+    const opts = { plot: [M.l, M.t, W - M.r, H - M.b], state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts, ax); K.select.apply(root); applyTermSel();
+      const a = ax.toSpec(); const c = { ...(spec.axes || {}) }; if (a) c[key] = a; else delete c[key];
+      spec = { ...spec, axes: Object.keys(c).length ? c : undefined }; if (!spec.axes) delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.values(axStates).some((s) => s.toSpec());
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts, ax);
+    return svg;
+  }
+  let clipId = 0;
+  const clipTo = (svg, id, M, W, H) => { const defs = S.el('defs'); const cp = S.el('clipPath', { id }); cp.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b })); defs.append(cp); svg.append(defs); };
+  function dot(g, cx, cy, i, tip) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r: 2.8, class: 'sl-pt', 'data-i': i }); const t = S.el('title'); t.textContent = tip; c.append(t); g.append(c);
+  }
+  function scatterPlot(key, W, H, d) {
+    const M = { l: 58, r: 14, t: 10, b: 42 }; const id = `dx-clip-${++clipId}`;
+    return interactivePlot(key, W, H, M, (svg, opts, ax) => {
+      svg.replaceChildren();
+      const sx = makeScale(ax, 'x', d.x, [M.l, W - M.r], []); const sy = makeScale(ax, 'y', d.y, [H - M.b, M.t], []);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'dx-frame' })); clipTo(svg, id, M, W, H);
+      const g = S.el('g', { 'clip-path': `url(#${id})` }); svg.append(g);
+      for (const hl of d.hlines || []) { const yy = sy(hl.v); g.append(S.el('line', { x1: M.l, x2: W - M.r, y1: yy, y2: yy, class: hl.cls })); }
+      d.x.forEach((x, i) => dot(g, sx(x), sy(d.y[i]), d.rows[i], d.tip(i)));
+      S.axisX(svg, sx, H - M.b, { ticks: sx.tickList(), label: d.xlabel }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: d.ylabel });
+      opts.x = { scale: sx, strip: [M.l, H - M.b, W - M.r, H] }; opts.y = { scale: sy, strip: [0, M.t, M.l, H - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: d.xlabel, y: d.ylabel }; opts.points = () => d.x.map((x, i) => ({ i: d.rows[i], x: sx(x), y: sy(d.y[i]) }));
+    });
+  }
+
+  // ---------- linked selection of model terms ----------
+  function applyTermSel() {
+    const any = selTerms.size > 0;
+    for (const el of root.querySelectorAll('[data-term]')) {
+      const s = selTerms.has(el.getAttribute('data-term'));
+      if (el.tagName === 'TR') el.classList.toggle('dx-sel', s); else { el.classList.toggle('dx-sel', s); el.classList.toggle('dx-dim', any && !s); }
+    }
+  }
+  function toggleTerm(t, additive) {
+    if (!additive) { const was = selTerms.has(t) && selTerms.size === 1; selTerms.clear(); if (!was) selTerms.add(t); } else if (selTerms.has(t)) selTerms.delete(t); else selTerms.add(t);
+    applyTermSel(); schedulePush(false);
+  }
+  const termClick = (el, t) => { el.setAttribute('data-term', t); el.addEventListener('click', (ev) => { ev.stopPropagation(); toggleTerm(t, ev.shiftKey || ev.ctrlKey || ev.metaKey); }); return el; };
+
+  // ---------- tables ----------
+  const anovaCols = [
+    { key: 'source', label: 'Source', align: 'text' }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int },
+    { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best }, { key: 'ms', label: 'Mean Square', align: 'num', fmt: fmt.best }];
+  function anovaTable(rows) {
+    const data = rows.map((r, i) => ({ ...r, fshow: i === 0 ? fmt.f4(r.f_ratio) : i === 1 ? 'Prob > F' : fmt.p(rows[0].prob_f) }));
+    const t = K.table({ columns: [...anovaCols, { key: 'fshow', label: 'F Ratio', align: 'num', fmt: (v) => v ?? '' }], rows: data });
+    const trs = t.querySelectorAll('tbody tr'); trs[1]?.lastElementChild?.classList.add('fm-sub'); if (rows[0].prob_f != null && rows[0].prob_f < 0.05) trs[2]?.lastElementChild?.classList.add('sig');
+    return t;
+  }
+  const sofRows = (s) => [['RSquare', fmt.best(s.rsquare)], ['RSquare Adj', fmt.best(s.rsquare_adj)], ['Root Mean Square Error', fmt.best(s.rmse)], ['Mean of Response', fmt.best(s.mean_response)], ['Observations (or Sum Wgts)', fmt.int(s.observations)]];
+  function paramTable(rep) {
+    const t = K.table({ columns: [{ key: 'term', label: 'Term', align: 'text' }, { key: 'estimate', label: 'Estimate', align: 'num', fmt: (v, r) => (r.biased ? '0 [Biased]' : est6(v)) },
+      { key: 'std_error', label: 'Std Error', align: 'num', fmt: (v) => est6(v) }, { key: 't_ratio', label: 't Ratio', align: 'num', fmt: fmt.f2 }, { key: 'prob_t', label: 'Prob>|t|', align: 'p' }], rows: rep.parameter_estimates });
+    [...t.querySelectorAll('tbody tr')].forEach((tr, i) => { if (i > 0) termClick(tr, rep.parameter_estimates[i].term); });
+    return t;
+  }
+  function effectTable(rep) {
+    const t = K.table({ columns: [{ key: 'term', label: 'Source', align: 'text' }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int }, { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best },
+      { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: fmt.f4 }, { key: 'prob_f', label: 'Prob > F', align: 'p' }], rows: rep.effect_tests });
+    [...t.querySelectorAll('tbody tr')].forEach((tr, i) => termClick(tr, rep.effect_tests[i].term));
+    return t;
+  }
+
+  // ---------- Pareto and half-normal plots ----------
+  function paretoPlot(rep) {
+    const items = rep.pareto; const W = 470, rowH = 17, M = { l: 130, r: 64, t: 14, b: 26 }; const H = M.t + M.b + items.length * rowH; const svg = sized(S.create(W, H));
+    const mx = Math.max(...items.map((p) => p.abs), 1e-12) * 1.22; const sx = S.linear([0, mx], [M.l, W - M.r]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: items.length * rowH, class: 'dx-frame' }));
+    items.forEach((p, i) => {
+      const y = M.t + i * rowH; const g = S.el('g'); termClick(g, p.term);
+      const r = S.el('rect', { x: M.l, y: y + 2, width: Math.max(0, sx(p.abs) - M.l), height: rowH - 5, fill: p.estimate >= 0 ? '#2f6189' : '#d55e00', 'fill-opacity': 0.85 });
+      const t1 = S.el('text', { x: M.l - 5, y: y + rowH - 5, 'text-anchor': 'end', class: 'dx-lbl' }); t1.textContent = trunc(p.term, 20);
+      const t2 = S.el('text', { x: sx(p.abs) + 4, y: y + rowH - 5, class: 'dx-lbl' }); t2.textContent = sg(p.estimate, 4);
+      const tt = S.el('title'); tt.textContent = `${p.term}: scaled estimate ${sg(p.estimate, 6)}, cumulative ${p.cum == null ? '' : (p.cum * 100).toFixed(1)}%`; g.append(r, t1, t2, tt); svg.append(g);
+    });
+    if (rep.lenth && rep.lenth.me <= mx) { const x = sx(rep.lenth.me); if (x < W - M.r) { svg.append(S.el('line', { x1: x, x2: x, y1: M.t, y2: M.t + items.length * rowH, class: 'dx-ref' })); const t = S.el('text', { x, y: M.t - 3, 'text-anchor': 'middle', class: 'dx-lbl' }); t.textContent = `ME ${sg(rep.lenth.me, 3)}`; svg.append(t); } }
+    S.axisX(svg, sx, M.t + items.length * rowH, { ticks: S.niceTicks(0, mx, 5), label: 'Absolute scaled estimate (coded units)' });
+    return svg;
+  }
+  function halfNormalPlot(rep) {
+    const pts = rep.half_normal; const W = 440, H = 330, M = { l: 54, r: 16, t: 12, b: 44 }; const svg = sized(S.create(W, H));
+    const mx = Math.max(...pts.map((p) => p.abs), 1e-12) * 1.08; const my = Math.max(...pts.map((p) => p.q)) * 1.08;
+    const sx = S.linear([0, mx], [M.l, W - M.r]), sy = S.linear([0, my], [H - M.b, M.t]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'dx-frame' }));
+    const clip = `dx-clip-${++clipId}`; clipTo(svg, clip, M, W, H); const g = S.el('g', { 'clip-path': `url(#${clip})` }); svg.append(g);
+    const pse = rep.lenth?.pse;
+    if (pse > 0) g.append(S.el('line', { x1: sx(0), y1: sy(0), x2: sx(my * pse), y2: sy(my), class: 'dx-ref' }));
+    if (rep.lenth && rep.lenth.me <= mx) { const x = sx(rep.lenth.me); g.append(S.el('line', { x1: x, x2: x, y1: M.t, y2: H - M.b, class: 'dx-cur' })); const t = S.el('text', { x: x + 3, y: M.t + 11, class: 'dx-curtxt' }); t.textContent = `ME ${sg(rep.lenth.me, 3)}`; svg.append(t); }
+    pts.forEach((p) => {
+      const active = rep.lenth && p.abs > rep.lenth.me; const c = termClick(S.el('circle', { cx: sx(p.abs), cy: sy(p.q), r: 4, fill: active ? '#d0021b' : '#2f6189', 'fill-opacity': 0.85, stroke: '#fff', 'stroke-width': 0.5 }), p.term);
+      const tt = S.el('title'); tt.textContent = `${p.term}: |estimate| ${sg(p.abs, 5)}${p.t_pse != null ? `, t(PSE) ${sg(p.t_pse, 3)}` : ''}`; c.append(tt); svg.append(c);
+      if (active || p.q > my * 0.8) { const t = S.el('text', { x: sx(p.abs) - 6, y: sy(p.q) - 4, 'text-anchor': 'end', class: 'dx-lbl' }); t.textContent = trunc(p.term, 16); svg.append(t); }
+    });
+    S.axisX(svg, sx, H - M.b, { ticks: S.niceTicks(0, mx, 5), label: 'Absolute scaled estimate' }); S.axisY(svg, sy, M.l, { ticks: S.niceTicks(0, my, 5), label: 'Half-normal quantile' });
+    return svg;
+  }
+
+  // ---------- Prediction Explorer ----------
+  const profFactors = (sc) => sc.factors.map((f, i) => ({ ...f, idx: i, kind: f.type }));
+  const fmtVal = (f, v) => (f.type === 'continuous' ? sg((f.low + f.high) / 2 + v * (f.high - f.low) / 2, 4) : f.levels[Math.round(v) - 1] ?? '');
+  const centerSet = (sc) => Object.fromEntries(sc.desirability.center.settings.map((s) => [s.factor, s.coded]));
+  function colRow(sc, set) {
+    const z = sc.factors.map((f) => set[f.name]);
+    return sc.parts.map((ps) => { let v = 1; for (const p of ps) { const s = z[p.f - 1]; v *= p.kind === 'c' ? s : s === p.lev ? 1 : s === p.nlev ? -1 : 0; } return v; });
+  }
+  function evalRep(sc, rep, set) {
+    const x = colRow(sc, set); const m = rep.model; let fit = 0; for (let i = 0; i < x.length; i++) fit += x[i] * m.beta[i];
+    if (m.tcrit == null) return { fit, lo: null, hi: null };
+    let q = 0; for (let i = 0; i < x.length; i++) { if (x[i] === 0) continue; let s = 0; for (let j = 0; j < x.length; j++) s += m.cov[i][j] * x[j]; q += x[i] * s; }
+    const se = Math.sqrt(Math.max(q, 0)); return { fit, lo: fit - m.tcrit * se, hi: fit + m.tcrit * se };
+  }
+  function goalOf(sc, ri) {
+    const base = sc.desirability.responses[ri]; const o = (spec.goals && spec.goals[base.y]) || {};
+    return { y: base.y, goal: o.goal ?? base.goal, lower: o.lower ?? base.lower, upper: o.upper ?? base.upper, target: o.target ?? base.target };
+  }
+  function dval(g, y) {
+    const cl = (v) => Math.min(1, Math.max(0, v)); const { goal, lower: lo, upper: hi, target: t } = g;
+    if (goal === 'minimize') return hi > lo ? cl((hi - y) / (hi - lo)) : 1;
+    if (goal === 'match') { const l = t > lo ? cl((y - lo) / (t - lo)) : 1; const r = hi > t ? cl((hi - y) / (hi - t)) : 1; return y <= t ? l : r; }
+    return hi > lo ? cl((y - lo) / (hi - lo)) : 1;
+  }
+  function overallD(sc, set) {
+    const d = sc.reports.map((rep, ri) => dval(goalOf(sc, ri), evalRep(sc, rep, set).fit));
+    return d.some((v) => v <= 0) ? 0 : Math.pow(d.reduce((a, b) => a * b, 1), 1 / d.length);
+  }
+  const gridOf = (f, n = 41) => (f.type === 'continuous' ? Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1)) : f.levels.map((_, i) => i + 1));
+  function maximizeDesirability() {
+    const sc = cur(); if (!sc || sc.mode !== 'analyze') return; notice = '';
+    const fs = profFactors(sc); const starts = [{ ...prof.set }, centerSet(sc), Object.fromEntries(sc.desirability.optimum.settings.map((s) => [s.factor, s.coded]))];
+    let best = null, bestD = -1;
+    for (const st of starts) {
+      const set = { ...st }; let c = overallD(sc, set);
+      for (let pass = 0; pass < 30; pass++) {
+        let improved = false;
+        fs.forEach((f) => { const grid = gridOf(f, 101); let bv = set[f.name], bd = c; for (const v of grid) { const d = overallD(sc, { ...set, [f.name]: v }); if (d > bd + 1e-12) { bd = d; bv = v; } } if (bv !== set[f.name]) { set[f.name] = bv; c = bd; improved = true; } });
+        if (!improved) break;
+      }
+      if (c > bestD + 1e-12) { bestD = c; best = set; }
+    }
+    prof.set = best; draw(true, true);
+  }
+  function profilerNode(sc) {
+    if (!Object.keys(prof.set).length) prof.set = { ...centerSet(sc), ...(spec.ps || {}) };
+    const reps = sc.reports; const fs = profFactors(sc); const nF = fs.length;
+    const PW = 168, PH = 122, m = { l: 40, r: 8, t: 10, b: 28 };
+    const wrap = h('div', { class: 'dx-prof' });
+    const grid = h('div', { class: 'dx-pgrid', style: { gridTemplateColumns: `128px repeat(${nF}, ${PW}px) 110px` } });
+    prof.panels = []; prof.rows = [];
+    grid.append(h('div', { class: 'dx-phead', text: '' })); for (const f of fs) grid.append(h('div', { class: 'dx-phead', text: f.name, title: f.name })); grid.append(h('div', { class: 'dx-phead', text: 'Desirability' }));
+    const ylimOf = (rep) => {
+      let lo = Infinity, hi = -Infinity; const set0 = prof.set;
+      for (const f of fs) for (const v of gridOf(f, 21)) { const e = evalRep(sc, rep, { ...set0, [f.name]: v }); lo = Math.min(lo, e.lo ?? e.fit, e.fit); hi = Math.max(hi, e.hi ?? e.fit, e.fit); }
+      const pad = (hi - lo) * 0.05 || 1; return [lo - pad, hi + pad];
+    };
+    const setFrom = (f, svg, ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const px = (ev.clientX - r.left) * vb.width / r.width;
+      if (f.type === 'continuous') { const t = (px - m.l) / (PW - m.l - m.r); prof.set[f.name] = Math.min(1, Math.max(-1, -1 + 2 * t)); }
+      else { const L = f.levels.length; const t = (px - m.l) / (PW - m.l - m.r) * L + 0.5; prof.set[f.name] = Math.min(L, Math.max(1, Math.round(t))); }
+    };
+    const xOf = (f, v, sx) => sx(v);
+    function addPanel(cell, paint, f) {
+      const svg = sized(S.create(PW, PH)); svg.style.maxWidth = 'none'; svg.setAttribute('width', PW); cell.append(svg);
+      const entry = { svg, paint, f }; prof.panels.push(entry); let drag = false;
+      svg.addEventListener('pointerdown', (ev) => { drag = true; svg.setPointerCapture(ev.pointerId); setFrom(f, svg, ev); repaintProfiler(false); });
+      svg.addEventListener('pointermove', (ev) => { if (drag) { setFrom(f, svg, ev); repaintProfiler(false); } });
+      const end = () => { if (!drag) return; drag = false; repaintProfiler(true); schedulePush(true); };
+      svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+      paint(svg);
+    }
+    function respPanel(rep, f, row) {
+      return (svg) => {
+        svg.replaceChildren(); const sy = S.linear(row.ylim, [PH - m.b, m.t]);
+        svg.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b, class: 'dx-frame' }));
+        const c = evalRep(sc, rep, prof.set);
+        if (f.type === 'continuous') {
+          const xs = gridOf(f); const ev = xs.map((v) => evalRep(sc, rep, { ...prof.set, [f.name]: v })); const sx = S.linear([-1, 1], [m.l, PW - m.r]);
+          const cid = `dx-pclip-${++clipId}`; const defs = S.el('defs'); const cp = S.el('clipPath', { id: cid }); cp.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b })); defs.append(cp); svg.append(defs);
+          const cg = S.el('g', { 'clip-path': `url(#${cid})` }); svg.append(cg);
+          if (ev[0].lo != null) { S.band(cg, xs, ev.map((e) => e.lo), ev.map((e) => e.hi), sx, sy, 'sl-band'); for (const k of ['lo', 'hi']) S.path(cg, xs, ev.map((e) => e[k]), sx, sy, 'sl-fit-ci'); }
+          S.path(cg, xs, ev.map((e) => e.fit), sx, sy, 'sl-fit');
+          const cx = sx(prof.set[f.name]); svg.append(S.el('line', { x1: cx, x2: cx, y1: m.t, y2: PH - m.b, class: 'dx-cur' })); const cy = sy(c.fit);
+          svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'dx-cur' }));
+          const lowA = f.low, highA = f.high; const tickV = [-1, 0, 1]; const ax = S.el('g', { class: 'sl-axis' }); ax.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: PH - m.b, y2: PH - m.b }));
+          tickV.forEach((v) => { const t = S.el('text', { x: sx(v), y: PH - m.b + 11, 'text-anchor': v < 0 ? 'start' : v > 0 ? 'end' : 'middle' }); t.textContent = sg((lowA + highA) / 2 + v * (highA - lowA) / 2, 4); ax.append(t); }); svg.append(ax);
+          const t = S.el('text', { x: Math.min(PW - m.r - 14, Math.max(m.l + 14, cx)), y: PH - 3, 'text-anchor': 'middle', class: 'dx-curtxt' }); t.textContent = fmtVal(f, prof.set[f.name]); svg.append(t);
+        } else {
+          const L = f.levels.length; const sx = S.linear([0.5, L + 0.5], [m.l, PW - m.r]); const ev = f.levels.map((_, i) => evalRep(sc, rep, { ...prof.set, [f.name]: i + 1 }));
+          svg.append(S.el('polyline', { points: ev.map((e, i) => `${sx(i + 1)},${sy(e.fit)}`).join(' '), fill: 'none', stroke: '#d0021b', 'stroke-width': 1.5 }));
+          ev.forEach((e, i) => {
+            const x = sx(i + 1), sel = Math.round(prof.set[f.name]) === i + 1;
+            if (e.lo != null) svg.append(S.el('line', { x1: x, x2: x, y1: sy(e.lo), y2: sy(e.hi), stroke: '#d0021b', 'stroke-width': 1 }));
+            svg.append(S.el('circle', { cx: x, cy: sy(e.fit), r: sel ? 4.5 : 3, fill: sel ? '#d0021b' : '#fff', stroke: '#d0021b' }));
+            const t = S.el('text', { x, y: PH - m.b + 12, 'text-anchor': 'middle', class: 'dx-lbl', 'font-weight': sel ? 700 : 400 }); t.textContent = trunc(f.levels[i], Math.max(3, Math.floor((PW - m.l - m.r) / L / 6))); svg.append(t);
+          });
+          const cy = sy(c.fit); svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'dx-cur' }));
+        }
+        S.axisY(svg, sy, m.l, { ticks: S.niceTicks(row.ylim[0], row.ylim[1], 3), format: (v) => sg(v, 3) });
+      };
+    }
+    reps.forEach((rep, ri) => {
+      const row = { rep, ri, ylim: ylimOf(rep), lab: null, dpaint: null }; prof.rows.push(row);
+      const lab = h('div', { class: 'dx-ylab' }, h('b', { text: rep.y }), h('span', { class: 'dx-pv', text: '' })); row.lab = lab; grid.append(lab);
+      for (const f of fs) { const cell = h('div', { class: 'dx-pcell' }); grid.append(cell); addPanel(cell, respPanel(rep, f, row), f); }
+      const cell = h('div', { class: 'dx-pcell' }); grid.append(cell);
+      const svg = sized(S.create(110, PH)); svg.style.cursor = 'default'; cell.append(svg);
+      row.dpaint = () => {
+        svg.replaceChildren(); const g2 = goalOf(sc, ri); const mm = { l: 28, r: 6, t: 10, b: 22 }; const span = (g2.upper - g2.lower) || 1; const dom = [g2.lower - 0.15 * span, g2.upper + 0.15 * span];
+        const sx = S.linear(dom, [mm.l, 110 - mm.r]), sy = S.linear([0, 1], [PH - mm.b, mm.t]);
+        svg.append(S.el('rect', { x: mm.l, y: mm.t, width: 110 - mm.l - mm.r, height: PH - mm.t - mm.b, class: 'dx-frame' }));
+        const xs = Array.from({ length: 61 }, (_, i) => dom[0] + (dom[1] - dom[0]) * i / 60); S.path(svg, xs, xs.map((v) => dval(g2, v)), sx, sy, 'sl-fit');
+        const yc = evalRep(sc, rep, prof.set).fit; const cx = sx(Math.min(dom[1], Math.max(dom[0], yc))); svg.append(S.el('line', { x1: cx, x2: cx, y1: mm.t, y2: PH - mm.b, class: 'dx-cur' }));
+        const cy = sy(dval(g2, yc)); svg.append(S.el('line', { x1: mm.l, x2: 110 - mm.r, y1: cy, y2: cy, class: 'dx-cur' }));
+        S.axisX(svg, sx, PH - mm.b, { ticks: [g2.lower, g2.upper], format: (v) => sg(v, 3) }); S.axisY(svg, sy, mm.l, { ticks: [0, 1], format: (v) => String(v) });
+      };
+      row.dpaint();
+    });
+    { // overall desirability row
+      const lab = h('div', { class: 'dx-ylab' }, h('b', { text: 'Desirability' }), h('span', { class: 'dx-pv', text: '' })); prof.dlab = lab; grid.append(lab);
+      for (const f of fs) {
+        const cell = h('div', { class: 'dx-pcell' }); grid.append(cell);
+        addPanel(cell, (svg) => {
+          svg.replaceChildren(); const sy = S.linear([0, 1], [PH - m.b, m.t]);
+          svg.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b, class: 'dx-frame' }));
+          const c = overallD(sc, prof.set);
+          if (f.type === 'continuous') {
+            const xs = gridOf(f); const sx = S.linear([-1, 1], [m.l, PW - m.r]); S.path(svg, xs, xs.map((v) => overallD(sc, { ...prof.set, [f.name]: v })), sx, sy, 'sl-fit');
+            const cx = sx(prof.set[f.name]); svg.append(S.el('line', { x1: cx, x2: cx, y1: m.t, y2: PH - m.b, class: 'dx-cur' }));
+            const t = S.el('text', { x: Math.min(PW - m.r - 14, Math.max(m.l + 14, cx)), y: PH - 3, 'text-anchor': 'middle', class: 'dx-curtxt' }); t.textContent = fmtVal(f, prof.set[f.name]); svg.append(t);
+          } else {
+            const L = f.levels.length; const sx = S.linear([0.5, L + 0.5], [m.l, PW - m.r]);
+            f.levels.forEach((lv, i) => { const d = overallD(sc, { ...prof.set, [f.name]: i + 1 }); const x = sx(i + 1), sel = Math.round(prof.set[f.name]) === i + 1;
+              svg.append(S.el('rect', { x: x - 9, y: sy(d), width: 18, height: Math.max(0, sy(0) - sy(d)), fill: sel ? '#d0021b' : '#e8a0a8' }));
+              const t = S.el('text', { x, y: PH - m.b + 12, 'text-anchor': 'middle', class: 'dx-lbl' }); t.textContent = trunc(lv, Math.max(3, Math.floor((PW - m.l - m.r) / L / 6))); svg.append(t); });
+          }
+          const cy = sy(c); svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'dx-cur' }));
+          S.axisY(svg, sy, m.l, { ticks: [0, 0.5, 1], format: (v) => String(v) });
+        }, f);
+      }
+      grid.append(h('div', { class: 'dx-pcell' }));
+    }
+    wrap.append(grid);
+    wrap.append(h('div', { class: 'dx-bar' }, btn('Maximize Desirability', maximizeDesirability, 'Coordinate ascent on the overall desirability from the current settings'),
+      btn('Reset Factor Settings', () => { prof.set = {}; if (spec.ps) { spec = { ...spec }; delete spec.ps; } draw(true, true); }),
+      h('span', { class: 'sl-muted', text: 'Drag a red line (or click a level) to change a setting; bands are confidence limits for the mean response.' })));
+    return withMenu(K.node('Prediction Explorer', [wrap, goalsNode(sc)]), () => [mi('Maximize Desirability', false, maximizeDesirability), mi('Reset Factor Settings', false, () => { prof.set = {}; draw(true, true); })]);
+  }
+  function repaintProfiler(refit) {
+    const sc = cur(); if (!sc || sc.mode !== 'analyze') return;
+    if (refit) for (const row of prof.rows) { const fs = profFactors(sc); let lo = Infinity, hi = -Infinity; for (const f of fs) for (const v of gridOf(f, 21)) { const e = evalRep(sc, row.rep, { ...prof.set, [f.name]: v }); lo = Math.min(lo, e.lo ?? e.fit, e.fit); hi = Math.max(hi, e.hi ?? e.fit, e.fit); } const pad = (hi - lo) * 0.05 || 1; row.ylim = [lo - pad, hi + pad]; }
+    for (const p of prof.panels) p.paint(p.svg);
+    for (const row of prof.rows) {
+      const e = evalRep(sc, row.rep, prof.set); const pm = e.hi == null ? null : (e.hi - e.lo) / 2;
+      if (row.lab) row.lab.querySelector('.dx-pv').textContent = pm == null ? sg(e.fit, 5) : `${sg(e.fit, 5)} ± ${sg(pm, 3)}`;
+      row.dpaint?.();
+    }
+    if (prof.dlab) prof.dlab.querySelector('.dx-pv').textContent = fmt.f4(overallD(sc, prof.set));
+    window.__tileDebug.settings = prof.set;
+  }
+  function goalsNode(sc) {
+    const rows = sc.reports.map((rep, ri) => {
+      const g = goalOf(sc, ri);
+      const sel = h('select', { 'aria-label': `Goal for ${rep.y}` }, ...['maximize', 'minimize', 'match'].map((v) => h('option', { value: v, text: v === 'match' ? 'Match Target' : v[0].toUpperCase() + v.slice(1) })));
+      sel.value = g.goal; sel.addEventListener('change', () => setGoal(sc, rep.y, { goal: sel.value }));
+      const num = (key, val) => { const i = noStop(h('input', { type: 'number', value: String(+Number(val).toPrecision(6)), step: 'any', 'aria-label': `${key} for ${rep.y}` })); i.addEventListener('change', () => { const v = Number(i.value); if (Number.isFinite(v)) setGoal(sc, rep.y, { [key]: v }); }); return i; };
+      return h('tr', null, h('td', { text: rep.y }), h('td', null, sel), h('td', null, num('lower', g.lower)), h('td', null, num('target', g.target)), h('td', null, num('upper', g.upper)));
+    });
+    const t = h('table', { class: 'sl-table dx-goals' }, h('thead', null, h('tr', null, ...['Response', 'Goal', 'Lower Limit', 'Target', 'Upper Limit'].map((x) => h('th', { text: x })))), h('tbody', null, ...rows));
+    return K.node('Desirability Functions', [t, note('Linear desirability between the limits: maximize rises from 0 at the lower limit to 1 at the upper limit, minimize falls, match target peaks at the target. The overall desirability is the geometric mean (0 if any response is at 0).')]);
+  }
+  function setGoal(sc, y, patch) { const goals = { ...(spec.goals || {}) }; goals[y] = { ...(goals[y] || {}), ...patch }; spec = { ...spec, goals }; draw(true, true); }
+
+  // ---------- analyze view ----------
+  function lsReport(sc, rep, yi) {
+    const kids = []; const rows = rep.rows;
+    if (on('v_sof')) kids.push(K.node('Summary of Fit', K.kv(sofRows(rep.summary_of_fit))));
+    if (on('v_anova')) kids.push(K.node('Analysis of Variance', [anovaTable(rep.anova), rep.saturated ? note('Saturated model: no error degrees of freedom, so no F test, standard errors or p-values. Use the half-normal plot and Lenth\'s margin of error.') : null]));
+    if (on('v_est')) kids.push(K.node('Parameter Estimates', [paramTable(rep), note('Estimates are in coded units: continuous factors run from -1 (low) to +1 (high); categorical factors use sum-to-zero effect coding. Click a row to select the term in the plots.')]));
+    if (on('v_eff')) kids.push(K.node('Effect Tests', effectTable(rep), { collapsed: false }));
+    if (on('v_pareto')) kids.push(K.node('Pareto Plot of Estimates', [paretoPlot(rep), note('Absolute scaled (coded) estimates, largest first; blue is positive, red negative. Click a bar to link it to the other plots.')]));
+    if (on('v_half') && rep.half_normal.length) {
+      const L = rep.lenth;
+      kids.push(K.node('Half Normal Plot', [halfNormalPlot(rep), L ? h('div', { class: 'dx-cap', text: `Lenth PSE ${sg(L.pse, 5)}   Margin of Error ${sg(L.me, 5)}   Simultaneous ME ${sg(L.sme, 5)}   (${sg(L.df, 3)} df)` }) : null,
+        note('Terms far above the line from the origin are active. Red points exceed the Lenth margin of error.')]));
+    }
+    if (on('v_res')) kids.push(K.node('Residual by Predicted Plot', scatterPlot(`res${yi}`, 380, 270, { x: rep.residuals.predicted, y: rep.residuals.residual, rows, xlabel: `${rep.y} Predicted`, ylabel: `${rep.y} Residual`, hlines: [{ v: 0, cls: 'dx-zero' }],
+      tip: (i) => `row ${rows[i] + 1}: predicted ${sg(rep.residuals.predicted[i], 6)}, residual ${sg(rep.residuals.residual[i], 5)}` })));
+    return withMenu(K.node(`Response ${rep.y}`, kids), sectionMenu([['Summary of Fit', 'v_sof'], ['Analysis of Variance', 'v_anova'], ['Parameter Estimates', 'v_est'], ['Effect Tests', 'v_eff'], ['Pareto Plot', 'v_pareto'], ['Half Normal Plot', 'v_half'], ['Residual by Predicted', 'v_res'], ['Prediction Explorer', 'v_prof']]));
+  }
+  function analyzeView(sc) {
+    const out = sc.reports.map((rep, i) => lsReport(sc, rep, i));
+    if (on('v_prof')) out.push(profilerNode(sc));
+    if (sc.example) out.unshift(h('div', { class: 'dx-notice', text: 'Built-in example: a 2^3 factorial with a synthetic Yield. Ask for mode "design" or "analyze" with your own factors and table.' }));
+    return out;
+  }
+
+  // ---------- heat grids ----------
+  const heat = (v) => { if (v == null) return '#eeeeee'; const a = Math.min(1, Math.abs(v)); const b = v >= 0 ? [214, 72, 88] : [68, 114, 214]; const mix = (c) => Math.round(255 - (255 - c) * a); return `rgb(${mix(b[0])},${mix(b[1])},${mix(b[2])})`; };
+  function heatGrid(rowNames, colNames, M, { digits = 2, minShow = 0.005 } = {}) {
+    const t = h('table', null, h('thead', null, h('tr', null, h('th'), ...colNames.map((c) => h('th', { class: 'col', title: c }, h('div', { text: trunc(c, 16) }))))),
+      h('tbody', null, ...rowNames.map((r, i) => h('tr', null, h('th', { class: 'r', text: trunc(r, 18), title: r }),
+        ...colNames.map((c, j) => { const v = M[i][j]; const td = h('td', { class: 'c', title: `${r} with ${c}: ${v == null ? 'constant' : sg(v, 4)}` }, v != null && Math.abs(v) >= minShow ? (Math.abs(v) >= 0.995 && digits <= 2 ? (v < 0 ? '-1' : '1') : v.toFixed(digits).replace(/^(-?)0\./, '$1.')) : ''); td.style.background = heat(v); return td; })))));
+    return h('div', { class: 'dx-heat' }, t);
+  }
+  function fdsPlot(sc) {
+    const W = 420, H = 260, M = { l: 54, r: 16, t: 12, b: 42 }; const svg = sized(S.create(W, H));
+    const xs = sc.fds.probs, ys = sc.fds.quantiles; const sx = S.linear([0, 1], [M.l, W - M.r]); const sy = S.linear(S.pad([0, Math.max(...ys)], 0.05), [H - M.b, M.t]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'dx-frame' }));
+    S.path(svg, xs, ys, sx, sy, 'sl-fit'); const my = sy(sc.fds.median); svg.append(S.el('line', { x1: M.l, x2: W - M.r, y1: my, y2: my, class: 'dx-ref' }));
+    const t = S.el('text', { x: W - M.r - 4, y: my - 4, 'text-anchor': 'end', class: 'dx-lbl' }); t.textContent = `median ${sg(sc.fds.median, 3)}`; svg.append(t);
+    S.axisX(svg, sx, H - M.b, { ticks: [0, 0.25, 0.5, 0.75, 1], label: 'Fraction of Design Space' }); S.axisY(svg, sy, M.l, { label: 'Relative Prediction Variance' });
+    return svg;
+  }
+
+  // ---------- evaluate view ----------
+  function evaluateView(sc) {
+    const out = [];
+    const mx = Math.max(...sc.power.map((p) => p.power ?? 0));
+    out.push(K.node('Design Diagnostics', K.kv([['Runs', fmt.int(sc.n)], ['Model parameters', fmt.int(sc.p)], ['Error degrees of freedom', fmt.int(sc.error_df)], ['D-Efficiency', sg(sc.d_efficiency, 5)], ['G-Efficiency', sg(sc.g_efficiency, 5)],
+      ['Max relative prediction variance', sg(sc.max_prediction_variance, 5)], ['Median relative prediction variance', sg(sc.fds.median, 5)], ['Average relative prediction variance', sg(sc.fds.mean, 5)]])));
+    if (on('v_cmap')) out.push(K.node('Color Map on Correlations', [heatGrid(sc.correlation.names, sc.correlation.names, sc.correlation.matrix), h('div', { class: 'dx-note' }, '-1 ', h('span', { class: 'dx-legend' }), ' +1  Correlation of the model columns (constant columns are blank).')]));
+    if (on('v_power')) {
+      const t = K.table({ columns: [{ key: 'term', label: 'Term', align: 'text' }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int }, { key: 'rse', label: 'Rel Std Error', align: 'num', fmt: (v) => (v == null ? '' : sg(v, 4)) }, { key: 'power', label: 'Power', align: 'text' }],
+        rows: sc.power.map((p) => ({ term: p.term, df: p.df, rse: p.rel_std_error, power: p.power })) });
+      [...t.querySelectorAll('tbody tr')].forEach((tr, i) => { const p = sc.power[i].power; const td = tr.lastElementChild; td.replaceChildren(h('span', { class: 'dx-pw', style: { width: `${Math.round((p ?? 0) * 80)}px` } }), p == null ? 'n/a' : p.toFixed(3)); td.className = 'num'; if (p != null && p < 0.8) td.style.color = '#8a0013'; });
+      out.push(K.node('Power Analysis', [t, note(`Power at alpha ${sc.alpha} to detect a coefficient of ${sg(sc.anticipated)} standard deviation(s) of the error (noncentral t; terms with several columns use the noncentral F). Rel Std Error is the standard error of the coefficient divided by sigma. Red marks power below 0.8.`)]));
+    }
+    if (on('v_fds')) out.push(K.node('Fraction of Design Space Plot', [fdsPlot(sc), note(`Relative prediction variance (x'(X'X)^-1 x) over ${sc.fds.samples} uniform points in the coded space (seed ${sc.fds.seed}). Lower and flatter is better.`)]));
+    if (on('v_amat')) out.push(K.node('Alias Matrix', sc.alias.cols.length ? [heatGrid(sc.alias.rows, sc.alias.cols, sc.alias.matrix), note('Rows: model terms. Columns: two-factor interactions left out of the model. An entry of +/-1 means the interaction is completely confounded with the term; zero means it does not bias it.')] : note('The model contains every two-factor interaction, so there is nothing to alias.')));
+    void mx;
+    return out;
+  }
+
+  // ---------- design view ----------
+  function designView(sc) {
+    const out = [];
+    const kv = [['Design', sc.label], ['Runs', fmt.int(sc.n)], ['Factors', fmt.int(sc.k)]];
+    if (sc.resolution_label) kv.push(['Resolution', sc.resolution_label]);
+    if (sc.generators.length) kv.push(['Generators', arr(sc.generators).join(', ')]);
+    if (sc.alpha != null) kv.push(['Axial distance (alpha)', sg(sc.alpha, 6)]);
+    if (sc.center_points) kv.push(['Center points', fmt.int(sc.center_points)]);
+    if (sc.replicates > 1) kv.push(['Replicates', fmt.int(sc.replicates)]);
+    if (sc.blocks > 1) kv.push(['Blocks', fmt.int(sc.blocks)]);
+    kv.push(['Run order', sc.randomized ? `Randomized (seed ${sc.seed})` : 'Standard order']);
+    if (sc.d_efficiency != null) { kv.push(['D-Efficiency', sg(sc.d_efficiency, 5)]); kv.push(['Model parameters', fmt.int(sc.params)]); }
+    out.push(K.node('Design Summary', [K.kv(kv), ...arr(sc.notes).map(note)]));
+    const dsline = sc.design_dataset ? h('div', { class: 'dx-cap' }, 'New table ', h('b', { text: sc.design_dataset }), ` "${sc.design_dataset_name}" holds these runs (factors in actual units, empty response columns). Fill the responses by editing the exported CSV and loading it again, or ask Claude to pass response values.`)
+      : h('div', { class: 'dx-cap', text: 'No table was created in this view (saved documents cannot store tables). Pass the runs to load_table or call the tool on the server.' });
+    const cols = [{ key: 'run', label: 'Run', align: 'num', fmt: fmt.int }];
+    if (sc.block) cols.push({ key: 'block', label: 'Block', align: 'num', fmt: fmt.int });
+    sc.factors.forEach((f, j) => cols.push({ key: `f${j}`, label: f.name, align: f.type === 'continuous' ? 'num' : 'text', fmt: (v) => (typeof v === 'number' ? sg(v, 6) : v) }));
+    for (const r of arr(sc.responses)) cols.push({ key: `y_${r.name}`, label: r.name, align: 'num', fmt: (v) => (v == null ? '' : sg(v, 6)) });
+    const lim = 400; const data = sc.run.slice(0, lim).map((run, i) => { const o = { run }; if (sc.block) o.block = sc.block[i]; sc.factors.forEach((f, j) => { o[`f${j}`] = sc.actual[i][j]; }); return o; });
+    out.push(K.node('Design Table', [dsline, K.table({ columns: cols, rows: data }), sc.n > lim ? note(`${sc.n - lim} more runs are in the table ${sc.design_dataset || ''}.`) : null,
+      h('div', { class: 'dx-btns' }, btn('Evaluate This Design', () => { ap = null; tab = 'evaluate'; rerun({ mode: 'evaluate' }); }, 'Correlations, power, fraction of design space, efficiencies and the alias matrix'))]));
+    if (on('v_coded')) {
+      const cc = [{ key: 'run', label: 'Run', align: 'num', fmt: fmt.int }, ...sc.factors.map((f, j) => ({ key: `f${j}`, label: f.name, align: 'num', fmt: (v) => sg(v, 5) }))];
+      out.push(K.node('Coded Design', [K.table({ columns: cc, rows: sc.run.slice(0, lim).map((run, i) => { const o = { run }; sc.factors.forEach((f, j) => { o[`f${j}`] = sc.coded[i][j]; }); return o; }) }),
+        note('-1 and +1 are the low and high settings, 0 the center; categorical factors show the level number. Standard order is in structuredContent.std_order.')], { collapsed: true }));
+    }
+    if (sc.alias.length && on('v_alias')) {
+      const t = K.table({ columns: [{ key: 'effect', label: 'Effect', align: 'text' }, { key: 'aliases', label: 'Aliased with', align: 'text', fmt: (v, r) => `${arr(v).join(' = ')}${r.n_aliases > arr(v).length ? ' = …' : ''}` }], rows: sc.alias });
+      out.push(K.node('Alias Structure', [t, note(`Letters: ${sc.factors.map((f) => `${f.letter} = ${f.name}`).join(', ')}.${sc.defining.length ? ` Defining relation: I = ${arr(sc.defining).slice(0, 10).join(' = ')}${sc.defining.length > 10 ? ' = …' : ''}.` : ''}`)], { collapsed: false }));
+    }
+    if (sc.start_d_efficiency) out.push(K.node('Optimality Search', [K.kv([['Best D-Efficiency', sg(sc.d_efficiency, 6)], ['log |X\'X|', sg(sc.log_det, 7)], ['Starts', fmt.int(sc.start_d_efficiency.length)], ['Best start', fmt.int(sc.best_start)]]),
+      note(`D-efficiency of the random starting designs: ${arr(sc.start_d_efficiency).map((v) => sg(v, 4)).join(', ')}. Model terms: ${arr(sc.terms).join(', ')}.`)], { collapsed: true }));
+    return withMenuAll(out, sc);
+  }
+  const withMenuAll = (nodes) => nodes;
+
+  // ---------- launch panels ----------
+  const blankFactor = (i) => ({ name: String.fromCharCode(88 + (i % 3)) + (i >= 3 ? String(Math.floor(i / 3) + 1) : ''), type: 'continuous', low: '-1', high: '1', levelsText: 'a, b' });
+  function initLaunch() {
+    const f = spec.factors?.length ? spec.factors : null;
+    lp = {
+      factors: (f || [{ name: 'Temp', type: 'continuous', low: 55, high: 65 }, { name: 'pH', type: 'continuous', low: 6, high: 8 }, { name: 'Mg', type: 'continuous', low: 1, high: 3 }, { name: 'Time', type: 'continuous', low: 10, high: 40 }])
+        .map((x) => ({ name: x.name, type: x.type === 'categorical' ? 'categorical' : 'continuous', low: String(x.low ?? '-1'), high: String(x.high ?? '1'), levelsText: arr(x.levels).join(', ') || 'a, b' })),
+      responses: (spec.responses?.length ? spec.responses : [{ name: 'Yield', goal: 'maximize' }]).map((r) => ({ name: r.name, goal: r.goal || 'maximize', target: r.target == null ? '' : String(r.target) })),
+      design: spec.design || 'fractional', fraction: spec.fraction ?? '', resolution: spec.resolution ?? 4, runs: spec.runs ?? '', center_points: spec.center_points ?? '', replicates: spec.replicates ?? 1, randomize: spec.randomize !== false,
+      seed: spec.seed ?? 1234, blocks: spec.blocks ?? 1, ccd_alpha: spec.ccd_alpha || 'face_centered', starts: spec.starts ?? 8, model_type: spec.model_type || 'main',
+    };
+  }
+  function lpFactors() {
+    return lp.factors.filter((f) => f.name.trim()).map((f) => (f.type === 'categorical' ? { name: f.name.trim(), type: 'categorical', levels: f.levelsText.split(',').map((s) => s.trim()).filter(Boolean) }
+      : { name: f.name.trim(), type: 'continuous', low: Number(f.low), high: Number(f.high) }));
+  }
+  function countRuns() {
+    const fs = lpFactors(); const k = fs.length; const n = (v, d) => (v === '' || v == null || Number.isNaN(Number(v)) ? d : Number(v)); const reps = Math.max(1, n(lp.replicates, 1));
+    if (!k) return { n: null, text: 'add a factor' };
+    const cp = (d) => n(lp.center_points, d); const L = fs.map((f) => (f.type === 'categorical' ? f.levels.length : 2));
+    switch (lp.design) {
+      case 'full': return { n: L.reduce((a, b) => a * b, 1) * reps + cp(0) };
+      case 'fractional': {
+        if (k < 3 || k > 11) return { n: null, text: 'fractional factorials cover 3 to 11 factors' };
+        const av = Object.keys(FFRES).filter((x) => x.startsWith(`${k}_`)).map((x) => Number(x.split('_')[1])).sort((a, b) => a - b);
+        let p = lp.fraction === '' ? null : Number(lp.fraction);
+        if (p == null) { const ok = av.filter((q) => FFRES[`${k}_${q}`] >= n(lp.resolution, 4)); if (ok.length) p = ok[ok.length - 1]; else { const mx = Math.max(...av.map((q) => FFRES[`${k}_${q}`])); p = Math.max(...av.filter((q) => FFRES[`${k}_${q}`] === mx)); } }
+        if (!av.includes(p)) return { n: null, text: `no standard 2^(${k}-${p}); fractions available: ${av.join(', ')}` };
+        return { n: 2 ** (k - p) * reps + cp(0), text: `2^(${k}-${p}), resolution ${ROMAN[FFRES[`${k}_${p}`] - 1]}` };
+      }
+      case 'plackett_burman': { const N = lp.runs !== '' ? Number(lp.runs) : k <= 11 ? 12 : k <= 19 ? 20 : 24; return k > 23 ? { n: null, text: 'at most 23 factors' } : { n: N * reps + cp(0) }; }
+      case 'box_behnken': { const B = { 3: 12, 4: 24, 5: 40, 6: 48, 7: 56 }[k]; return B ? { n: B * reps + cp(3) } : { n: null, text: 'Box-Behnken covers 3 to 7 factors' }; }
+      case 'ccd': { const F = k <= 4 ? 2 ** k : { 5: 16, 6: 32, 7: 64, 8: 64 }[k]; return F ? { n: (F + 2 * k) * reps + cp(3) } : { n: null, text: 'central composite covers 2 to 8 factors' }; }
+      case 'dsd': return k < 4 || k > 12 ? { n: null, text: 'definitive screening covers 4 to 12 factors' } : { n: 2 * (k % 2 ? k + 1 : k) + 1 + cp(0) };
+      case 'd_optimal': {
+        let p = 1; for (const f of fs) p += f.type === 'categorical' ? f.levels.length - 1 : 1;
+        const mains = fs.map((f) => (f.type === 'categorical' ? f.levels.length - 1 : 1));
+        if (lp.model_type !== 'main') for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) p += mains[i] * mains[j];
+        if (lp.model_type === 'quadratic') for (const f of fs) if (f.type === 'continuous') p += 1;
+        const runs = lp.runs !== '' ? Number(lp.runs) : p + Math.max(2, Math.ceil(p / 4));
+        return { n: runs, text: `${p} model parameters${lp.runs === '' ? ' (default run count)' : ''}` };
+      }
+      default: return { n: null };
+    }
+  }
+  function designLaunch() {
+    if (!lp) initLaunch();
+    const box = h('div', { class: 'dx-launch' });
+    const redo = () => { const nb = designLaunch(); box.replaceWith(nb); };
+    const readout = h('span', { class: 'dx-readout' });
+    const upd = () => { const c = countRuns(); readout.textContent = c.n == null ? c.text || '' : `${c.n} runs${c.text ? ` (${c.text})` : ''}`; };
+    const field = (obj, key, cls, type = 'text', after) => { const i = noStop(h('input', { type, class: cls, value: String(obj[key] ?? '') })); i.addEventListener('input', () => { obj[key] = i.value; upd(); }); if (after) i.addEventListener('change', after); return i; };
+    const sel = (obj, key, options, after) => { const s = h('select', null, ...options.map(([v, l]) => h('option', { value: v, text: l }))); s.value = String(obj[key]); s.addEventListener('change', () => { obj[key] = s.value; if (after) after(); upd(); }); return s; };
+    const rrows = lp.responses.map((r, i) => h('tr', null, h('td', null, field(r, 'name', 'nm')), h('td', null, sel(r, 'goal', [['maximize', 'Maximize'], ['minimize', 'Minimize'], ['match', 'Match Target']], redo)),
+      h('td', null, r.goal === 'match' ? field(r, 'target', 'nn', 'number') : ''), h('td', null, btn('×', () => { lp.responses.splice(i, 1); redo(); }, 'Remove'))));
+    rrows.forEach((tr) => { const b = tr.lastElementChild.firstChild; b.className = 'dx-x'; });
+    const frows = lp.factors.map((f, i) => {
+      const tr = h('tr', null, h('td', null, field(f, 'name', 'nm')), h('td', null, sel(f, 'type', [['continuous', 'Continuous'], ['categorical', 'Categorical']], redo)),
+        h('td', null, ...(f.type === 'continuous' ? [field(f, 'low', 'nn', 'number'), ' to ', field(f, 'high', 'nn', 'number')] : [field(f, 'levelsText', 'lv')])), h('td', null, btn('×', () => { lp.factors.splice(i, 1); redo(); }, 'Remove')));
+      tr.lastElementChild.firstChild.className = 'dx-x'; return tr;
+    });
+    const dsel = sel(lp, 'design', Object.entries(DESIGN_NAMES), redo);
+    const opt = (label, el) => h('label', null, label, el);
+    const opts = [opt('Center points', field(lp, 'center_points', 'nn', 'number')), opt('Replicates', field(lp, 'replicates', 'nn', 'number')), opt('Blocks', field(lp, 'blocks', 'nn', 'number')), opt('Seed', field(lp, 'seed', 'nn', 'number'))];
+    const rnd = h('input', { type: 'checkbox' }); rnd.checked = lp.randomize; rnd.addEventListener('change', () => { lp.randomize = rnd.checked; }); opts.push(h('label', null, rnd, 'Randomize run order'));
+    if (lp.design === 'fractional') opts.unshift(opt('Generators p', field(lp, 'fraction', 'nn', 'number')), opt('Min resolution', field(lp, 'resolution', 'nn', 'number')));
+    if (lp.design === 'plackett_burman') opts.unshift(opt('Runs (12, 20, 24)', field(lp, 'runs', 'nn', 'number')));
+    if (lp.design === 'ccd') opts.unshift(opt('Alpha', sel(lp, 'ccd_alpha', [['face_centered', 'Face-centered'], ['rotatable', 'Rotatable']])));
+    if (lp.design === 'd_optimal') opts.unshift(opt('Runs', field(lp, 'runs', 'nn', 'number')), opt('Model', sel(lp, 'model_type', [['main', 'Main effects'], ['interactions', 'Interactions'], ['quadratic', 'Quadratic']])), opt('Starts', field(lp, 'starts', 'nn', 'number')));
+    const go = btn('Make Design', () => makeDesign()); go.classList.add('primary');
+    box.append(h('h4', { text: 'Responses' }), h('table', { class: 'dx-grid' }, h('thead', null, h('tr', null, h('th', { text: 'Name' }), h('th', { text: 'Goal' }), h('th', { text: 'Target' }), h('th'))), h('tbody', null, ...rrows)),
+      h('div', { class: 'dx-btns' }, btn('Add Response', () => { lp.responses.push({ name: `Y${lp.responses.length + 1}`, goal: 'maximize', target: '' }); redo(); })),
+      h('h4', { text: 'Factors' }), h('table', { class: 'dx-grid' }, h('thead', null, h('tr', null, h('th', { text: 'Name' }), h('th', { text: 'Type' }), h('th', { text: 'Low to high, or levels (comma separated)' }), h('th'))), h('tbody', null, ...frows)),
+      h('div', { class: 'dx-btns' }, btn('Add Factor', () => { lp.factors.push(blankFactor(lp.factors.length)); redo(); })),
+      h('h4', { text: 'Design' }), h('div', { class: 'dx-opts' }, dsel, readout), h('div', { class: 'dx-opts' }, ...opts), h('div', { class: 'dx-btns' }, go));
+    upd(); return box;
+  }
+  function makeDesign() {
+    const fs = lpFactors(); if (!fs.length) { notice = 'Add at least one factor.'; draw(false, false); return; }
+    const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? undefined : Number(v));
+    const resp = lp.responses.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), goal: r.goal, ...(r.goal === 'match' && num(r.target) != null ? { target: num(r.target) } : {}) }));
+    notice = ''; tab = 'design';
+    rerun({ mode: 'design', design: lp.design, factors: fs, responses: resp.length ? resp : undefined, fraction: lp.design === 'fractional' ? num(lp.fraction) : undefined, resolution: lp.design === 'fractional' ? num(lp.resolution) : undefined,
+      runs: ['plackett_burman', 'd_optimal'].includes(lp.design) ? num(lp.runs) : undefined, center_points: num(lp.center_points), replicates: num(lp.replicates) > 1 ? num(lp.replicates) : undefined, randomize: lp.randomize ? undefined : false,
+      seed: num(lp.seed), blocks: num(lp.blocks) > 1 ? num(lp.blocks) : undefined, ccd_alpha: lp.design === 'ccd' ? lp.ccd_alpha : undefined, starts: lp.design === 'd_optimal' ? num(lp.starts) : undefined,
+      model_type: lp.design === 'd_optimal' ? lp.model_type : undefined, terms: undefined, alpha: undefined, anticipated: undefined, filter: undefined }, { keepView: false });
+  }
+  function initAnalyzeLaunch() {
+    const sc = cur() || Object.values(results)[0]; const fc = (sc && sc._filter_columns) || filterCols || [];
+    ap = { responses: new Set((spec.responses || []).map((r) => r.name)), factors: new Set((spec.factors || []).map((f) => f.name)), model_type: spec.model_type || 'interactions', terms: arr(spec.terms).join(', '), alpha: spec.alpha ?? 0.05, anticipated: spec.anticipated ?? 1, cols: fc };
+    if (!ap.responses.size && sc?.responses && tab === 'analyze') for (const r of arr(sc.responses)) ap.responses.add(typeof r === 'string' ? r : r.name);
+  }
+  function tableLaunch() {
+    if (!ap) initAnalyzeLaunch();
+    const box = h('div', { class: 'dx-launch' }); const redo = () => { const nb = tableLaunch(); box.replaceWith(nb); };
+    const cols = ap.cols.filter((c) => !['Run', 'Block', 'Std Order', 'Point Type', 'Pattern'].includes(c.name));
+    const pick = (set, other) => h('div', { class: 'dx-pick' }, ...cols.map((c) => { const i = h('input', { type: 'checkbox' }); i.checked = set.has(c.name); i.addEventListener('change', () => { if (i.checked) { set.add(c.name); other?.delete(c.name); } else set.delete(c.name); redo(); }); return h('label', null, i, `${c.name} (${c.type === 'continuous' ? 'C' : 'N'})`); }));
+    const sel = (key, options) => { const s = h('select', null, ...options.map(([v, l]) => h('option', { value: v, text: l }))); s.value = String(ap[key]); s.addEventListener('change', () => { ap[key] = s.value; }); return s; };
+    const field = (key, cls, type = 'text') => { const i = noStop(h('input', { type, class: cls, value: String(ap[key] ?? '') })); i.addEventListener('input', () => { ap[key] = i.value; }); return i; };
+    const isEval = tab === 'evaluate'; const go = btn(isEval ? 'Evaluate' : 'Analyze', () => runTable(isEval)); go.classList.add('primary');
+    if (!cols.length) { box.append(note('Load a table with load_table (or make a design above) and call the tool with its dataset id to pick columns here.')); return box; }
+    if (!isEval) box.append(h('h4', { text: 'Responses' }), pick(ap.responses, ap.factors));
+    box.append(h('h4', { text: 'Factors (all other columns when none is checked)' }), pick(ap.factors, isEval ? null : ap.responses),
+      h('div', { class: 'dx-opts' }, h('label', null, 'Model', sel('model_type', [['main', 'Main effects'], ['interactions', 'Interactions'], ['quadratic', 'Quadratic (response surface)'], ['full_factorial', 'Full factorial']])),
+        h('label', null, 'or terms', field('terms', 'lv')), ...(isEval ? [h('label', null, 'Alpha', field('alpha', 'nn', 'number')), h('label', null, 'Anticipated coefficient (SD)', field('anticipated', 'nn', 'number'))] : [])),
+      note('Terms use formula notation: A, B, A*B, A*A (quadratic). Factor ranges come from the data unless the call gave low and high.'), h('div', { class: 'dx-btns' }, go));
+    return box;
+  }
+  function runTable(isEval) {
+    const ds = spec.dataset; const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? undefined : Number(v));
+    const factors = [...ap.factors].map((n) => ({ name: n })); const old = new Map((spec.factors || []).map((f) => [f.name, f]));
+    const fs = factors.map((f) => old.get(f.name) || f);
+    const resp = [...ap.responses].map((n) => (spec.responses || []).find((r) => r.name === n) || { name: n, goal: 'maximize' });
+    if (!isEval && !resp.length) { notice = 'Check at least one response.'; draw(false, false); return; }
+    notice = '';
+    rerun({ mode: isEval ? 'evaluate' : 'analyze', dataset: ds, design: undefined, factors: fs.length ? fs : undefined, responses: isEval ? undefined : resp, model_type: ap.model_type, terms: ap.terms.trim() ? ap.terms.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      alpha: isEval ? num(ap.alpha) : undefined, anticipated: isEval ? num(ap.anticipated) : undefined, goals: undefined }, { keepView: false });
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = !Object.values(axStates).some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates = {}; spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function tabs() {
+    const mk = (m, label) => { const b = h('button', { class: 'dx-tab' + (tab === m ? ' on' : ''), type: 'button', text: label }); b.addEventListener('click', () => { tab = m; ap = null; notice = ''; draw(false, false); }); return b; };
+    return h('div', { class: 'dx-tabs' }, mk('design', 'Design'), mk('evaluate', 'Evaluate'), mk('analyze', 'Analyze'));
+  }
+  function bar(sc) {
+    const line = h('div', { class: 'dx-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line.append(K.chat.button(() => `${noteText()} ${tab === 'design' ? 'Is this design a good choice for my goal, and what should I check before running it?' : tab === 'evaluate' ? 'Is this design adequate (power, aliasing, prediction variance)?' : 'Which factors matter, and what settings do you recommend?'}`, () => pushSpec(), () => numbersFor(sc)));
+    if (K.display && K.display.fullscreenButton) line.append(K.display.fullscreenButton());
+    return line;
+  }
+
+  // ---------- render ----------
+  function sidePanel(sc) {
+    if (!dsInPlay(sc) || !filterCols.length || !sc._table) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}, { keepView: true }) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}, { keepView: true }); } });
+    return h('div', { class: 'dx-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    closeMenu();
+    const sc = cur(); resetBtn = null;
+    let launch = null, body = [];
+    if (tab === 'design') { launch = designLaunch(); if (sc) body = designView(sc); else body = [note('Describe the factors and responses above, pick a design and press Make Design. The design is created as a new table.')]; }
+    else {
+      launch = tableLaunch();
+      if (sc) body = tab === 'evaluate' ? evaluateView(sc) : analyzeView(sc);
+      else body = [note(tab === 'evaluate' ? 'Evaluate a design table: pick its factor columns and press Evaluate, or press Evaluate This Design on the Design tab.' : 'Analyze a design table: pick its response and factor columns and press Analyze.')];
+    }
+    const launchNode = K.node(tab === 'design' ? 'Design Launch' : tab === 'evaluate' ? 'Evaluate Design Launch' : 'Analyze Launch', launch, { collapsed: tab !== 'design' ? !!sc : false });
+    root.replaceChildren(tabs(), ...(sc ? [bar(sc)] : []), ...(notice ? [h('div', { class: 'dx-notice', text: notice })] : []), h('div', { class: 'dx-layout' }, sidePanel(sc), h('div', { class: 'dx-report' }, launchNode, ...body)));
+    K.select.apply(root); applyTermSel();
+    if (tab === 'analyze' && sc && on('v_prof')) repaintProfiler(true);
+    if (push && sc) pushNow(changed);
+    const rows = sc && sc._nrow_total != null && sc._nrow !== sc._nrow_total && dsInPlay(sc) ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`DOE ${tab}${sc ? ` · ${sc.mode === 'design' ? `${sc.n} runs` : sc.mode === 'evaluate' ? `${sc.n} runs, ${sc.p} parameters` : `${sc.reports.length} response${sc.reports.length > 1 ? 's' : ''}`}` : ''}${rows}${sc?._call != null ? ` · server call #${sc._call}` : ''}${busy ? ' · working…' : ''}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) { notice = sc.error; if (sc._spec) spec = { ...sc._spec }; draw(false, false); return; }
+    const mode = sc.mode || 'design'; results[mode] = sc; tab = mode;
+    if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter, settings and selection
+      if (sc._spec) spec = { ...sc._spec };
+      axStates = {}; fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear(); selTerms.clear();
+      prof.set = {}; lp = null;
+    } else prof.set = changed === true && mode !== 'analyze' ? prof.set : {};
+    if (mode === 'analyze' && changed && !spec.ps) prof.set = {};
+    ap = null; notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, settings: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    get prof() { return prof; }, setSetting: (n, v) => { prof.set[n] = v; repaintProfiler(true); }, maximize: () => maximizeDesirability(), get results() { return results; }, get lp() { return lp; }, setTab: (t) => { tab = t; ap = null; draw(false, false); },
+    openMenuAt: (title) => { const n = [...document.querySelectorAll('.dx-has-menu')].find((e) => e.querySelector('.sl-title').textContent === title) || document.querySelector('.dx-has-menu'); n?.querySelector('.dx-rt').click(); } };
+  ctx = await K.connect({
+    toolName: 'doe',
+    onInput: () => ctx?.status('Running doe…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

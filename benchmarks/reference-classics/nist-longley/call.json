@@ -1,0 +1,46 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "fit_model",
+      "args": {
+        "y": "y",
+        "effects": [
+          "x1",
+          "x2",
+          "x3",
+          "x4",
+          "x5",
+          "x6"
+        ],
+        "prediction_profiler": false,
+        "residual_plots": false,
+        "leverage_plots": false
+      },
+      "extract": {
+        "B0_estimate": "reports.0.parameter_estimates.0.estimate",
+        "B0_se": "reports.0.parameter_estimates.0.std_error",
+        "B1_estimate": "reports.0.parameter_estimates.1.estimate",
+        "B1_se": "reports.0.parameter_estimates.1.std_error",
+        "B2_estimate": "reports.0.parameter_estimates.2.estimate",
+        "B2_se": "reports.0.parameter_estimates.2.std_error",
+        "B3_estimate": "reports.0.parameter_estimates.3.estimate",
+        "B3_se": "reports.0.parameter_estimates.3.std_error",
+        "B4_estimate": "reports.0.parameter_estimates.4.estimate",
+        "B4_se": "reports.0.parameter_estimates.4.std_error",
+        "B5_estimate": "reports.0.parameter_estimates.5.estimate",
+        "B5_se": "reports.0.parameter_estimates.5.std_error",
+        "B6_estimate": "reports.0.parameter_estimates.6.estimate",
+        "B6_se": "reports.0.parameter_estimates.6.std_error",
+        "residual_sd": "reports.0.summary_of_fit.rmse",
+        "rsquare": "reports.0.summary_of_fit.rsquare",
+        "ss_model": "reports.0.anova[source=Model].ss",
+        "ms_model": "reports.0.anova[source=Model].ms",
+        "f_ratio": "reports.0.anova[source=Model].f_ratio",
+        "ss_error": "reports.0.anova[source=Error].ss",
+        "ms_error": "reports.0.anova[source=Error].ms"
+      }
+    }
+  ]
+}

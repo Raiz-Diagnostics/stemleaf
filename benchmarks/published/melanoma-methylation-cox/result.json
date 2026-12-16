@@ -1,0 +1,95 @@
+{
+  "id": "melanoma-methylation-cox",
+  "runs": {
+    "training Cox": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr": 2.7305837081072,
+        "hr_lo": 2.07553132886756,
+        "hr_hi": 3.59237525508643,
+        "p": 7.09247188770236e-13,
+        "n": 307,
+        "events": 140
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 461,
+          "ncol": 6,
+          "rows_used": 307,
+          "sha256": "cb9dcacd5d61cd8043e12e1b29f2b50990bbc43d251b85fc69fa508e8c20dd31"
+        }
+      }
+    },
+    "training KM": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "median_low": 5101,
+        "median_high": 1315,
+        "n": 307
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 461,
+          "ncol": 6,
+          "rows_used": 307,
+          "sha256": "cb9dcacd5d61cd8043e12e1b29f2b50990bbc43d251b85fc69fa508e8c20dd31"
+        }
+      }
+    },
+    "validation Cox": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr": 2.25841095061123,
+        "hr_lo": 1.5021846671123,
+        "hr_hi": 3.39533489690413,
+        "p": 0.0000900361780554822,
+        "n": 154,
+        "events": 80
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 461,
+          "ncol": 6,
+          "rows_used": 154,
+          "sha256": "cb9dcacd5d61cd8043e12e1b29f2b50990bbc43d251b85fc69fa508e8c20dd31"
+        }
+      }
+    },
+    "validation KM": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "median_low": 3195,
+        "median_high": 1413,
+        "n": 154
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 461,
+          "ncol": 6,
+          "rows_used": 154,
+          "sha256": "cb9dcacd5d61cd8043e12e1b29f2b50990bbc43d251b85fc69fa508e8c20dd31"
+        }
+      }
+    }
+  }
+}

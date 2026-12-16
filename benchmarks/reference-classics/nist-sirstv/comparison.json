@@ -1,0 +1,78 @@
+{
+  "id": "nist-sirstv",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 7,
+    "matched": 0,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 7
+  },
+  "convention": null,
+  "note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 0 of 7 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.7 (ss_between, ms_between). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision.",
+  "values": [
+    {
+      "key": "ss_between",
+      "label": "Between-groups sum of squares",
+      "printed": "5.11462616000000E-02",
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "stemleaf": 0.0511462616000092,
+      "stemleaf_at_printed_precision": 0.0511462616000092,
+      "match": false
+    },
+    {
+      "key": "ms_between",
+      "label": "Between-groups mean square",
+      "printed": "1.27865654000000E-02",
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "stemleaf": 0.0127865654000023,
+      "stemleaf_at_printed_precision": 0.0127865654000023,
+      "match": false
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "1.18046237440255E+00",
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "stemleaf": 1.18046237440261,
+      "stemleaf_at_printed_precision": 1.18046237440261,
+      "match": false
+    },
+    {
+      "key": "ss_within",
+      "label": "Within-groups sum of squares",
+      "printed": "2.16636560000000E-01",
+      "location": "SiRstv.dat, Certified Values, line 42",
+      "stemleaf": 0.216636560000028,
+      "stemleaf_at_printed_precision": 0.216636560000028,
+      "match": false
+    },
+    {
+      "key": "ms_within",
+      "label": "Within-groups mean square",
+      "printed": "1.08318280000000E-02",
+      "location": "SiRstv.dat, Certified Values, line 42",
+      "stemleaf": 0.0108318280000014,
+      "stemleaf_at_printed_precision": 0.0108318280000014,
+      "match": false
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "1.90999039051129E-01",
+      "location": "SiRstv.dat, line 44",
+      "stemleaf": 0.190999039051123,
+      "stemleaf_at_printed_precision": 0.190999039051123,
+      "match": false
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "1.04076068334656E-01",
+      "location": "SiRstv.dat, line 47",
+      "stemleaf": 0.104076068334663,
+      "stemleaf_at_printed_precision": 0.104076068334663,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

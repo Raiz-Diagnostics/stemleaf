@@ -1,0 +1,30 @@
+{
+  "id": "nist-atmwtag",
+  "runs": {
+    "primary": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "ss_between": 3.63834187418415e-9,
+        "ms_between": 3.63834187418415e-9,
+        "f_ratio": 15.9467335643395,
+        "ss_within": 1.04951729165861e-8,
+        "ms_within": 2.28155932969264e-10,
+        "rsquare": 0.257426544567794,
+        "residual_sd": 0.000015104831444583
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 48,
+          "ncol": 2,
+          "rows_used": 48,
+          "sha256": "ca87f7e794b00150b281c9ec462f6110a450d386bb823c8b6925ed5ac6e32a64"
+        }
+      }
+    }
+  }
+}

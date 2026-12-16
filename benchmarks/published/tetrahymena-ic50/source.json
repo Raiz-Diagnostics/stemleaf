@@ -1,0 +1,514 @@
+{
+  "id": "tetrahymena-ic50",
+  "section": "published",
+  "title": "IC50 of five pyrimidine analogs on Tetrahymena thermophila growth (4PL, log(inhibitor) vs response, variable slope)",
+  "citation": {
+    "authors": "Harpel Z, Chang WJ, Circelli J, Chen R, Chang I, Rivera J, Wu S, Wei R",
+    "title": "Effects of six pyrimidine analogs on the growth of Tetrahymena thermophila and their implications in pyrimidine metabolism",
+    "journal": "PLoS One",
+    "year": 2023,
+    "volume_pages": "18(9): e0284309",
+    "doi": "10.1371/journal.pone.0284309",
+    "pmid": "37708236",
+    "pmcid": "PMC10501602",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC10501602; Fig 1 image from journals.plos.org (figure id 10.1371/journal.pone.0284309.g001)"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC10501602), linking https://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 File (ZIP): \"The minimal data set used for calculations and figure creation\"; five tab-separated files \"IC50 and Growth Curve Data - <analog>.txt\" with concentration (mM) and growth (OD) per replicate column, strain and temperature",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0284309.s005",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0284309.s005.zip",
+    "sha256": "1753381da86b744d529c46862dd5d2039564dc45dd5aec9d64018025e0687825",
+    "bytes": 32628,
+    "committed": true,
+    "human_data": "None (protist growth assays)"
+  },
+  "analysis": {
+    "method_in_paper": "GraphPad Prism 9.2: nonlinear regression, log(inhibitor) vs. response, variable slope (four parameters); IC50 with standard errors reported in Fig 1; independent-groups t-tests between strains (S1 Table)",
+    "tool": "dose_response (logistic4 on log10 concentration; EC50 is the inflection point, Prism's relative IC50)",
+    "curation_decisions": [
+      "Concentration-0 control rows are excluded (log concentration is undefined; Prism drops them in a log(inhibitor) model).",
+      "Blank cells (replicate columns that did not cover every concentration) are dropped.",
+      "Primary reading, decided before running: each replicate column is fitted separately and the published value is the mean of the replicate IC50s with the SEM across replicates. Basis: the paper reports IC50 +/- SEM and compares strains with independent-groups t-tests on IC50s (S1 Table), which needs one IC50 per replicate.",
+      "Reading named in advance and reported but not used for the verdict: one pooled fit of all replicate columns of a condition (IC50 point estimate).",
+      "The data files label the high temperature 38C; the paper says 37 degrees C. Taken as the same condition.",
+      "Units: data in mM, published in uM (scale 1000).",
+      "Cytarabine is not compared (the paper reports N.D.).",
+      "Added after the first run, for information only (not part of the verdict): the pooled-fit runs also extract the delta-method standard error of the IC50, to see whether the published +/- values are fit standard errors rather than SEMs across replicates."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "09f9437c50dc028b0bde5175910d94558b06abfac52507d09efcb9c228c3904b"
+  },
+  "published_values": [
+    {
+      "key": "5-fluorouracil | CU428 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouracil | CU428 RT",
+      "printed": "5.83",
+      "value": 5.83,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "CU428 RT: 5.83 ± 1.10",
+      "reading_runs": [
+        "5-fluorouracil | CU428 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouracil | CU428 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouracil | CU428 RT",
+      "printed": "1.10",
+      "value": 1.1,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "CU428 RT: 5.83 ± 1.10"
+    },
+    {
+      "key": "5-fluorouracil | NP1 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouracil | NP1 RT",
+      "printed": "7.67",
+      "value": 7.67,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "NP1 RT: 7.67 ± 0.65",
+      "reading_runs": [
+        "5-fluorouracil | NP1 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouracil | NP1 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouracil | NP1 RT",
+      "printed": "0.65",
+      "value": 0.65,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "NP1 RT: 7.67 ± 0.65"
+    },
+    {
+      "key": "5-fluorouracil | CU428 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouracil | CU428 37C",
+      "printed": "2.98",
+      "value": 2.98,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "CU428 37°C: 2.98 ± 0.96",
+      "reading_runs": [
+        "5-fluorouracil | CU428 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouracil | CU428 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouracil | CU428 37C",
+      "printed": "0.96",
+      "value": 0.96,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "CU428 37°C: 2.98 ± 0.96"
+    },
+    {
+      "key": "5-fluorouracil | NP1 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouracil | NP1 37C",
+      "printed": "3.56",
+      "value": 3.56,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "NP1 37°C: 3.56 ± 0.77",
+      "reading_runs": [
+        "5-fluorouracil | NP1 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouracil | NP1 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouracil | NP1 37C",
+      "printed": "0.77",
+      "value": 0.77,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouracil row",
+      "quote": "NP1 37°C: 3.56 ± 0.77"
+    },
+    {
+      "key": "floxuridine | CU428 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), floxuridine | CU428 RT",
+      "printed": "19.81",
+      "value": 19.81,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "CU428 RT: 19.81 ± 11.29",
+      "reading_runs": [
+        "floxuridine | CU428 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "floxuridine | CU428 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), floxuridine | CU428 RT",
+      "printed": "11.29",
+      "value": 11.29,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "CU428 RT: 19.81 ± 11.29"
+    },
+    {
+      "key": "floxuridine | NP1 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), floxuridine | NP1 RT",
+      "printed": "8.97",
+      "value": 8.97,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "NP1 RT: 8.97 ± 2.71",
+      "reading_runs": [
+        "floxuridine | NP1 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "floxuridine | NP1 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), floxuridine | NP1 RT",
+      "printed": "2.71",
+      "value": 2.71,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "NP1 RT: 8.97 ± 2.71"
+    },
+    {
+      "key": "floxuridine | CU428 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), floxuridine | CU428 37C",
+      "printed": "8.51",
+      "value": 8.51,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "CU428 37°C: 8.51 ± 2.65",
+      "reading_runs": [
+        "floxuridine | CU428 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "floxuridine | CU428 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), floxuridine | CU428 37C",
+      "printed": "2.65",
+      "value": 2.65,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "CU428 37°C: 8.51 ± 2.65"
+    },
+    {
+      "key": "floxuridine | NP1 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), floxuridine | NP1 37C",
+      "printed": "9.93",
+      "value": 9.93,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "NP1 37°C: 9.93 ± 4.48",
+      "reading_runs": [
+        "floxuridine | NP1 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "floxuridine | NP1 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), floxuridine | NP1 37C",
+      "printed": "4.48",
+      "value": 4.48,
+      "scale": 1000,
+      "location": "Fig 1, floxuridine row",
+      "quote": "NP1 37°C: 9.93 ± 4.48"
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | CU428 RT",
+      "printed": "654.20",
+      "value": 654.2,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "CU428 RT: 654.20 ± 239.10",
+      "reading_runs": [
+        "5'-deoxy-5-fluorouridine | CU428 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | CU428 RT",
+      "printed": "239.10",
+      "value": 239.1,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "CU428 RT: 654.20 ± 239.10"
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | NP1 RT",
+      "printed": "499.50",
+      "value": 499.5,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "NP1 RT: 499.50 ± 124.30",
+      "reading_runs": [
+        "5'-deoxy-5-fluorouridine | NP1 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | NP1 RT",
+      "printed": "124.30",
+      "value": 124.3,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "NP1 RT: 499.50 ± 124.30"
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | CU428 37C",
+      "printed": "41.68",
+      "value": 41.68,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "CU428 37°C: 41.68 ± 13.86",
+      "reading_runs": [
+        "5'-deoxy-5-fluorouridine | CU428 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | CU428 37C",
+      "printed": "13.86",
+      "value": 13.86,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "CU428 37°C: 41.68 ± 13.86"
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | NP1 37C",
+      "printed": "30.85",
+      "value": 30.85,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "NP1 37°C: 30.85 ± 4.00",
+      "reading_runs": [
+        "5'-deoxy-5-fluorouridine | NP1 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | NP1 37C",
+      "printed": "4.00",
+      "value": 4,
+      "scale": 1000,
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "quote": "NP1 37°C: 30.85 ± 4.00"
+    },
+    {
+      "key": "5-fluorouridine | CU428 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouridine | CU428 RT",
+      "printed": "4.62",
+      "value": 4.62,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "CU428 RT: 4.62 ± 0.50",
+      "reading_runs": [
+        "5-fluorouridine | CU428 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouridine | CU428 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouridine | CU428 RT",
+      "printed": "0.50",
+      "value": 0.5,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "CU428 RT: 4.62 ± 0.50"
+    },
+    {
+      "key": "5-fluorouridine | NP1 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouridine | NP1 RT",
+      "printed": "3.68",
+      "value": 3.68,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "NP1 RT: 3.68 ± 2.35",
+      "reading_runs": [
+        "5-fluorouridine | NP1 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouridine | NP1 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouridine | NP1 RT",
+      "printed": "2.35",
+      "value": 2.35,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "NP1 RT: 3.68 ± 2.35"
+    },
+    {
+      "key": "5-fluorouridine | CU428 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouridine | CU428 37C",
+      "printed": "1.48",
+      "value": 1.48,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "CU428 37°C: 1.48 ± 2.04",
+      "reading_runs": [
+        "5-fluorouridine | CU428 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouridine | CU428 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouridine | CU428 37C",
+      "printed": "2.04",
+      "value": 2.04,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "CU428 37°C: 1.48 ± 2.04"
+    },
+    {
+      "key": "5-fluorouridine | NP1 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), 5-fluorouridine | NP1 37C",
+      "printed": "5.78",
+      "value": 5.78,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "NP1 37°C: 5.78 ± 6.36",
+      "reading_runs": [
+        "5-fluorouridine | NP1 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "5-fluorouridine | NP1 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), 5-fluorouridine | NP1 37C",
+      "printed": "6.36",
+      "value": 6.36,
+      "scale": 1000,
+      "location": "Fig 1, 5-fluorouridine row",
+      "quote": "NP1 37°C: 5.78 ± 6.36"
+    },
+    {
+      "key": "gemcitabine | CU428 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), gemcitabine | CU428 RT",
+      "printed": "1.89",
+      "value": 1.89,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "CU428 RT: 1.89 ± 0.17",
+      "reading_runs": [
+        "gemcitabine | CU428 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "gemcitabine | CU428 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), gemcitabine | CU428 RT",
+      "printed": "0.17",
+      "value": 0.17,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "CU428 RT: 1.89 ± 0.17"
+    },
+    {
+      "key": "gemcitabine | NP1 RT | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), gemcitabine | NP1 RT",
+      "printed": "1.61",
+      "value": 1.61,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "NP1 RT: 1.61 ± 0.35",
+      "reading_runs": [
+        "gemcitabine | NP1 RT | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "gemcitabine | NP1 RT | sem",
+      "run": "derived",
+      "label": "SEM (uM), gemcitabine | NP1 RT",
+      "printed": "0.35",
+      "value": 0.35,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "NP1 RT: 1.61 ± 0.35"
+    },
+    {
+      "key": "gemcitabine | CU428 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), gemcitabine | CU428 37C",
+      "printed": "19.55",
+      "value": 19.55,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "CU428 37°C: 19.55 ± 5.20",
+      "reading_runs": [
+        "gemcitabine | CU428 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "gemcitabine | CU428 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), gemcitabine | CU428 37C",
+      "printed": "5.20",
+      "value": 5.2,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "CU428 37°C: 19.55 ± 5.20"
+    },
+    {
+      "key": "gemcitabine | NP1 37C | ic50",
+      "run": "derived",
+      "label": "IC50 (uM), gemcitabine | NP1 37C",
+      "printed": "13.67",
+      "value": 13.67,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "NP1 37°C: 13.67 ± 5.44",
+      "reading_runs": [
+        "gemcitabine | NP1 37C | reading: pooled fit"
+      ]
+    },
+    {
+      "key": "gemcitabine | NP1 37C | sem",
+      "run": "derived",
+      "label": "SEM (uM), gemcitabine | NP1 37C",
+      "printed": "5.44",
+      "value": 5.44,
+      "scale": 1000,
+      "location": "Fig 1, gemcitabine row",
+      "quote": "NP1 37°C: 13.67 ± 5.44"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "Not reproduced under the primary reading (one fit per replicate column, mean and SEM across replicates): no value matches. Under the reading named in advance (one pooled fit of all replicate columns of a condition), 17 of the 20 IC50 values match the printed two decimals; three differ in the last digits (5-FU CU428 RT 5.82 against 5.83; 5'-dFUR CU428 RT 654.15 against 654.20 and NP1 RT 499.54 against 499.50), possibly from fitting tolerance or starting values; not investigated. The published \"+/- SEM\" values are therefore not SEMs across replicates; what they are was not established (the EC50 standard error extracted from the pooled fits, for information only, does not match them either)."
+}

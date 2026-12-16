@@ -1,0 +1,169 @@
+{
+  "id": "arl-survival",
+  "section": "published",
+  "title": "Overall survival by IPI and aaIPI (log-rank) and unadjusted Cox hazard ratios in CD20-positive AIDS-related lymphoma",
+  "citation": {
+    "authors": "Rapiti N, Abdelatif N, Moosa MS",
+    "title": "Prognostic variables and 4-year survival outcomes in CD20 Positive AIDS-Related Lymphoma in the Anti-retroviral treatment era: A Retrospective Review from a Single Centre in KwaZulu-Natal, South Africa",
+    "journal": "PLoS One",
+    "year": 2022,
+    "volume_pages": "17(9): e0272282",
+    "doi": "10.1371/journal.pone.0272282",
+    "pmid": "36048870",
+    "pmcid": "PMC9436083",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC9436083"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC9436083), linking https://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Data (ZIP) containing one CSV file named S1_Data, one row per patient (102 rows)",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0272282.s001",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0272282.s001.zip",
+    "sha256": "57dea2a1d92893a1721933fdae97c17f525b21dc1aad496627273e8ef166ac45",
+    "bytes": 1587,
+    "committed": true,
+    "human_data": "Retrospective clinical data deposited by the authors as supplementary data; no names or dates, patient numbers 1 to 102"
+  },
+  "analysis": {
+    "method_in_paper": "Kaplan-Meier with log-rank test for OS by IPI and aaIPI (low versus high risk); Cox proportional hazards, unadjusted hazard ratios; Stata 16",
+    "tool": "survival",
+    "curation_decisions": [
+      "Time is the column 'Overall survival (months)'.",
+      "Event (primary reading): the deposited outcome column 'Died/Lost to follow-up' is non-empty (Died or LTFU, 51 events). Decided before running from the paper: the unadjusted OS hazard ratio for chemotherapy cycles, 0.13 (0.07, 0.23), implies a standard error of about 0.3 on the log scale, which needs about 50 events with a 30/70 split; deaths alone are 20.",
+      "Readings named in advance and reported but not used for the verdict: deaths only (LTFU censored), and administrative censoring at 48 months (the paper speaks of 4-year OS).",
+      "Cycles: '<6' is the paper's reference '< 6 (30%)'; '8' is its '6-8 (70%)'. Relabelled so that the reference sorts first.",
+      "Stage: 'Early stage' (reference) versus 'Late stage'.",
+      "PFS is not analyzed: the deposited data have no progression indicator."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "583455080fe79dc2641f19f18700d16298d95f724fc5eefc6bd1b395b4eb78f8"
+  },
+  "published_values": [
+    {
+      "key": "logrank_p_ipi",
+      "label": "OS log-rank p, IPI low vs high",
+      "printed": "0.002",
+      "value": 0.002,
+      "location": "Fig 2 legend (right panel) and Abstract",
+      "quote": "IPI for OS, p-value = 0.002 (right)",
+      "run": "log-rank IPI",
+      "reading_runs": [
+        "reading: deaths only log-rank IPI",
+        "reading: censored at 48 months log-rank IPI"
+      ]
+    },
+    {
+      "key": "logrank_p_aaipi",
+      "label": "OS log-rank p, aaIPI low vs high",
+      "printed": "0.030",
+      "value": 0.03,
+      "location": "Fig 3 legend (right panel) and Abstract",
+      "quote": "aaIPI for OS, p-value = 0.030 (right)",
+      "run": "log-rank aaIPI",
+      "reading_runs": [
+        "reading: deaths only log-rank aaIPI",
+        "reading: censored at 48 months log-rank aaIPI"
+      ]
+    },
+    {
+      "key": "hr_stage",
+      "label": "OS unadjusted HR, Ann Arbor late vs early",
+      "printed": "2.05",
+      "value": 2.05,
+      "location": "Table 4, OS unadjusted HR column",
+      "quote": "Late—III/IV (45%) | ref 2.05 (1.17, 3.59)",
+      "run": "Cox stage",
+      "reading_runs": [
+        "reading: deaths only Cox stage",
+        "reading: censored at 48 months Cox stage"
+      ],
+      "alt_run": "Cox stage, Breslow ties"
+    },
+    {
+      "key": "hr_stage_lo",
+      "label": "lower 95% limit",
+      "printed": "1.17",
+      "value": 1.17,
+      "location": "Table 4",
+      "quote": "2.05 (1.17, 3.59)",
+      "run": "Cox stage",
+      "reading_runs": [
+        "reading: deaths only Cox stage",
+        "reading: censored at 48 months Cox stage"
+      ],
+      "alt_run": "Cox stage, Breslow ties"
+    },
+    {
+      "key": "hr_stage_hi",
+      "label": "upper 95% limit",
+      "printed": "3.59",
+      "value": 3.59,
+      "location": "Table 4",
+      "quote": "2.05 (1.17, 3.59)",
+      "run": "Cox stage",
+      "reading_runs": [
+        "reading: deaths only Cox stage",
+        "reading: censored at 48 months Cox stage"
+      ],
+      "alt_run": "Cox stage, Breslow ties"
+    },
+    {
+      "key": "hr_cycles",
+      "label": "OS unadjusted HR, 6-8 vs <6 cycles",
+      "printed": "0.13",
+      "value": 0.13,
+      "location": "Table 3, OS unadjusted HR column",
+      "quote": "ref 0.13 (0.07, 0.23)",
+      "run": "Cox cycles",
+      "reading_runs": [
+        "reading: deaths only Cox cycles",
+        "reading: censored at 48 months Cox cycles"
+      ],
+      "alt_run": "Cox cycles, Breslow ties"
+    },
+    {
+      "key": "hr_cycles_lo",
+      "label": "lower 95% limit",
+      "printed": "0.07",
+      "value": 0.07,
+      "location": "Table 3",
+      "quote": "ref 0.13 (0.07, 0.23)",
+      "run": "Cox cycles",
+      "reading_runs": [
+        "reading: deaths only Cox cycles",
+        "reading: censored at 48 months Cox cycles"
+      ],
+      "alt_run": "Cox cycles, Breslow ties"
+    },
+    {
+      "key": "hr_cycles_hi",
+      "label": "upper 95% limit",
+      "printed": "0.23",
+      "value": 0.23,
+      "location": "Table 3",
+      "quote": "ref 0.13 (0.07, 0.23)",
+      "run": "Cox cycles",
+      "reading_runs": [
+        "reading: deaths only Cox cycles",
+        "reading: censored at 48 months Cox cycles"
+      ],
+      "alt_run": "Cox cycles, Breslow ties"
+    }
+  ],
+  "convention": "Tied event times in the Cox model: Stata 16 (the paper's software) uses the Breslow approximation by default. Stemleaf fits Efron by default and, since 2026-11-12, has a ties option (efron or breslow), so under rule 10 the runs \"Cox stage, Breslow ties\" and \"Cox cycles, Breslow ties\" (alt_run) count as the stated convention. The primary runs stay at the default (Efron), so the first-run numbers remain in this file.",
+  "verdict_note": "Not reproduced, 7 of 8 values match (2 in the primary runs, 5 only with Breslow ties). Log-rank p for IPI reproduced (0.002). The hazard ratios differ in the second decimal under the default Efron ties (Stemleaf 2.08 (1.19, 3.64) and 0.12 (0.07, 0.21)) and match the printed values with ties set to Breslow: 2.05 (1.17, 3.59) and 0.13 (0.07, 0.23) (the lower limit for cycles, 0.07, matched in both). R coxph with ties = \"breslow\" gives the same numbers (diagnostics/ties.R, ties.out.txt). The aaIPI log-rank p is 0.116 in Stemleaf and in R survdiff against 0.030 printed; no reading named in advance (deaths only: 0.133; censoring at 48 months: 0.116) reproduces it, cause unknown (possibly a different aaIPI classification than the deposited column). That one value keeps the case at \"not reproduced\".",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 2,
+    "published_values": 8,
+    "note": "First run, before the Cox tie option existed (Efron only): 2 of 8 matched (IPI log-rank p and the lower limit for cycles); the four other hazard-ratio values and the interval limits differed in the second decimal, the aaIPI log-rank p did not match."
+  }
+}

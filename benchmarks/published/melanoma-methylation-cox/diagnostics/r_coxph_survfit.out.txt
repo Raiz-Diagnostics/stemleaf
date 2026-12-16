@@ -1,0 +1,18 @@
+training n 307 events 140 coxph(risk_score): HR 2.7306 (2.0755-3.5924) Wald p 7.09e-13
+Call: survfit(formula = Surv(os_days, status) ~ risk_group, data = x)
+
+                       n events median 0.95LCL 0.95UCL
+risk_group=high-risk 154     83   1315     877    1780
+risk_group=low-risk  153     57   5101    3869    6873
+plain median of the time column by group: 743.5 2022 
+risk score summary: 0.9015518 3.201438 3.698592 3.6048 4.134151 5.034876 
+
+validation n 154 events 80 coxph(risk_score): HR 2.2584 (1.5022-3.3953) Wald p 9e-05
+Call: survfit(formula = Surv(os_days, status) ~ risk_group, data = x)
+
+                      n events median 0.95LCL 0.95UCL
+risk_group=high-risk 89     53   1413    1059    1691
+risk_group=low-risk  65     27   3195    2004      NA
+plain median of the time column by group: 813 1492 
+risk score summary: 0.8777409 3.364638 3.798774 3.720149 4.18483 4.984143 
+

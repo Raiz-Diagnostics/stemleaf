@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reference Interval</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.ri .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.ri .sl-axis line) { stroke: #444; }
+:where(.ri .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.ri .sl-axis-label) { font-size: 12px; }
+:where(.ri .ri-frame) { fill: none; stroke: #b9b9b9; }
+:where(.ri .ri-bar) { fill: #b9cbba; stroke: #555; stroke-width: 1; cursor: pointer; }
+:where(.ri .ri-bar.sl-sel) { fill: #e0a458; }
+:where(.ri .ri-rug) { fill: #2f6189; fill-opacity: .7; }
+:where(.ri .ri-rug.ri-flag, .ri .sl-pt.ri-flag) { fill: #d0021b; fill-opacity: 1; }
+:where(.ri .ri-band-np) { fill: rgba(31, 95, 191, .14); stroke: none; }
+:where(.ri .ri-band-par) { fill: rgba(47, 125, 47, .14); stroke: none; }
+:where(.ri .ri-band-rob) { fill: rgba(196, 118, 0, .16); stroke: none; }
+:where(.ri .ri-np) { stroke: #2f6189; stroke-width: 2; fill: none; }
+:where(.ri .ri-par) { stroke: #2f7d2f; stroke-width: 2; stroke-dasharray: 7 4; fill: none; }
+:where(.ri .ri-rob) { stroke: #c47600; stroke-width: 2; stroke-dasharray: 2 3; fill: none; }
+:where(.ri .ri-ver) { stroke: #7a1fa2; stroke-width: 1.6; stroke-dasharray: 10 3 2 3; fill: none; }
+:where(.ri .ri-fit) { stroke: #d0021b; stroke-width: 1.6; fill: none; }
+:where(.ri .ri-zero) { stroke: #777; stroke-width: 1; }
+:where(.ri .ri-prof) { stroke: #2f6189; stroke-width: 1.8; fill: none; }
+:where(.ri .ri-cut) { stroke: #777; stroke-dasharray: 5 3; fill: none; }
+:where(.ri .ri-lam) { fill: #d0021b; stroke: #fff; }
+.ri-plot { max-width: 100%; height: auto; display: block; }
+.ri-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.ri-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.ri-bar .sl-toolbar { margin: 0; }
+.ri-params input[type=number] { width: 76px; font-size: 12px; }
+.ri-params .ri-tf { display: inline-flex; gap: 0; }
+.ri-params .ri-tf button { padding: 1px 8px; }
+.ri-params .ri-tf button.on { background: #cdebfa; font-weight: 600; }
+.ri-note { font-size: 12px; color: #444; margin: 4px 0 8px; max-width: 760px; }
+.ri-notice { margin: 6px 0; padding: 6px 10px; border: 1px solid #d9a441; background: #fff6e0; font-size: 12px; }
+.ri-verdict { margin: 6px 0 8px; padding: 6px 10px; border: 1px solid #b7d5b7; background: #eef7ee; font-size: 12.5px; max-width: 760px; }
+.ri-verdict.warn { border-color: #e0b97a; background: #fff7e8; }
+.ri-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin: 2px 0 6px; }
+.ri-legend .item { display: inline-flex; gap: 6px; align-items: center; }
+.ri-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #2f6189; }
+.ri-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.ri-side { flex: 0 0 220px; max-width: 280px; }
+.ri-report { flex: 1 1 560px; min-width: 0; }
+.ri-cols { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
+.ri-launch { display: none; margin: 4px 0 8px; }
+.ri-launch.open { display: block; }
+.ri-sub { font-weight: 600; margin: 8px 0 2px; font-size: 12px; }
+.sl-table td.ri-bad { color: #8a0013; font-weight: 600; }
+.sl-table td.ri-ok { color: #1d6b1d; }
+</style>
+</head>
+<body>
+<div class="sl-report ri">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  const axStates = new Map(); // one interactive axes state per plot
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  let histRedraws = [];       // histogram overlays that depend on the shared selection
+  const selToolbar = K.select.toolbar();
+  const applySel = () => K.select.apply(root);
+  K.select.on(() => { applySel(); for (const f of histRedraws) f(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'y', 'by', 'central', 'ci_level', 'transform', 'boot', 'seed', 'verify_lower', 'verify_upper'];
+  const VIEW_KEYS = ['np', 'par', 'rob', 'ver'];
+  const VIEW_DEFAULT = { np: true, par: true, rob: true, ver: true };
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const view = (k) => (spec.view && spec.view[k] !== undefined ? !!spec.view[k] : !!VIEW_DEFAULT[k]);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function setView(k, v) { spec = { ...spec, view: { ...(spec.view || {}), [k]: v } }; draw(true, true); }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, y: spec.y };
+    for (const k of SERVER_KEYS) if (k !== 'dataset' && k !== 'y' && spec[k] != null) s[k] = spec[k];
+    const v = {}; for (const k of VIEW_KEYS) if (spec.view && spec.view[k] !== undefined && !!spec.view[k] !== VIEW_DEFAULT[k]) v[k] = !!spec.view[k]; if (Object.keys(v).length) s.view = v;
+    const a = {}; for (const [k, st] of axStates) { const t = st.toSpec(); if (t) { for (const q of ['x', 'y']) if (t[q]) t[q] = t[q].map((n) => +n.toPrecision(7)); a[k] = t; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const firstGood = (sc) => (sc.reports || []).find((r) => !r.message);
+  function numbersFor(sc) {
+    const r = firstGood(sc); const n = { n: r.n, lower_limit: r.nonparametric.lower.estimate, upper_limit: r.nonparametric.upper.estimate, n_tukey_flagged: r.outliers.tukey.n_flagged };
+    if (r.verification) n.n_outside = r.verification.n_outside;
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const r = firstGood(sc); if (!r) return 'Reference interval: no report.';
+    const np = r.nonparametric, p = r.parametric; const parts = [];
+    parts.push(`Reference interval for ${sc.y}, n ${r.n}: nonparametric ${sg(np.lower.estimate, 4)} to ${sg(np.upper.estimate, 4)}; parametric (${sc.transform === 'none' ? 'raw' : sc.transform === 'log' ? 'log' : `Box-Cox, lambda ${sg(sc.lambda, 3)}`}) ${sg(p.lower.estimate, 4)} to ${sg(p.upper.estimate, 4)}.`);
+    if (r.robust && !r.robust.message) parts.push(`Robust ${sg(r.robust.lower.estimate, 4)} to ${sg(r.robust.upper.estimate, 4)}.`);
+    if (r.outliers.tukey.n_flagged) parts.push(`${r.outliers.tukey.n_flagged} Tukey outlier(s) flagged.`);
+    if (r.verification) parts.push(`${r.verification.n_outside} of ${r.n} outside the interval being verified.`);
+    if (sc.partition) parts.push(sc.partition.any_partition ? `Partition suggested for ${sc.partition.flagged.join('; ')}.` : 'No partition suggested.');
+    const sel = K.select.size(); if (sel) parts.push(`${sel} rows selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc || !firstGood(sc)) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(patch)) if (patch[k] === undefined) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling reference_interval on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function numField(label, key, dflt, { min = 0, max, step = 'any', blankOk = false, unit = '', int = false } = {}) {
+    const inp = h('input', { type: 'number', step: String(step), 'aria-label': label });
+    if (min != null) inp.min = String(min);
+    if (max != null) inp.max = String(max);
+    inp.value = spec[key] != null ? String(spec[key]) : (dflt != null ? String(dflt) : '');
+    const apply = () => {
+      const t = inp.value.trim();
+      if (t === '') { if (blankOk) { if (spec[key] != null) rerun({ [key]: undefined }, { keepView: true }); } else inp.value = String(dflt); return; }
+      const v = Number(t); if (!Number.isFinite(v) || (min != null && v < min) || (max != null && v > max) || (int && !Number.isInteger(v))) { inp.value = spec[key] != null ? String(spec[key]) : String(dflt ?? ''); return; }
+      if (v !== (spec[key] ?? dflt)) rerun({ [key]: v }, { keepView: true });
+    };
+    inp.addEventListener('change', apply);
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(); });
+    return h('label', null, label, ' ', inp, unit ? ` ${unit}` : '');
+  }
+  function paramBar() {
+    const tf = spec.transform ?? 'none';
+    const tfBox = h('span', { class: 'ri-tf' }, ...[['none', 'Raw'], ['log', 'Log'], ['boxcox', 'Box-Cox']].map(([v, t]) => { const b = h('button', { class: 'sl-btn' + (tf === v ? ' on' : ''), type: 'button', text: t, title: v === 'none' ? 'Normal theory on the raw scale' : v === 'log' ? 'Normal theory after a log transform (values must be above 0)' : 'Normal theory after a Box-Cox transform, lambda by profile likelihood (values must be above 0)' }); b.addEventListener('click', () => { if (tf !== v) rerun({ transform: v === 'none' ? undefined : v }, { keepView: true }); }); return b; }));
+    const l1 = h('div', { class: 'ri-bar ri-params' }, numField('Central', 'central', 0.95, { min: 0.5, max: 0.999, step: 0.01 }), numField('Confidence', 'ci_level', 0.9, { min: 0.5, max: 0.999, step: 0.01 }), h('span', null, 'Scale ', tfBox),
+      numField('Bootstrap', 'boot', 200, { min: 0, max: 5000, step: 50, int: true }), numField('Seed', 'seed', 20261109, { min: 0, max: 4294967295, int: true }));
+    const l2 = h('div', { class: 'ri-bar ri-params' }, h('span', { class: 'sl-muted', text: 'Verify against an existing interval:' }), numField('Lower', 'verify_lower', null, { min: null, blankOk: true }), numField('Upper', 'verify_upper', null, { min: null, blankOk: true }));
+    return [l1, l2];
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', null, 'Y, Results: ', h('b', null, spec.y || ''), spec.by ? [' By: ', h('b', null, spec.by)] : null);
+    const line1 = h('div', { class: 'ri-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'ri-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Are these intervals reasonable for a reference population, and which method would you report?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2, ...paramBar()];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'ri-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Results' }, { key: 'by', label: 'By' }], values: { y: spec.y ? [spec.y] : [], by: spec.by ? [spec.by] : [] },
+      onOk: (v) => {
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        if (!v.y[0] || !cont.has(v.y[0])) { notice = 'Choose a continuous column for Y, Results.'; draw(false, false); return; }
+        launchOpen = false; rerun({ y: v.y[0], by: v.by[0] || undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 560, PH = 330; const M = { l: 58, r: 16, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key) => { if (!axStates.has(key)) axStates.set(key, K.axes.state(spec.axes && spec.axes[key])); return axStates.get(key); };
+  const finite = (a) => a.filter((v) => Number.isFinite(v));
+  function makeScale(ax, axis, values, range, exact) {
+    const all = finite(values); const auto = exact ? [Math.min(...all), Math.max(...all)] : S.pad([Math.min(...all), Math.max(...all)]);
+    const dom = ax.get(axis, auto);
+    const f = S.linear(dom, range); f.tickList = () => K.axes.ticks(ax, axis, dom); return f;
+  }
+  // cfg: { key, xlab, ylab, xvals, yvals, yexact, draw(g, sx, sy), points: [{i, x, y}], onSvg(svg) }
+  function xyPlot(cfg) {
+    const ax = axFor(cfg.key); const svg = S.create(PW, PH); svg.setAttribute('class', 'sl-svg ri-plot'); svg.removeAttribute('height');
+    if (cfg.name) { svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', cfg.name); }
+    const opts = { plot: PRECT(), state: ax, labels: { x: cfg.xlab, y: cfg.ylab }, points: () => [] };
+    const paint = () => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const sx = makeScale(ax, 'x', cfg.xvals, [M.l, PW - M.r]), sy = makeScale(ax, 'y', cfg.yvals, [PH - M.b, M.t], cfg.yexact);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'ri-frame' }));
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: 'ri-clip-' + cfg.key }); cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+      const g = S.el('g', { 'clip-path': `url(#ri-clip-${cfg.key})` }); svg.append(g);
+      cfg.draw(g, sx, sy);
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: cfg.xlab }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: cfg.ylab });
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.points = () => (cfg.points || []).map((p) => ({ i: p.i, x: sx(p.x), y: sy(p.y) }));
+    };
+    const repaint = () => {
+      paint(); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    if (cfg.onSvg) cfg.onSvg(svg, paint);
+    paint();
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    if (cfg.selRedraw) histRedraws.push(() => { paint(); applySel(); });
+    return svg;
+  }
+  const tipEl = (el, text) => { const t = S.el('title'); t.textContent = text; el.append(t); return el; };
+  const vline = (g, sx, v, y0, y1, cls) => { if (Number.isFinite(v)) g.append(S.el('line', { x1: sx(v), x2: sx(v), y1: y0, y2: y1, class: cls })); };
+  const band = (g, sx, lo, hi, y0, y1, cls) => { if (Number.isFinite(lo) && Number.isFinite(hi)) { const a = Math.min(sx(lo), sx(hi)), b = Math.max(sx(lo), sx(hi)); g.append(S.el('rect', { x: a, y: y0, width: Math.max(1, b - a), height: y1 - y0, class: cls })); } };
+  const item = (cls, text, color, dash) => { const sw = h('span', { class: 'ri-swatch' }); if (color) sw.style.borderTopColor = color; if (dash) sw.style.borderTopStyle = dash; return h('span', { class: 'item' }, sw, text); };
+
+  // Acklam's rational approximation of the normal quantile (plotting positions only)
+  function qnormA(p) {
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    const pl = 0.02425; let q, r;
+    if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - pl) { q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  const tfFwd = (v, sc) => (v == null ? null : sc.transform === 'log' ? Math.log(v) : sc.transform === 'boxcox' ? (sc.lambda === 0 ? Math.log(v) : (Math.pow(v, sc.lambda) - 1) / sc.lambda) : v);
+
+  // ---------- plots ----------
+  function niceBins(xs) {
+    const n = xs.length; let lo = Infinity, hi = -Infinity; for (const v of xs) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (!(hi > lo)) { return { breaks: [lo - 0.5, lo + 0.5] }; }
+    const k = Math.min(40, Math.max(12, Math.ceil(Math.sqrt(n)) + 4));
+    const raw = (hi - lo) / k, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag; const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+    const start = Math.floor(lo / step) * step; const breaks = []; for (let b = start; b < hi + step * 0.999; b += step) breaks.push(+b.toPrecision(12));
+    if (breaks[breaks.length - 1] < hi) breaks.push(+(breaks[breaks.length - 1] + step).toPrecision(12));
+    return { breaks };
+  }
+  function histPlot(key, sc, r) {
+    const P = r.points; const { breaks } = niceBins(P.x); const nb = breaks.length - 1;
+    const binOf = (v) => { for (let b = 0; b < nb; b++) if (v <= breaks[b + 1] && (v > breaks[b] || (b === 0 && v >= breaks[0]))) return b; return nb - 1; };
+    const counts = new Array(nb).fill(0), rowsIn = Array.from({ length: nb }, () => []);
+    P.x.forEach((v, k) => { const b = binOf(v); counts[b]++; rowsIn[b].push(P.row[k]); });
+    const maxC = Math.max(...counts);
+    const np = r.nonparametric, p = r.parametric, rb = r.robust; const v = r.verification;
+    const xv = P.x.concat(breaks, view('np') ? [np.lower.estimate, np.upper.estimate] : [], view('par') ? [p.lower.estimate, p.upper.estimate] : [], view('rob') && !rb.message ? [rb.lower.estimate, rb.upper.estimate] : [], v && view('ver') ? [v.lower, v.upper].filter((q) => q != null) : []);
+    const flagged = new Set(r.outliers.tukey.rows);
+    return xyPlot({ key, name: `Histogram of ${sc.y} with reference limits`, xlab: sc.y + (sc.by && r.level != null ? ` (${r.level})` : ''), ylab: 'Count', xvals: finite(xv), yvals: [0, maxC * 1.18], yexact: true,
+      points: P.x.map((x, k) => ({ i: P.row[k], x, y: 0 })), selRedraw: true,
+      draw: (g, sx, sy) => {
+        const y0 = sy(0), yTop = M.t;
+        const sel = K.select.get();
+        if (view('np')) { band(g, sx, np.lower.lower_ci, np.lower.upper_ci, yTop, y0, 'ri-band-np'); band(g, sx, np.upper.lower_ci, np.upper.upper_ci, yTop, y0, 'ri-band-np'); }
+        if (view('par')) { band(g, sx, p.lower.ci_lower, p.lower.ci_upper, yTop, y0, 'ri-band-par'); band(g, sx, p.upper.ci_lower, p.upper.ci_upper, yTop, y0, 'ri-band-par'); }
+        if (view('rob') && !rb.message) { band(g, sx, rb.lower.ci_lower, rb.lower.ci_upper, yTop, y0, 'ri-band-rob'); band(g, sx, rb.upper.ci_lower, rb.upper.ci_upper, yTop, y0, 'ri-band-rob'); }
+        for (let b = 0; b < nb; b++) {
+          const x0 = sx(breaks[b]), x1 = sx(breaks[b + 1]);
+          const bar = S.el('rect', { x: x0, y: sy(counts[b]), width: Math.max(1, x1 - x0), height: y0 - sy(counts[b]), class: 'ri-bar', 'data-bin': b });
+          tipEl(bar, `${sg(breaks[b], 5)} to ${sg(breaks[b + 1], 5)}: ${counts[b]}`); g.append(bar);
+          const sc2 = rowsIn[b].filter((q) => sel.has(q)).length;
+          if (sc2) { const ov = S.el('rect', { x: x0, y: sy(sc2), width: Math.max(1, x1 - x0), height: y0 - sy(sc2), class: 'ri-bar sl-sel', 'data-bin': b }); tipEl(ov, `${sc2} of ${counts[b]} selected`); g.append(ov); }
+        }
+        if (view('np')) { vline(g, sx, np.lower.estimate, yTop, y0, 'ri-np'); vline(g, sx, np.upper.estimate, yTop, y0, 'ri-np'); }
+        if (view('par')) { vline(g, sx, p.lower.estimate, yTop, y0, 'ri-par'); vline(g, sx, p.upper.estimate, yTop, y0, 'ri-par'); }
+        if (view('rob') && !rb.message) { vline(g, sx, rb.lower.estimate, yTop, y0, 'ri-rob'); vline(g, sx, rb.upper.estimate, yTop, y0, 'ri-rob'); }
+        if (v && view('ver')) { vline(g, sx, v.lower, yTop, y0, 'ri-ver'); vline(g, sx, v.upper, yTop, y0, 'ri-ver'); }
+        // rug of the results (carries data-i: selection, row states, labels)
+        P.x.forEach((x, k) => { const cy = y0 - 4 - (k % 3) * 4; g.append(tipEl(S.el('circle', { cx: sx(x), cy, r: 2.2, class: 'ri-rug sl-pt' + (flagged.has(P.row[k]) ? ' ri-flag' : ''), 'data-i': P.row[k] }), `Row ${P.row[k] + 1}: ${sg(x, 6)}${flagged.has(P.row[k]) ? ' (Tukey outlier)' : ''}`)); });
+      },
+      onSvg: (svg) => {
+        svg.addEventListener('click', (ev) => {
+          const bin = ev.target.closest && ev.target.closest('[data-bin]');
+          if (bin && K.select.mode() === 'arrow') { K.select.toggle(rowsIn[+bin.getAttribute('data-bin')] || [], ev.shiftKey); ev.stopImmediatePropagation(); }
+        }, true);
+      } });
+  }
+  function histLegend(r) {
+    const out = [];
+    if (view('np')) out.push(item('', 'Nonparametric', '#2f6189'));
+    if (view('par')) out.push(item('', 'Parametric', '#2f7d2f', 'dashed'));
+    if (view('rob') && !r.robust.message) out.push(item('', 'Robust', '#c47600', 'dotted'));
+    if (r.verification && view('ver')) out.push(item('', 'Interval being verified', '#7a1fa2', 'dashed'));
+    out.push(h('span', { class: 'item', text: 'Shaded bands: confidence intervals of the limits. Dots at the bottom: the results (red: Tukey outlier).' }));
+    return h('div', { class: 'ri-legend' }, ...out);
+  }
+  function nqPlot(key, sc, r) {
+    const P = r.points; const n = P.z.length; const order = P.z.map((_, i) => i).sort((a, b) => P.z[a] - P.z[b] || a - b);
+    const q = order.map((_, k) => qnormA((k + 1 - 0.375) / (n + 0.25)));
+    const zs = order.map((k) => P.z[k]), rows = order.map((k) => P.row[k]); const flagged = new Set(r.outliers.tukey.rows);
+    const m = r.parametric.mean, s = r.parametric.sd;
+    const lim = [r.parametric.lower.scale_estimate, r.parametric.upper.scale_estimate];
+    const rob = r.robust.message ? [] : [r.robust.lower.scale_estimate, r.robust.upper.scale_estimate];
+    const tfName = sc.transform === 'none' ? sc.y : sc.transform === 'log' ? `log(${sc.y})` : `Box-Cox(${sc.y}, λ = ${sg(sc.lambda, 3)})`;
+    return xyPlot({ key, name: `Normal quantile plot of ${tfName}`, xlab: 'Normal quantile', ylab: tfName, xvals: q.concat([-2.6, 2.6]), yvals: zs.concat(lim, rob, [m - 2.6 * s, m + 2.6 * s]),
+      points: zs.map((z, k) => ({ i: rows[k], x: q[k], y: z })),
+      draw: (g, sx, sy) => {
+        g.append(S.el('path', { d: `M${sx(-2.6)},${sy(m - 2.6 * s)}L${sx(2.6)},${sy(m + 2.6 * s)}`, class: 'ri-fit' }));
+        for (const v of lim) g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(v), y2: sy(v), class: 'ri-par' }));
+        for (const v of rob) g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(v), y2: sy(v), class: 'ri-rob' }));
+        zs.forEach((z, k) => g.append(tipEl(S.el('circle', { cx: sx(q[k]), cy: sy(z), r: 2.8, class: 'sl-pt' + (flagged.has(rows[k]) ? ' ri-flag' : ''), 'data-i': rows[k] }), `Row ${rows[k] + 1}: ${sg(P.x[order[k]], 6)}${sc.transform === 'none' ? '' : ` (analysis scale ${sg(z, 5)})`}`)));
+      } });
+  }
+  function profilePlot(key, sc) {
+    const bc = sc.boxcox; const lam = bc.grid, ll = bc.profile; const ok = lam.map((_, k) => k).filter((k) => ll[k] != null);
+    const cut = Math.max(...ok.map((k) => ll[k])) - 1.9207293;
+    return xyPlot({ key, name: 'Box-Cox profile log-likelihood', xlab: 'Lambda', ylab: 'Profile log-likelihood', xvals: ok.map((k) => lam[k]), yvals: ok.map((k) => ll[k]).concat([cut]),
+      draw: (g, sx, sy) => {
+        g.append(S.el('path', { d: ok.map((k, j) => `${j ? 'L' : 'M'}${sx(lam[k]).toFixed(2)},${sy(ll[k]).toFixed(2)}`).join(''), class: 'ri-prof' }));
+        g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(cut), y2: sy(cut), class: 'ri-cut' }));
+        const kb = lam.indexOf(bc.lambda); g.append(tipEl(S.el('circle', { cx: sx(bc.lambda), cy: sy(ll[kb]), r: 4.5, class: 'ri-lam' }), `lambda ${bc.lambda}`));
+      } });
+  }
+
+  // ---------- tables ----------
+  const ciTxt = (lo, hi) => (lo == null || hi == null ? '(not available)' : `${sg(lo, 4)} to ${sg(hi, 4)}`);
+  function intervalsNode(sc, r) {
+    const np = r.nonparametric, p = r.parametric, b = r.robust; const lvl = sg(100 * sc.ci_level, 3);
+    const lo = sg(100 * (1 - sc.central) / 2, 3), hi = sg(100 * (1 + sc.central) / 2, 3);
+    const tfn = sc.transform === 'none' ? 'raw scale' : sc.transform === 'log' ? 'log scale' : `Box-Cox, λ ${sg(sc.lambda, 3)}`;
+    const rows = [
+      { m: `Nonparametric (${lo}th and ${hi}th percentiles)`, l: np.lower.estimate, lc: ciTxt(np.lower.lower_ci, np.lower.upper_ci), u: np.upper.estimate, uc: ciTxt(np.upper.lower_ci, np.upper.upper_ci) },
+      { m: `Parametric (${tfn})`, l: p.lower.estimate, lc: ciTxt(p.lower.ci_lower, p.lower.ci_upper), u: p.upper.estimate, uc: ciTxt(p.upper.ci_lower, p.upper.ci_upper) },
+    ];
+    if (!b.message) rows.push({ m: `Robust biweight (${tfn})`, l: b.lower.estimate, lc: ciTxt(b.lower.ci_lower, b.lower.ci_upper), u: b.upper.estimate, uc: ciTxt(b.upper.ci_lower, b.upper.ci_upper) });
+    const t = K.table({ columns: [{ key: 'm', label: 'Method', align: 'text' }, { key: 'l', label: 'Lower limit', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'lc', label: `${lvl}% interval`, align: 'text' }, { key: 'u', label: 'Upper limit', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'uc', label: `${lvl}% interval`, align: 'text' }], rows });
+    const kids = [t];
+    const notes = [];
+    if (!np.ci_available) notes.push(`The rank-based intervals need n of at least ${np.n_needed_for_ci} at these percentiles and this confidence; with n ${r.n} ${(np.lower.lower_ci == null || np.upper.upper_ci == null) ? 'the outer end of an interval does not exist (shown as not available)' : 'some ends do not exist'}.`);
+    if (r.n < 120) notes.push('Fewer than 120 results: the nonparametric percentiles are a rough guide, and the parametric or robust limits may serve better if the distribution suits them.');
+    if (np.lower.estimable === false || np.upper.estimable === false) notes.push('At this n the (n+1)p rank falls outside the data, so a percentile is the smallest or largest result.');
+    if (b.message) notes.push(`Robust method: ${b.message}.`);
+    else notes.push(b.boot_used ? `Robust intervals: percentile bootstrap, ${b.boot_used} resamples (${b.boot_valid} usable), seed ${sc.seed}; lambda is held fixed across resamples.` : 'Robust method: no bootstrap interval (bootstrap off or too many results for the draw cap).');
+    notes.push('Nonparametric rank intervals use binomial ranks (conservative: coverage is at least the stated level). Parametric intervals are a large-sample approximation: limit ± t × s × sqrt(1/n + z²/(2(n−1))), back-transformed. Biweight constants c = 6 (location) and c = 9 (scale) are the common defaults, not a reproduction of the published method.');
+    for (const t2 of notes) kids.push(h('div', { class: 'ri-note', text: t2 }));
+    return K.node('Reference Limits', kids);
+  }
+  function summaryBlock(sc, r) {
+    const np = r.nonparametric; const warn = r.n < 120;
+    const tf = sc.transform === 'none' ? '' : sc.transform === 'log' ? ' after a log transform' : ` after a Box-Cox transform (λ ${sg(sc.lambda, 3)}${sc.boxcox ? `, grid interval ${sg(sc.boxcox.ci_lower, 3)} to ${sg(sc.boxcox.ci_upper, 3)}` : ''})`;
+    const sw = r.parametric.shapiro; const fits = sw ? (sw.p < 0.05 ? `Shapiro-Wilk rejects normality on this scale (p ${pTxt(sw.p)}); prefer the nonparametric or robust limits, or try a transform.` : `Shapiro-Wilk does not reject normality on this scale (p ${pTxt(sw.p)}).`) : '';
+    const box = h('div', { class: 'ri-verdict' + (warn ? ' warn' : '') }, h('b', { text: `${sg(100 * sc.central, 4)}% reference interval: ${sg(np.lower.estimate, 4)} to ${sg(np.upper.estimate, 4)} ` }), `(nonparametric, n ${r.n}). Parametric${tf}: ${sg(r.parametric.lower.estimate, 4)} to ${sg(r.parametric.upper.estimate, 4)}. `, fits);
+    const kids = [box];
+    if (r.outliers.tukey.n_flagged || r.outliers.dixon_reed.low.flagged || r.outliers.dixon_reed.high.flagged) kids.push(h('div', { class: 'ri-note', text: `Outliers are flagged below and left in the data; to remove them, select the rows and Exclude them in the Rows panel.` }));
+    return kids;
+  }
+  function outliersNode(sc, r) {
+    const o = r.outliers, t = o.tukey, d = o.dixon_reed;
+    const rows = [['Tukey fences (1.5 × IQR)', `${sg(t.lower_fence, 5)} to ${sg(t.upper_fence, 5)}`], ['Flagged by Tukey', t.n_flagged ? t.values.map((v, i) => `${sg(v, 5)} (row ${t.rows[i] + 1})`).join(', ') : 'none'],
+      ['Dixon-Reed, low end', `${sg(d.low.value, 5)}: gap/range ${d.low.ratio == null ? 'NA' : sg(d.low.ratio, 3)}${d.low.flagged ? ' (flagged, at least 1/3)' : ''}`], ['Dixon-Reed, high end', `${sg(d.high.value, 5)}: gap/range ${d.high.ratio == null ? 'NA' : sg(d.high.ratio, 3)}${d.high.flagged ? ' (flagged, at least 1/3)' : ''}`]];
+    return K.node('Outliers (flagged, not removed)', [K.kv(rows), h('div', { class: 'ri-note', text: 'Tukey: below Q1 − 1.5 IQR or above Q3 + 1.5 IQR (quartiles by the (n+1)p rule). Dixon-Reed: the gap between an extreme value and its neighbor divided by the range, flagged at one third or more. Flagged points are red in the plots; nothing is removed.' })]);
+  }
+  function verifyNode(sc, r) {
+    const v = r.verification; if (!v) return null;
+    const rows = [['Interval being verified', `${v.lower == null ? '(no lower limit)' : sg(v.lower, 5)} to ${v.upper == null ? '(no upper limit)' : sg(v.upper, 5)}`], ['Results outside', `${v.n_outside} of ${r.n} (${v.n_below} below, ${v.n_above} above)`],
+      ['Expected outside', `${sg(v.expected_outside, 3)} (${sg(100 * v.expected_fraction, 3)}%)`], ['Exact binomial tail', `P(at least ${v.n_outside} outside) = ${pTxt(v.p_tail)}`]];
+    rows.push(['20-result rule', v.rule ? v.rule : r.n === 20 ? 'needs both limits' : `not applicable (needs exactly 20 results and both limits; n is ${r.n})`]);
+    const cls = v.rule === 'accept' ? '' : v.rule ? ' warn' : (v.p_tail < 0.05 ? ' warn' : '');
+    return K.node('Verification of an Existing Interval', [h('div', { class: 'ri-verdict' + cls }, v.rule ? `${v.n_outside} of ${r.n} outside: ${v.rule}.` : `${v.n_outside} of ${r.n} outside; ${sg(v.expected_outside, 3)} expected.`), K.kv(rows),
+      h('div', { class: 'ri-note', text: 'The 20-result rule (accept at 2 or fewer outside, test another 20 at 3 or 4, reject at 5 or more) is a common laboratory convention; it is not applied here as a claim of compliance with any guideline. The binomial tail is exact and uses the expected fraction outside, so it applies at any n.' })]);
+  }
+  function partitionNode(sc) {
+    const pt = sc.partition; if (!pt) return null;
+    if (!pt.pairs.length) return K.node('Partition', h('div', { class: 'ri-note', text: 'Fewer than two groups have two or more results; nothing to compare.' }));
+    const rows = pt.pairs.map((q) => ({ pair: `${q.a} vs ${q.b}`, n: `${q.n_a}, ${q.n_b}`, ma: q.mean_a, mb: q.mean_b, z: q.z, zc: q.z_critical, sr: q.sd_ratio, rec: q.partition ? 'partition' : 'combine', _q: q }));
+    const t = K.table({ columns: [{ key: 'pair', label: 'Groups', align: 'text' }, { key: 'n', label: 'n', align: 'text' }, { key: 'ma', label: 'Mean, first', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'mb', label: 'Mean, second', align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'z', label: 'z', align: 'num', fmt: (v) => sg(v, 4) }, { key: 'zc', label: 'Critical z*', align: 'num', fmt: (v) => sg(v, 4) }, { key: 'sr', label: 'SD ratio', align: 'num', fmt: (v) => sg(v, 3) }, { key: 'rec', label: 'Suggestion', align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { tr.children[7].classList.add(rows[k]._q.partition ? 'ri-bad' : 'ri-ok'); });
+    const rec = pt.any_partition ? `Separate intervals are suggested for ${pt.flagged.join('; ')}.` : 'One combined interval is suggested: no pair reaches the z or SD-ratio criterion.';
+    const small = pt.small_groups.length ? ` Groups under 40 results (${pt.small_groups.join(', ')}) give unstable intervals.` : '';
+    return K.node('Partition by ' + sc.by, [h('div', { class: 'ri-verdict' + (pt.any_partition ? ' warn' : '') }, rec + small), t,
+      h('div', { class: 'ri-note', text: 'Harris-Boyd style criteria on the analysis scale: z = (mean₁ − mean₂) / sqrt(s₁²/n₁ + s₂²/n₂) against z* = 3 sqrt(n̄/120) with n̄ the mean of the two group sizes, and the larger SD over the smaller against 1.5. A pair is flagged when either is exceeded. These are screening criteria; the decision also needs clinical sense.' })]);
+  }
+
+  // ---------- one report ----------
+  function reportNode(sc, r, idx) {
+    const title = `Reference Interval: ${sc.y}${r.level != null ? ` (${sc.by} = ${r.level})` : ''}`;
+    if (r.message) return K.node(title, h('div', { class: 'ri-note', text: `${r.message}. ${r.n_rows} rows in this group.` }));
+    const k = (s) => `${idx}-${s}`;
+    const meth = h('div', { class: 'ri-bar' }, chk('Nonparametric', view('np'), (v) => setView('np', v)), chk('Parametric', view('par'), (v) => setView('par', v)), chk('Robust', view('rob') && !r.robust.message, (v) => setView('rob', v)), r.verification ? chk('Interval being verified', view('ver'), (v) => setView('ver', v)) : null);
+    const kids = [
+      ...summaryBlock(sc, r), intervalsNode(sc, r),
+      K.node('Histogram with Limits', [meth, histPlot(k('hist'), sc, r), histLegend(r)]),
+      K.node('Normal Quantile Plot', [nqPlot(k('nq'), sc, r), h('div', { class: 'ri-note', text: `Values on the analysis scale against normal quantiles (plotting positions (i − 0.375)/(n + 0.25)). The red line is mean + SD × quantile; horizontal lines mark the parametric (dashed) and robust (dotted) limits. Straight points mean the scale suits the normal theory limits.` })]),
+      outliersNode(sc, r),
+    ];
+    const vn = verifyNode(sc, r); if (vn) kids.push(vn);
+    if (idx === 0 && sc.boxcox) kids.push(K.node('Box-Cox Profile', [profilePlot(k('bc'), sc), h('div', { class: 'ri-note', text: `Lambda ${sg(sc.boxcox.lambda, 3)} maximizes the profile log-likelihood on the grid −2 to 2 in steps of 0.1 (first maximum); the dashed line marks the 95% likelihood-ratio cutoff, which keeps ${sg(sc.boxcox.ci_lower, 3)} to ${sg(sc.boxcox.ci_upper, 3)}. Lambda 0 is the log. The same lambda is used for every group.` })]));
+    return K.node(title, kids);
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'ri-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    histRedraws = [];
+    const reports = sc.reports.map((r, i) => reportNode(sc, r, i));
+    const pn = partitionNode(sc);
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'ri-notice', text: notice })] : []),
+      ...(sc.notes && sc.notes.length ? [h('div', { class: 'ri-note', text: 'Note: ' + sc.notes.join('; ') + '.' })] : []),
+      h('div', { class: 'ri-layout' }, sidePanel(), h('div', { class: 'ri-report' }, reports[0], ...(pn ? [pn] : []), ...reports.slice(1))));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Reference Interval · ${sc.reports.length} report${sc.reports.length === 1 ? '' : 's'}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'ri-notice', text: sc.error })); ctx?.status('Reference Interval: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'reference_interval',
+    onInput: () => ctx?.status('Running reference_interval…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

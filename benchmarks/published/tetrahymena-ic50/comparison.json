@@ -1,0 +1,515 @@
+{
+  "id": "tetrahymena-ic50",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 40,
+    "matched": 0,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 40
+  },
+  "convention": null,
+  "note": "Not reproduced under the primary reading (one fit per replicate column, mean and SEM across replicates): no value matches. Under the reading named in advance (one pooled fit of all replicate columns of a condition), 17 of the 20 IC50 values match the printed two decimals; three differ in the last digits (5-FU CU428 RT 5.82 against 5.83; 5'-dFUR CU428 RT 654.15 against 654.20 and NP1 RT 499.54 against 499.50), possibly from fitting tolerance or starting values; not investigated. The published \"+/- SEM\" values are therefore not SEMs across replicates; what they are was not established (the EC50 standard error extracted from the pooled fits, for information only, does not match them either).",
+  "values": [
+    {
+      "key": "5-fluorouracil | CU428 RT | ic50",
+      "label": "IC50 (uM), 5-fluorouracil | CU428 RT",
+      "printed": "5.83",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00573778140735174,
+      "stemleaf_at_printed_precision": 5.74,
+      "match": false,
+      "other_readings": {
+        "5-fluorouracil | CU428 RT | reading: pooled fit": {
+          "stemleaf": 0.00582494943944125,
+          "at_printed_precision": 5.82,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "5-fluorouracil | CU428 RT | sem",
+      "label": "SEM (uM), 5-fluorouracil | CU428 RT",
+      "printed": "1.10",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00022318196507122978,
+      "stemleaf_at_printed_precision": 0.22,
+      "match": false
+    },
+    {
+      "key": "5-fluorouracil | NP1 RT | ic50",
+      "label": "IC50 (uM), 5-fluorouracil | NP1 RT",
+      "printed": "7.67",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.008105501343711755,
+      "stemleaf_at_printed_precision": 8.11,
+      "match": false,
+      "other_readings": {
+        "5-fluorouracil | NP1 RT | reading: pooled fit": {
+          "stemleaf": 0.00766773005640185,
+          "at_printed_precision": 7.67,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouracil | NP1 RT | sem",
+      "label": "SEM (uM), 5-fluorouracil | NP1 RT",
+      "printed": "0.65",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.002093476157956845,
+      "stemleaf_at_printed_precision": 2.09,
+      "match": false
+    },
+    {
+      "key": "5-fluorouracil | CU428 37C | ic50",
+      "label": "IC50 (uM), 5-fluorouracil | CU428 37C",
+      "printed": "2.98",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00441395783208155,
+      "stemleaf_at_printed_precision": 4.41,
+      "match": false,
+      "other_readings": {
+        "5-fluorouracil | CU428 37C | reading: pooled fit": {
+          "stemleaf": 0.00297799766168973,
+          "at_printed_precision": 2.98,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouracil | CU428 37C | sem",
+      "label": "SEM (uM), 5-fluorouracil | CU428 37C",
+      "printed": "0.96",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00257443418901542,
+      "stemleaf_at_printed_precision": 2.57,
+      "match": false
+    },
+    {
+      "key": "5-fluorouracil | NP1 37C | ic50",
+      "label": "IC50 (uM), 5-fluorouracil | NP1 37C",
+      "printed": "3.56",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00353235377113147,
+      "stemleaf_at_printed_precision": 3.53,
+      "match": false,
+      "other_readings": {
+        "5-fluorouracil | NP1 37C | reading: pooled fit": {
+          "stemleaf": 0.00356287839728941,
+          "at_printed_precision": 3.56,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouracil | NP1 37C | sem",
+      "label": "SEM (uM), 5-fluorouracil | NP1 37C",
+      "printed": "0.77",
+      "location": "Fig 1, 5-fluorouracil row",
+      "stemleaf": 0.00123852331484555,
+      "stemleaf_at_printed_precision": 1.24,
+      "match": false
+    },
+    {
+      "key": "floxuridine | CU428 RT | ic50",
+      "label": "IC50 (uM), floxuridine | CU428 RT",
+      "printed": "19.81",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.02079228645479325,
+      "stemleaf_at_printed_precision": 20.79,
+      "match": false,
+      "other_readings": {
+        "floxuridine | CU428 RT | reading: pooled fit": {
+          "stemleaf": 0.0198111429799427,
+          "at_printed_precision": 19.81,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "floxuridine | CU428 RT | sem",
+      "label": "SEM (uM), floxuridine | CU428 RT",
+      "printed": "11.29",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.008719049502884149,
+      "stemleaf_at_printed_precision": 8.72,
+      "match": false
+    },
+    {
+      "key": "floxuridine | NP1 RT | ic50",
+      "label": "IC50 (uM), floxuridine | NP1 RT",
+      "printed": "8.97",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.00892897313173557,
+      "stemleaf_at_printed_precision": 8.93,
+      "match": false,
+      "other_readings": {
+        "floxuridine | NP1 RT | reading: pooled fit": {
+          "stemleaf": 0.00897366579894504,
+          "at_printed_precision": 8.97,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "floxuridine | NP1 RT | sem",
+      "label": "SEM (uM), floxuridine | NP1 RT",
+      "printed": "2.71",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.00036474134129177,
+      "stemleaf_at_printed_precision": 0.36,
+      "match": false
+    },
+    {
+      "key": "floxuridine | CU428 37C | ic50",
+      "label": "IC50 (uM), floxuridine | CU428 37C",
+      "printed": "8.51",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.00943280445731628,
+      "stemleaf_at_printed_precision": 9.43,
+      "match": false,
+      "other_readings": {
+        "floxuridine | CU428 37C | reading: pooled fit": {
+          "stemleaf": 0.0085070269579744,
+          "at_printed_precision": 8.51,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "floxuridine | CU428 37C | sem",
+      "label": "SEM (uM), floxuridine | CU428 37C",
+      "printed": "2.65",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.002054303754524495,
+      "stemleaf_at_printed_precision": 2.05,
+      "match": false
+    },
+    {
+      "key": "floxuridine | NP1 37C | ic50",
+      "label": "IC50 (uM), floxuridine | NP1 37C",
+      "printed": "9.93",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.01340778553134388,
+      "stemleaf_at_printed_precision": 13.41,
+      "match": false,
+      "other_readings": {
+        "floxuridine | NP1 37C | reading: pooled fit": {
+          "stemleaf": 0.00992604982620375,
+          "at_printed_precision": 9.93,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "floxuridine | NP1 37C | sem",
+      "label": "SEM (uM), floxuridine | NP1 37C",
+      "printed": "4.48",
+      "location": "Fig 1, floxuridine row",
+      "stemleaf": 0.006453429324985618,
+      "stemleaf_at_printed_precision": 6.45,
+      "match": false
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 RT | ic50",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | CU428 RT",
+      "printed": "654.20",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.6387126067850826,
+      "stemleaf_at_printed_precision": 638.71,
+      "match": false,
+      "other_readings": {
+        "5'-deoxy-5-fluorouridine | CU428 RT | reading: pooled fit": {
+          "stemleaf": 0.654151245306419,
+          "at_printed_precision": 654.15,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 RT | sem",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | CU428 RT",
+      "printed": "239.10",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.18444316265243246,
+      "stemleaf_at_printed_precision": 184.44,
+      "match": false
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 RT | ic50",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | NP1 RT",
+      "printed": "499.50",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.50187869725071,
+      "stemleaf_at_printed_precision": 501.88,
+      "match": false,
+      "other_readings": {
+        "5'-deoxy-5-fluorouridine | NP1 RT | reading: pooled fit": {
+          "stemleaf": 0.499540396389212,
+          "at_printed_precision": 499.54,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 RT | sem",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | NP1 RT",
+      "printed": "124.30",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.049291135479888025,
+      "stemleaf_at_printed_precision": 49.29,
+      "match": false
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 37C | ic50",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | CU428 37C",
+      "printed": "41.68",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.0517960170153121,
+      "stemleaf_at_printed_precision": 51.8,
+      "match": false,
+      "other_readings": {
+        "5'-deoxy-5-fluorouridine | CU428 37C | reading: pooled fit": {
+          "stemleaf": 0.0416813666140475,
+          "at_printed_precision": 41.68,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | CU428 37C | sem",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | CU428 37C",
+      "printed": "13.86",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.0233355520374476,
+      "stemleaf_at_printed_precision": 23.34,
+      "match": false
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 37C | ic50",
+      "label": "IC50 (uM), 5'-deoxy-5-fluorouridine | NP1 37C",
+      "printed": "30.85",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.0342866236920214,
+      "stemleaf_at_printed_precision": 34.29,
+      "match": false,
+      "other_readings": {
+        "5'-deoxy-5-fluorouridine | NP1 37C | reading: pooled fit": {
+          "stemleaf": 0.0308502755598996,
+          "at_printed_precision": 30.85,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5'-deoxy-5-fluorouridine | NP1 37C | sem",
+      "label": "SEM (uM), 5'-deoxy-5-fluorouridine | NP1 37C",
+      "printed": "4.00",
+      "location": "Fig 1, 5'-deoxy-5-fluorouridine row",
+      "stemleaf": 0.0119664698734111,
+      "stemleaf_at_printed_precision": 11.97,
+      "match": false
+    },
+    {
+      "key": "5-fluorouridine | CU428 RT | ic50",
+      "label": "IC50 (uM), 5-fluorouridine | CU428 RT",
+      "printed": "4.62",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.004523820044054985,
+      "stemleaf_at_printed_precision": 4.52,
+      "match": false,
+      "other_readings": {
+        "5-fluorouridine | CU428 RT | reading: pooled fit": {
+          "stemleaf": 0.00462009071166624,
+          "at_printed_precision": 4.62,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouridine | CU428 RT | sem",
+      "label": "SEM (uM), 5-fluorouridine | CU428 RT",
+      "printed": "0.50",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.0001764708681426452,
+      "stemleaf_at_printed_precision": 0.18,
+      "match": false
+    },
+    {
+      "key": "5-fluorouridine | NP1 RT | ic50",
+      "label": "IC50 (uM), 5-fluorouridine | NP1 RT",
+      "printed": "3.68",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.003882137676898996,
+      "stemleaf_at_printed_precision": 3.88,
+      "match": false,
+      "other_readings": {
+        "5-fluorouridine | NP1 RT | reading: pooled fit": {
+          "stemleaf": 0.00367511812452254,
+          "at_printed_precision": 3.68,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouridine | NP1 RT | sem",
+      "label": "SEM (uM), 5-fluorouridine | NP1 RT",
+      "printed": "2.35",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.0038753833500133933,
+      "stemleaf_at_printed_precision": 3.88,
+      "match": false
+    },
+    {
+      "key": "5-fluorouridine | CU428 37C | ic50",
+      "label": "IC50 (uM), 5-fluorouridine | CU428 37C",
+      "printed": "1.48",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.0022403952593121326,
+      "stemleaf_at_printed_precision": 2.24,
+      "match": false,
+      "other_readings": {
+        "5-fluorouridine | CU428 37C | reading: pooled fit": {
+          "stemleaf": 0.00147640450814091,
+          "at_printed_precision": 1.48,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouridine | CU428 37C | sem",
+      "label": "SEM (uM), 5-fluorouridine | CU428 37C",
+      "printed": "2.04",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.001357460460025691,
+      "stemleaf_at_printed_precision": 1.36,
+      "match": false
+    },
+    {
+      "key": "5-fluorouridine | NP1 37C | ic50",
+      "label": "IC50 (uM), 5-fluorouridine | NP1 37C",
+      "printed": "5.78",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.010486780937354603,
+      "stemleaf_at_printed_precision": 10.49,
+      "match": false,
+      "other_readings": {
+        "5-fluorouridine | NP1 37C | reading: pooled fit": {
+          "stemleaf": 0.00578186178282595,
+          "at_printed_precision": 5.78,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "5-fluorouridine | NP1 37C | sem",
+      "label": "SEM (uM), 5-fluorouridine | NP1 37C",
+      "printed": "6.36",
+      "location": "Fig 1, 5-fluorouridine row",
+      "stemleaf": 0.006701411807748488,
+      "stemleaf_at_printed_precision": 6.7,
+      "match": false
+    },
+    {
+      "key": "gemcitabine | CU428 RT | ic50",
+      "label": "IC50 (uM), gemcitabine | CU428 RT",
+      "printed": "1.89",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.001895443496735215,
+      "stemleaf_at_printed_precision": 1.9,
+      "match": false,
+      "other_readings": {
+        "gemcitabine | CU428 RT | reading: pooled fit": {
+          "stemleaf": 0.00188782251061533,
+          "at_printed_precision": 1.89,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "gemcitabine | CU428 RT | sem",
+      "label": "SEM (uM), gemcitabine | CU428 RT",
+      "printed": "0.17",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.00015109476377937238,
+      "stemleaf_at_printed_precision": 0.15,
+      "match": false
+    },
+    {
+      "key": "gemcitabine | NP1 RT | ic50",
+      "label": "IC50 (uM), gemcitabine | NP1 RT",
+      "printed": "1.61",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.001714819151636088,
+      "stemleaf_at_printed_precision": 1.71,
+      "match": false,
+      "other_readings": {
+        "gemcitabine | NP1 RT | reading: pooled fit": {
+          "stemleaf": 0.00161097399852575,
+          "at_printed_precision": 1.61,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "gemcitabine | NP1 RT | sem",
+      "label": "SEM (uM), gemcitabine | NP1 RT",
+      "printed": "0.35",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.00017676865237302227,
+      "stemleaf_at_printed_precision": 0.18,
+      "match": false
+    },
+    {
+      "key": "gemcitabine | CU428 37C | ic50",
+      "label": "IC50 (uM), gemcitabine | CU428 37C",
+      "printed": "19.55",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.019108919777635822,
+      "stemleaf_at_printed_precision": 19.11,
+      "match": false,
+      "other_readings": {
+        "gemcitabine | CU428 37C | reading: pooled fit": {
+          "stemleaf": 0.0195519836313368,
+          "at_printed_precision": 19.55,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "gemcitabine | CU428 37C | sem",
+      "label": "SEM (uM), gemcitabine | CU428 37C",
+      "printed": "5.20",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.003311108003809269,
+      "stemleaf_at_printed_precision": 3.31,
+      "match": false
+    },
+    {
+      "key": "gemcitabine | NP1 37C | ic50",
+      "label": "IC50 (uM), gemcitabine | NP1 37C",
+      "printed": "13.67",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.007630930244974491,
+      "stemleaf_at_printed_precision": 7.63,
+      "match": false,
+      "other_readings": {
+        "gemcitabine | NP1 37C | reading: pooled fit": {
+          "stemleaf": 0.0136670635423479,
+          "at_printed_precision": 13.67,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "gemcitabine | NP1 37C | sem",
+      "label": "SEM (uM), gemcitabine | NP1 37C",
+      "printed": "5.44",
+      "location": "Fig 1, gemcitabine row",
+      "stemleaf": 0.003365999144815999,
+      "stemleaf_at_printed_precision": 3.37,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

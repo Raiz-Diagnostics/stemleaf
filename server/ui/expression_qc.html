@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expression QC</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.eq-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.eq-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.eq-opts select, .eq-opts input[type=text] { font: inherit; padding: 1px 2px; }
+.eq-opts input[type=text] { width: 90px; }
+.eq-opts .sl-toolbar { margin: 0; }
+.eq-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.eq-layout > .sl-side { flex: 0 0 220px; }
+.eq-report { flex: 1 1 420px; min-width: 0; }
+.eq-scroll { overflow-x: auto; max-width: 100%; }
+.eq-note { margin: 2px 0 6px; font-size: 12px; }
+.eq-hint { font-size: 11px; color: var(--sl-muted, #555); margin: 2px 0 4px; }
+.eq-err { color: #b40000; padding: 6px 2px; }
+.eq-plots { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
+.eq-plots > .sl-node { flex: 0 0 auto; max-width: 100%; }
+.eq-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; font-size: 12px; }
+.eq-pick select { font: inherit; padding: 1px 2px; }
+.eq-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; font-size: 12px; align-items: center; }
+.eq-legend .eq-sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.eq-svg { max-width: 100%; height: auto; }
+.eq-svg text { font: 10px var(--sl-font, sans-serif); fill: #000; }
+.eq-box { fill: #c9c9c9; stroke: #555; stroke-width: .8; }
+.eq-whisk { stroke: #555; stroke-width: .9; fill: none; }
+.eq-med { stroke: #000; stroke-width: 1.4; fill: none; }
+.eq-ext { fill: #555; stroke: none; }
+.eq-zero { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; stroke-dasharray: 3 3; fill: none; pointer-events: none; }
+.eq-dens { fill: none; stroke: #1f77b4; stroke-width: 1.2; stroke-opacity: .75; pointer-events: none; }
+.eq-dens.sl-sel { fill: none !important; stroke: var(--sl-red, #c0392b) !important; stroke-width: 2.6; stroke-opacity: 1; }
+.eq-hit { fill: none; stroke: transparent; stroke-width: 9; cursor: pointer; pointer-events: stroke; }
+.eq-pt { fill-opacity: .88; stroke: #fff; stroke-width: .6; }
+.eq-pt.eq-flag { stroke: #7a1020; stroke-width: 1.6; }
+.eq-lbl { font: 10px var(--sl-font, sans-serif); fill: #7a1020; pointer-events: none; }
+.eq-ref { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; stroke-dasharray: 2 2; fill: none; pointer-events: none; }
+.eq-cut { stroke: var(--sl-box-red, #d55e00); stroke-width: 1.2; stroke-dasharray: 5 3; fill: none; pointer-events: none; }
+.eq-dend { stroke: #555; stroke-width: .8; fill: none; }
+.eq-strip { stroke: none; }
+.eq-hl { fill: none; stroke: var(--sl-red, #c0392b); stroke-width: 1.2; pointer-events: none; }
+.eq-dot { fill: #2f6189; stroke: #fff; stroke-width: .6; }
+.eq-dot.eq-flag { fill: #c0392b; }
+.eq-scree-line { fill: none; stroke: var(--sl-blue, #2f6189); stroke-width: 1.2; }
+.eq-bar { fill: #bdbdbd; stroke: #6f6f6f; stroke-width: .8; }
+table.eq-sum tbody tr { cursor: pointer; }
+table.eq-sum td.flag { color: #7a1020; }
+table.eq-assoc { border-collapse: collapse; }
+table.eq-assoc th, table.eq-assoc td { padding: 2px 8px; text-align: right; border: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.eq-assoc th:first-child, table.eq-assoc td:first-child { text-align: left; }
+table.eq-assoc td.strong { font-weight: bold; outline: 1.5px solid #333; outline-offset: -1.5px; }
+table.eq-assoc td.na { color: #888; }
+.eq-pc-var { color: #555; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const S = K.svg;
+  const root = document.getElementById('root');
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const levelColor = (j) => (j < PALETTE.length ? PALETTE[j] : `hsl(${Math.round((j * 137.5) % 360)}, 55%, 48%)`);
+  const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross', 'plus'];
+  const view = { color: null, shape: null, order: 'row', labels: true, launch: false, plane: [1, 2] };
+  let ctx = null, last = null, changedFlag = false, seq = 0, pushTimer = null;
+  let axScore = K.axes.state();
+  let selBar = null;
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  let scoreBody = null, heatSvg = null;
+
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const nComp = (sc) => sc.pca.scores.length;
+  const lab = (sc, i) => sc.labels[i];
+  const pcLabel = (sc, k) => `PC${k + 1} (${sc.pca.eigenvalues[k].percent.toFixed(1)} %)`;
+  const g3 = (v, d = 3) => (v == null || !Number.isFinite(v) ? '' : String(Number(Number(v).toPrecision(d))));
+
+  // ---------- color and shape by a metadata column ----------
+  function groupInfo(sc, name) {
+    const vals = name && sc.groups && sc.groups[name]; if (!vals) return null;
+    const counts = new Map(); for (const v of vals) counts.set(v, (counts.get(v) || 0) + 1);
+    const levels = [...counts.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([lv, count], j) => ({ name: lv, count, j }));
+    const map = new Map(levels.map((l) => [l.name, l.j]));
+    return { name, levels, idx: (i) => map.get(vals[i]), value: (i) => vals[i] };
+  }
+  let ci = null, si = null;
+  const colorOf = (i) => (ci ? levelColor(ci.idx(i)) : null);
+
+  function shapeEl(kind, cx, cy, r) { // a point glyph; circles stay circles so row-state markers can replace them
+    if (kind === 'circle') return S.el('circle', { cx: cx.toFixed(1), cy: cy.toFixed(1), r });
+    const a = r * 1.15;
+    const d = kind === 'square' ? `M${cx - a} ${cy - a}h${2 * a}v${2 * a}h${-2 * a}z`
+      : kind === 'triangle' ? `M${cx} ${cy - a * 1.15}L${cx + a * 1.1} ${cy + a * 0.8}L${cx - a * 1.1} ${cy + a * 0.8}z`
+      : kind === 'diamond' ? `M${cx} ${cy - a * 1.25}L${cx + a * 1.25} ${cy}L${cx} ${cy + a * 1.25}L${cx - a * 1.25} ${cy}z`
+      : kind === 'cross' ? `M${cx - a} ${cy - a}L${cx + a} ${cy + a}M${cx - a} ${cy + a}L${cx + a} ${cy - a}`
+      : `M${cx - a * 1.2} ${cy}h${a * 2.4}M${cx} ${cy - a * 1.2}v${a * 2.4}`;
+    return S.el('path', { d });
+  }
+
+  // ---------- ordering of the samples on the box plots ----------
+  function sampleOrder(sc) {
+    const n = sc.n; const idx = Array.from({ length: n }, (_, i) => i);
+    if (view.order === 'median') return idx.sort((a, b) => sc.per_sample.median[a] - sc.per_sample.median[b] || a - b);
+    const gi = view.order !== 'row' ? groupInfo(sc, view.order) : null;
+    if (gi) return idx.sort((a, b) => (gi.value(a) < gi.value(b) ? -1 : gi.value(a) > gi.value(b) ? 1 : a - b));
+    return idx;
+  }
+
+  // ---------- box plots: one box per sample, selectable ----------
+  function boxPlot(sc, kind, ord) {
+    const P = sc.per_sample, rle = kind === 'rle';
+    const q1 = rle ? P.rle_q1 : P.q1, md = rle ? P.rle_median : P.median, q3 = rle ? P.rle_q3 : P.q3, wl = rle ? P.rle_whisker_low : P.whisker_low, wh = rle ? P.rle_whisker_high : P.whisker_high;
+    const nlo = rle ? P.rle_n_low : P.n_low, nhi = rle ? P.rle_n_high : P.n_high;
+    const n = ord.length, many = n > 40;
+    const l = 48, r = 8, t = 8, bt = many ? 30 : 64, H = 250 + (many ? 0 : 0);
+    const W = Math.max(420, Math.min(900, l + r + n * 11));
+    let lo = Infinity, hi = -Infinity;
+    for (const i of ord) { lo = Math.min(lo, wl[i]); hi = Math.max(hi, wh[i]); }
+    if (rle) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    const d = S.pad([lo, hi], 0.06);
+    const sy = S.linear(d, [H - bt, t]);
+    const step = (W - l - r) / n, bw = Math.max(1.2, Math.min(14, step * 0.7));
+    const svg = S.create(W, H, 'eq-svg'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - l - r, height: H - bt - t }));
+    if (rle) svg.append(S.el('line', { class: 'eq-zero', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+    const pts = [];
+    ord.forEach((i, k) => {
+      const cx = l + step * (k + 0.5), col = colorOf(i);
+      const w = S.el('line', { class: 'eq-whisk', x1: cx, x2: cx, y1: sy(wl[i]), y2: sy(wh[i]), 'data-i': i });
+      const b = S.el('rect', { class: 'eq-box', x: (cx - bw / 2).toFixed(2), y: sy(q3[i]).toFixed(2), width: bw.toFixed(2), height: Math.max(0.6, sy(q1[i]) - sy(q3[i])).toFixed(2), 'data-i': i });
+      if (col) b.style.fill = col;
+      const m = S.el('line', { class: 'eq-med', x1: cx - bw / 2, x2: cx + bw / 2, y1: sy(md[i]), y2: sy(md[i]) });
+      const tip = S.el('title'); tip.textContent = `${lab(sc, i)}: median ${g3(md[i], 4)}, quartiles ${g3(q1[i], 4)} to ${g3(q3[i], 4)}${nlo[i] || nhi[i] ? `, ${nlo[i] + nhi[i]} beyond the whiskers` : ''}`; b.append(tip);
+      svg.append(w, b, m);
+      pts.push({ i, x: cx, y: sy(md[i]) });
+      if (!many) { const tx = S.el('text', { x: cx, y: H - bt + 8, transform: `rotate(-90 ${cx} ${H - bt + 8})`, 'text-anchor': 'end' }); tx.textContent = lab(sc, i).length > 12 ? lab(sc, i).slice(0, 11) + '…' : lab(sc, i); svg.append(tx); }
+    });
+    S.axisY(svg, sy, l, { label: rle ? 'Relative log expression' : 'Value' });
+    const xl = S.el('text', { x: (l + W - r) / 2, y: H - 4, 'text-anchor': 'middle' }); xl.textContent = `Samples (${n})${view.order === 'row' ? '' : ' ordered by ' + (view.order === 'median' ? 'median' : view.order)}`; svg.append(xl);
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    return h('div', { class: 'sl-plot eq-scroll' }, svg);
+  }
+
+  // ---------- density curves, one per sample ----------
+  function densityPlot(sc) {
+    const W = 560, H = 250, l = 48, r = 10, t = 8, bt = 38;
+    const gx = sc.density.x, Y = sc.density.y;
+    let ymax = 0; for (const y of Y) for (const v of y) if (v > ymax) ymax = v;
+    const sx = S.linear([gx[0], gx[gx.length - 1]], [l, W - r]), sy = S.linear([0, ymax * 1.05], [H - bt, t]);
+    const svg = S.create(W, H, 'eq-svg'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - l - r, height: H - bt - t }));
+    const toggle = (i, ev) => K.select.toggle([i], ev.shiftKey);
+    for (let i = 0; i < Y.length; i++) {
+      const d = Y[i].map((v, a) => `${a ? 'L' : 'M'}${sx(gx[a]).toFixed(1)} ${sy(v).toFixed(1)}`).join('');
+      const p = S.el('path', { class: 'eq-dens', d, 'data-i': i }); const col = colorOf(i); if (col) p.style.stroke = col;
+      const hit = S.el('path', { class: 'eq-hit', d }); hit.addEventListener('click', (ev) => { ev.stopPropagation(); toggle(i, ev); });
+      const tip = S.el('title'); tip.textContent = lab(sc, i); hit.append(tip);
+      svg.append(p, hit);
+    }
+    S.axisX(svg, sx, H - bt, { label: sc.transform === 'none' ? 'Value' : 'Value, ' + sc.transform });
+    S.axisY(svg, sy, l, { label: 'Density' });
+    svg.addEventListener('click', (ev) => { if (!ev.shiftKey && ev.target === svg) K.select.clear(); });
+    return h('div', { class: 'sl-plot eq-scroll' }, svg);
+  }
+
+  // ---------- sample correlation: clustered heat map, dendrogram, annotation strips, median correlation dots ----------
+  const BLUES = [[247, 251, 255], [198, 219, 239], [107, 174, 214], [33, 113, 181], [8, 48, 107]];
+  function blue(t) { t = Math.max(0, Math.min(1, t)); const x = t * (BLUES.length - 1), a = Math.min(BLUES.length - 2, Math.floor(x)), f = x - a; return BLUES[a].map((c, k) => Math.round(c + (BLUES[a + 1][k] - c) * f)); }
+  function heatMap(sc) {
+    const n = sc.n, ord = sc.correlation.order, M = sc.correlation.matrix;
+    let rmin = 1; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && M[i][j] < rmin) rmin = M[i][j];
+    rmin = Math.floor(rmin * 10) / 10;
+    const cell = Math.max(1, Math.floor(440 / n)), S0 = cell * n;
+    const cv = document.createElement('canvas'); cv.width = n; cv.height = n; const c2 = cv.getContext('2d'); const img = c2.createImageData(n, n);
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const col = blue((M[ord[a]][ord[b]] - rmin) / (1 - rmin || 1)); const o = 4 * (a * n + b); img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255; }
+    c2.putImageData(img, 0, 0);
+    const dend = 70, strip = 9, gap = 3, left = 2 * strip + gap * 2 + 2, top = dend + strip + gap + 4, dotW = 120, right = 14 + dotW + 40;
+    const W = left + S0 + right, H = top + S0 + 40;
+    const svg = S.create(W, H, 'eq-svg'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const im = S.el('image', { x: left, y: top, width: S0, height: S0, href: cv.toDataURL('image/png'), preserveAspectRatio: 'none' }); im.style.imageRendering = 'pixelated'; im.setAttribute('image-rendering', 'pixelated'); svg.append(im);
+    svg.append(S.el('rect', { x: left, y: top, width: S0, height: S0, fill: 'none', stroke: '#888' }));
+    const pos = new Array(n); ord.forEach((s, a) => { pos[s] = a; });
+    // dendrogram over the columns
+    const hmax = Math.max(...sc.correlation.height, 1e-9); const cx = (a) => left + cell * (a + 0.5), yh = (v) => dend - (v / hmax) * (dend - 2) + 2;
+    const nodeX = [], nodeY = []; const where = (e) => (e < 0 ? { x: cx(pos[-e - 1]), y: yh(0) } : { x: nodeX[e - 1], y: nodeY[e - 1] });
+    let d = '';
+    sc.correlation.merge.forEach(([a, b], s) => { const A = where(a), B = where(b), hh = yh(sc.correlation.height[s]); d += `M${A.x} ${A.y}L${A.x} ${hh}L${B.x} ${hh}L${B.x} ${B.y}`; nodeX[s] = (A.x + B.x) / 2; nodeY[s] = hh; });
+    svg.append(S.el('path', { class: 'eq-dend', d }));
+    // annotation strips (color by, shape by shown as a second strip) on the left; each strip cell selects its sample
+    const strips = [ci, si].filter(Boolean);
+    strips.forEach((gi, k) => {
+      const x0 = 1 + k * (strip + 1);
+      ord.forEach((s, a) => { const r = S.el('rect', { class: 'eq-strip', x: x0, y: top + cell * a, width: strip, height: cell, 'data-i': s }); r.style.fill = levelColor(gi.idx(s)); const tip = S.el('title'); tip.textContent = `${lab(sc, s)}: ${gi.name} ${gi.value(s)}`; r.append(tip); svg.append(r); });
+    });
+    // row labels when few
+    if (n <= 40) ord.forEach((s, a) => { const tx = S.el('text', { x: left + S0 + 3, y: top + cell * (a + 0.5) + 3 }); tx.textContent = lab(sc, s); svg.append(tx); });
+    // median correlation dots, aligned with the heat map rows
+    const dx0 = left + S0 + (n <= 40 ? 52 : 12), P = sc.per_sample;
+    let dlo = Math.min(...P.median_correlation, sc.correlation.cutoff), dhi = Math.max(...P.median_correlation); const dd = S.pad([dlo, dhi], 0.08); const sx = S.linear(dd, [dx0, dx0 + dotW]);
+    svg.append(S.el('rect', { class: 'sl-frame', x: dx0, y: top, width: dotW, height: S0 }));
+    svg.append(S.el('line', { class: 'eq-cut', x1: sx(sc.correlation.cutoff), x2: sx(sc.correlation.cutoff), y1: top, y2: top + S0 }));
+    const dots = [];
+    ord.forEach((s, a) => { const c = S.el('circle', { class: 'eq-dot' + (P.flag_correlation[s] ? ' eq-flag' : ''), cx: sx(P.median_correlation[s]).toFixed(1), cy: (top + cell * (a + 0.5)).toFixed(1), r: Math.max(1.5, Math.min(3, cell * 0.45)), 'data-i': s }); const tip = S.el('title'); tip.textContent = `${lab(sc, s)}: median correlation ${g3(P.median_correlation[s], 3)}`; c.append(tip); svg.append(c); dots.push({ i: s, x: sx(P.median_correlation[s]), y: top + cell * (a + 0.5) }); });
+    S.axisX(svg, sx, top + S0, { label: 'Median correlation', ticks: sx.ticks(3), format: (v) => v.toFixed(2) });
+    // color key
+    const kx = left, ky = top + S0 + 12, kw = Math.min(S0, 160);
+    for (let q = 0; q < 40; q++) { const col = blue(q / 39); svg.append(S.el('rect', { x: kx + (kw * q) / 40, y: ky, width: kw / 40 + 0.5, height: 7, fill: `rgb(${col.join(',')})` })); }
+    for (const v of [rmin, (rmin + 1) / 2, 1]) { const tx = S.el('text', { x: kx + kw * ((v - rmin) / (1 - rmin || 1)), y: ky + 17, 'text-anchor': 'middle' }); tx.textContent = v.toFixed(2); svg.append(tx); }
+    const kl = S.el('text', { x: kx + kw + 8, y: ky + 7 }); kl.textContent = sc.correlation.method === 'spearman' ? 'Spearman r' : 'Pearson r'; svg.append(kl);
+    // overlay: a click on the map selects the row sample; selected samples are outlined
+    const hl = S.el('g', { class: 'eq-hlg' }); svg.append(hl);
+    svg.addEventListener('click', (ev) => {
+      const el = ev.target.closest && ev.target.closest('[data-i]'); if (el) return; // strips and dots are handled by the kit
+      const rct = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - rct.left) * vb.width / rct.width, y = (ev.clientY - rct.top) * vb.height / rct.height;
+      if (x >= left && x <= left + S0 && y >= top && y <= top + S0) K.select.toggle([ord[Math.min(n - 1, Math.floor((y - top) / cell))]], ev.shiftKey);
+    });
+    heatSvg = { svg, hl, ord, cell, left, top, S0 };
+    const pts = [...dots];
+    K.select.bind(svg, { points: () => pts, plot: [dx0, top, dx0 + dotW, top + S0] });
+    return h('div', { class: 'sl-plot eq-scroll' }, svg);
+  }
+  function syncHeat() { // outline the selected samples (row and column) on the heat map
+    if (!heatSvg) return; const { hl, ord, cell, left, top, S0 } = heatSvg; hl.replaceChildren();
+    const sel = K.select.get(); if (!sel.size) return;
+    ord.forEach((s, a) => { if (!sel.has(s)) return; hl.append(S.el('rect', { class: 'eq-hl', x: left, y: top + cell * a, width: S0, height: cell }), S.el('rect', { class: 'eq-hl', x: left + cell * a, y: top, width: cell, height: S0 })); });
+  }
+
+  // ---------- principal components ----------
+  function eigenTable(sc) {
+    return K.table({ columns: [{ key: 'number', label: 'Number', align: 'num', fmt: (v) => v }, { key: 'eigenvalue', label: 'Eigenvalue', align: 'num', fmt: (v) => K.fmt.f4(v) }, { key: 'percent', label: 'Percent', align: 'num', fmt: (v) => K.fmt.fixed(v, 3) }, { key: 'cum_percent', label: 'Cum Percent', align: 'num', fmt: (v) => K.fmt.fixed(v, 3) }], rows: sc.pca.eigenvalues });
+  }
+  function screePlot(sc) {
+    const e = sc.pca.eigenvalues, W = 300, H = 200, l = 44, r = 10, t = 8, bt = 34;
+    const sx = S.linear([0.4, e.length + 0.6], [l, W - r]), sy = S.linear([0, Math.max(...e.map((x) => x.percent)) * 1.1], [H - bt, t]);
+    const svg = S.create(W, H, 'eq-svg'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - l - r, height: H - bt - t }));
+    e.forEach((x) => { const bw = (sx(1) - sx(0)) * 0.6; const b = S.el('rect', { class: 'eq-bar', x: sx(x.number) - bw / 2, y: sy(x.percent), width: bw, height: H - bt - sy(x.percent) }); const tip = S.el('title'); tip.textContent = `PC${x.number}: ${x.percent.toFixed(2)}% of the variance`; b.append(tip); svg.append(b); });
+    svg.append(S.el('path', { class: 'eq-scree-line', d: e.map((x, a) => `${a ? 'L' : 'M'}${sx(x.number)} ${sy(x.percent)}`).join('') }));
+    S.axisX(svg, sx, H - bt, { label: 'Component', ticks: e.map((x) => x.number), format: (v) => String(v) });
+    S.axisY(svg, sy, l, { label: 'Percent of variance' });
+    return h('div', { class: 'sl-plot' }, svg);
+  }
+  function scorePlot(sc, a, b) {
+    const W = 330, H = 290, l = 48, r = 10, t = 8, bt = 38;
+    const xs = sc.pca.scores[a], ys = sc.pca.scores[b];
+    const ext = (v) => { let lo = Infinity, hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; } return S.pad([lo, hi], 0.08); };
+    const dx = axScore.get('x', ext(xs)), dy = axScore.get('y', ext(ys));
+    const sx = S.linear(dx, [l, W - r]), sy = S.linear(dy, [H - bt, t]);
+    const svg = S.create(W, H, 'eq-svg'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id: 'eq-clip-score' }); cp.append(S.el('rect', { x: l, y: t, width: W - r - l, height: H - bt - t })); defs.append(cp); svg.append(defs);
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const body = S.el('g', { 'clip-path': 'url(#eq-clip-score)' }); svg.append(body);
+    if (dx[0] < 0 && dx[1] > 0) body.append(S.el('line', { class: 'eq-ref', x1: sx(0), x2: sx(0), y1: t, y2: H - bt }));
+    if (dy[0] < 0 && dy[1] > 0) body.append(S.el('line', { class: 'eq-ref', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+    const pts = [];
+    for (let i = 0; i < xs.length; i++) {
+      const cx = sx(xs[i]), cy = sy(ys[i]); const flag = sc.per_sample.flag_correlation[i];
+      const kind = si ? SHAPES[si.idx(i) % SHAPES.length] : 'circle';
+      const el = shapeEl(kind, cx, cy, 3.2); el.setAttribute('data-i', i); el.setAttribute('class', 'eq-pt' + (flag ? ' eq-flag' : ''));
+      const col = colorOf(i) || '#2f6189'; if (kind === 'cross' || kind === 'plus') { el.style.stroke = col; el.style.fill = 'none'; el.style.strokeWidth = 1.8; } else el.style.fill = col;
+      const tip = S.el('title'); tip.textContent = `${lab(sc, i)}: (${g3(xs[i], 4)}, ${g3(ys[i], 4)})`; el.append(tip); body.append(el);
+      if (view.labels && flag) { const tx = S.el('text', { class: 'eq-lbl', x: cx + 5, y: cy - 5 }); tx.textContent = lab(sc, i); body.append(tx); }
+      if (cx >= l && cx <= W - r && cy >= t && cy <= H - bt) pts.push({ i, x: cx, y: cy });
+    }
+    S.axisX(svg, sx, H - bt, { label: pcLabel(sc, a), ticks: K.axes.ticks(axScore, 'x', dx) });
+    S.axisY(svg, sy, l, { label: pcLabel(sc, b), ticks: K.axes.ticks(axScore, 'y', dy) });
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    K.axes.bind(svg, { x: { scale: sx, strip: [l, H - bt, W - r, H] }, y: { scale: sy, strip: [0, t, l, H - bt] }, plot: [l, t, W - r, H - bt], state: axScore, redraw: axesChanged, labels: { x: pcLabel(sc, a), y: pcLabel(sc, b) } });
+    K.axes.decorate(svg, axScore, { x: sx, y: sy }, [l, t, W - r, H - bt]);
+    return h('div', { class: 'sl-plot eq-scroll' }, svg);
+  }
+  function drawScore() {
+    if (!last || !scoreBody) return;
+    for (const a of ['x', 'y']) axScore.setLog(a, false);
+    scoreBody.replaceChildren(scorePlot(last, view.plane[0] - 1, view.plane[1] - 1));
+    K.select.apply(root);
+  }
+  function axesChanged() { drawScore(); changedFlag = true; schedulePush(); }
+  function planePicker(sc) {
+    const m = nComp(sc);
+    const mk = (idx) => { const s = h('select', null, ...Array.from({ length: m }, (_, k) => h('option', { value: k + 1, text: `PC${k + 1}` }))); s.value = String(view.plane[idx]); s.addEventListener('change', () => { view.plane[idx] = Number(s.value); if (view.plane[0] === view.plane[1]) view.plane[1 - idx] = view.plane[idx] === 1 ? 2 : 1; axScore.reset(); render(); schedulePush(); }); return s; };
+    const lab2 = h('input', { type: 'checkbox' }); lab2.checked = view.labels; lab2.addEventListener('change', () => { view.labels = lab2.checked; drawScore(); });
+    return h('div', { class: 'eq-pick' }, h('span', { text: 'Score plot: x' }), mk(0), h('span', { text: 'y' }), mk(1), h('label', null, lab2, ' Label flagged samples'));
+  }
+  function legend() {
+    const parts = [];
+    if (ci) parts.push(h('div', { class: 'eq-legend' }, h('b', { text: ci.name + ':' }), ...ci.levels.map((l) => h('span', null, h('span', { class: 'eq-sw', style: { background: levelColor(l.j) } }), `${l.name} (${l.count})`))));
+    if (si) parts.push(h('div', { class: 'eq-legend' }, h('b', { text: 'Shape, ' + si.name + ':' }), ...si.levels.map((l) => h('span', { text: `${['●', '■', '▲', '◆', '✕', '+'][l.j % SHAPES.length]} ${l.name} (${l.count})` }))));
+    return parts;
+  }
+
+  // ---------- association of the components with the metadata ----------
+  function assocTable(sc) {
+    const A = sc.association, K1 = A.components;
+    if (!A.metadata.length) return h('div', { class: 'eq-hint', text: 'No metadata column was tested. Pass class, batch or metadata.' });
+    const head = h('thead', null, h('tr', null, h('th', { text: 'Component' }), h('th', { text: 'Variance' }), ...A.metadata.map((m) => h('th', { text: m.name, title: m.type === 'nominal' ? `${m.levels.length} levels, n ${m.n}` : `continuous, n ${m.n}` }))));
+    const rows = Array.from({ length: K1 }, (_, j) => h('tr', null, h('td', { text: `PC${j + 1}` }), h('td', { class: 'eq-pc-var', text: sc.pca.eigenvalues[j].percent.toFixed(1) + ' %' }), ...A.metadata.map((m) => {
+      const r2 = m.r2[j], p = m.p[j];
+      if (r2 == null) return h('td', { class: 'na', text: 'NA' });
+      const td = h('td', { text: r2.toFixed(3), title: `${m.name}, PC${j + 1}: R2 ${g3(r2, 4)}, F ${g3(m.f[j], 4)}, ${K.fmt.p(p)}` });
+      td.style.background = `rgba(25,118,210,${(0.08 + 0.7 * r2).toFixed(2)})`; if (r2 >= 0.25 && p != null && p < 0.01) td.classList.add('strong');
+      return td;
+    })));
+    const kids = [h('div', { class: 'eq-scroll' }, h('table', { class: 'sl-table eq-assoc' }, head, h('tbody', null, ...rows))),
+      h('div', { class: 'eq-hint', text: 'R square of each component score against each column: one-way analysis of variance for a nominal column, simple regression for a continuous one. Outlined: R square of 0.25 or more with p below 0.01. A batch column that explains a leading component more than the class column is the usual sign of a batch effect.' })];
+    if (A.skipped.length) kids.push(h('div', { class: 'eq-hint', text: 'Not tested: ' + A.skipped.map((s) => `${s.name} (${s.reason})`).join('; ') + '.' }));
+    return h('div', null, ...kids);
+  }
+  function loadingsTable(sc) {
+    const T = sc.pca.top_loadings;
+    return h('div', { class: 'eq-scroll' }, h('table', { class: 'sl-table' }, h('thead', null, h('tr', null, ...T.map((t) => h('th', { text: `PC${t.component}` })))), h('tbody', null, ...Array.from({ length: Math.max(...T.map((t) => t.features.length)) }, (_, a) => h('tr', null, ...T.map((t) => h('td', { text: t.features[a] != null ? `${t.features[a]} (${t.loadings[a].toFixed(3)})` : '' })))))));
+  }
+
+  // ---------- per-sample table ----------
+  function sampleTable(sc) {
+    const P = sc.per_sample, n = sc.n;
+    const flags = (i) => [P.flag_correlation[i] ? 'low correlation' : null, P.flag_detected[i] ? 'few detected' : null, P.flag_rle[i] ? 'RLE shift' : null].filter(Boolean).join(', ');
+    const thead = h('thead', null, h('tr', null, ...['Sample', ci ? ci.name : null, 'Mean', 'Total', 'Detected', 'Median', 'IQR', 'RLE median', 'Median r', 'Flags'].filter((x) => x !== null).map((x, k) => h('th', { class: k === 0 || x === 'Flags' || x === (ci && ci.name) ? null : 'num', text: x }))));
+    const rows = Array.from({ length: n }, (_, i) => {
+      const tr = h('tr', { 'data-i': i }, h('td', { text: lab(sc, i) }), ci ? h('td', { text: ci.value(i) }) : null, h('td', { class: 'num', text: g3(P.mean[i], 4) }), h('td', { class: 'num', text: g3(P.total[i], 5) }), h('td', { class: 'num', text: String(P.detected[i]) }), h('td', { class: 'num', text: g3(P.median[i], 4) }), h('td', { class: 'num', text: g3(P.q3[i] - P.q1[i], 4) }), h('td', { class: 'num', text: g3(P.rle_median[i], 3) }), h('td', { class: 'num', text: g3(P.median_correlation[i], 3) }), h('td', { class: 'flag', text: flags(i) }));
+      tr.addEventListener('click', (ev) => K.select.toggle([i], ev.shiftKey));
+      return tr;
+    });
+    return h('div', { class: 'eq-scroll', style: { maxHeight: '320px', overflowY: 'auto' } }, h('table', { class: 'sl-table eq-sum' }, thead, h('tbody', null, ...rows)));
+  }
+
+  // ---------- main render ----------
+  function applySpec(sc) {
+    const sp = sc._spec || {};
+    view.color = sp.color_by || (sc.groups && sc.class && sc.groups[sc.class] ? sc.class : null);
+    view.shape = sp.shape_by || (sc.groups && sc.batch && sc.groups[sc.batch] && view.color !== sc.batch ? sc.batch : null);
+    if (Array.isArray(sp.plane) && sp.plane.length === 2) view.plane = [...sp.plane];
+  }
+  function clampState(sc) {
+    const m = nComp(sc);
+    view.plane = view.plane.map((c) => Math.max(1, Math.min(c, m)));
+    if (m > 1 && view.plane[0] === view.plane[1]) view.plane[1] = view.plane[0] === 1 ? 2 : 1;
+    if (view.color && !(sc.groups && sc.groups[view.color])) view.color = null;
+    if (view.shape && !(sc.groups && sc.groups[view.shape])) view.shape = null;
+    if (view.order !== 'row' && view.order !== 'median' && !(sc.groups && sc.groups[view.order])) view.order = 'row';
+  }
+  function load(sc, changed = false) {
+    // many samples: the correlation matrix arrives as its lower triangle in integers (see tools/expression_qc.mjs); rebuild it
+    if (sc && sc.correlation && !sc.correlation.matrix && sc.correlation.packed) { const pk = sc.correlation.packed, n = pk.n, M = Array.from({ length: n }, () => new Array(n)); let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) { const v = pk.tri[k++]; M[i][j] = M[j][i] = v == null ? null : v / pk.scale; } sc.correlation.matrix = M; }
+    last = sc; changedFlag = !!changed;
+    if (!changed) { applySpec(sc); axScore = K.axes.state(sc._spec?.axes?.score); } else { axScore = K.axes.state(); }
+    K.select.clear();
+    render();
+  }
+  function optionsBar(sc) {
+    const cb = (key, label, on) => { const c = h('input', { type: 'checkbox' }); c.checked = !!on; c.addEventListener('change', () => recall({ [key]: c.checked })); return h('label', null, c, label); };
+    const sel = (label, value, options, onChange) => { const s = h('select', null, ...options.map(([v, t]) => h('option', { value: v, text: t }))); s.value = value; s.addEventListener('change', () => onChange(s.value)); return h('label', null, label + ' ', s); };
+    const groupNames = Object.keys(sc.groups || {});
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: 'Roles…' }); btn.addEventListener('click', () => { view.launch = !view.launch; render(); });
+    const pat = h('input', { type: 'text', placeholder: 'all other numeric', title: 'Feature columns: a prefix or a simple glob such as G* (blank: every continuous column not used in another role)' }); pat.value = sc._spec?.feature_pattern || '';
+    pat.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') recall({ feature_pattern: pat.value.trim() || undefined, features: [] }); });
+    const method = sel('Correlation', sc.correlation.method, [['pearson', 'Pearson'], ['spearman', 'Spearman']], (v) => recall({ cor_method: v }));
+    const ask = K.chat ? K.chat.button(() => noteText() + ' Interpret these QC results.', () => pushSpec(last), () => numbers()) : null;
+    const full = K.display ? K.display.fullscreenButton() : null;
+    return h('div', { class: 'eq-opts' }, btn, h('label', null, 'Features ', pat), cb('log2', 'log2(x + 1)', sc.transform !== 'none'), cb('scale', 'scale features', sc.pca.scale), method,
+      groupNames.length ? sel('Color by', view.color || '', [['', '(none)'], ...groupNames.map((x) => [x, x])], (v) => { view.color = v || null; render(); schedulePush(); }) : null,
+      groupNames.length ? sel('Shape by', view.shape || '', [['', '(none)'], ...groupNames.map((x) => [x, x])], (v) => { view.shape = v || null; render(); schedulePush(); }) : null,
+      sel('Order boxes by', view.order, [['row', 'row order'], ['median', 'median'], ...groupNames.map((x) => [x, x])], (v) => { view.order = v; render(); }),
+      selBar, ask, full);
+  }
+  function launchPanel(sc) {
+    return K.launch({
+      columns: sc.available || [], roles: [{ key: 'class', label: 'Class' }, { key: 'batch', label: 'Batch' }, { key: 'sample', label: 'Sample id' }, { key: 'metadata', label: 'More metadata', multiple: true }],
+      values: { class: sc.class ? [sc.class] : [], batch: sc.batch ? [sc.batch] : [], sample: sc._spec?.sample ? [sc._spec.sample] : [], metadata: sc._spec?.metadata || [] },
+      onOk: (v) => recall({ class: v.class[0], batch: v.batch[0], sample: v.sample[0], metadata: v.metadata }),
+      onCancel: () => { view.launch = false; render(); },
+    });
+  }
+  function render() {
+    const sc = last; heatSvg = null;
+    root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'eq-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Expression QC failed'); return; }
+    syncFilter(sc); clampState(sc); ci = groupInfo(sc, view.color); si = groupInfo(sc, view.shape);
+    if (!selBar) selBar = K.select.toolbar();
+    const ord = sampleOrder(sc);
+    scoreBody = h('div');
+    const total = sc._nrow_total ?? sc.nrow_total;
+    const adviceNode = K.assumptions
+      ? K.assumptions.node(sc.advice, sc.facts.map((f) => [f.check, f.statistic, f.p == null ? null : f.p]), { title: 'Advice', foot: 'Fixed, documented rules (see the tool description); advice never changes the analysis by itself.', adviceOpts: { onOption: (id) => recall({ [id]: true }), isOn: (id) => (id === 'log2' ? sc.transform !== 'none' : false), labels: { log2: 'Show on log2(x + 1) scale' } } })
+      : K.node('Advice', h('ul', null, ...sc.advice.map((l) => h('li', { text: `${l.level}: ${l.text}` }))));
+    const kids = [
+      h('div', { class: 'eq-note sl-muted', text: `${sc.n}${total > sc.n ? ' of ' + total : ''} samples, ${sc.n_features} features (${sc.n_features_pca} complete and varying: used for correlation and components); values ${sc.transform === 'none' ? 'as given' : 'on ' + sc.transform}; nothing is normalized.` }),
+      adviceNode,
+      ...legend(),
+      K.node(`Samples (${sc.n})`, sampleTable(sc), { collapsed: sc.n > 40 }),
+      K.node('Distribution of values by sample', boxPlot(sc, 'value', ord)),
+      K.node('Relative log expression (value minus the feature median) by sample', boxPlot(sc, 'rle', ord)),
+      K.node('Density of values, one curve per sample', densityPlot(sc)),
+      K.node(`Sample correlation (${sc.correlation.method}), clustered; median correlation beside it`, [heatMap(sc), h('div', { class: 'eq-hint', text: `Rows and columns ordered by average-linkage clustering on 1 - r over ${sc.n_features_pca} features. Dashed line: outlier cutoff (${g3(sc.correlation.cutoff, 3)}; median of medians ${g3(sc.correlation.median_of_medians, 3)}, ${sc.correlation.k} scaled MADs below). Click a row, a strip cell or a dot to select a sample.` })]),
+      K.node(`Principal components (${sc.pca.scale ? 'centered and scaled' : 'centered'} features)`, [planePicker(sc), h('div', { class: 'eq-plots' }, K.node('Score Plot', scoreBody), K.node('Scree Plot', screePlot(sc)), K.node('Eigenvalues', eigenTable(sc), { collapsed: true })),
+        h('div', { class: 'eq-hint', text: 'After a click on the plot the wheel zooms (a pinch always does), drag an axis to pan, double-click an axis for settings. Arrow, Box or Lasso selects samples; the selection is shared by every plot and the Rows panel. Dark outline: flagged by median correlation.' })]),
+      K.node('Association of the components with the metadata', assocTable(sc)),
+      K.node('Features with the largest loadings', loadingsTable(sc), { collapsed: true }),
+    ].filter(Boolean);
+    root.append(...[optionsBar(sc), view.launch ? launchPanel(sc) : null, h('div', { class: 'eq-layout' }, h('div', { class: 'sl-side' }, filterPanel, rowsPanel(sc)), h('div', { class: 'eq-report' }, K.node('Expression QC', kids)))].filter(Boolean));
+    drawScore(); K.select.apply(root); syncHeat();
+    status(`Expression QC ${sc.dataset} · ${sc.n} samples · ${sc.n_features} features · ${sc._nrow ?? sc.n} of ${total} rows · server call #${sc._call}`);
+    pushContext();
+  }
+
+  // ---------- context ----------
+  function pushSpec(sc) { // the saved spec must fit in 512 bytes of JSON: drop the axes, the view, the feature list, the metadata
+    const filter = K.filter.toToolArg(filterState), s = axScore.toSpec();
+    const full = { ...(sc._spec || {}), ...(view.color ? { color_by: view.color } : {}), ...(view.shape ? { shape_by: view.shape } : {}), plane: view.plane, ...(filter ? { filter } : {}), ...(s ? { axes: { score: s } } : {}) };
+    if (!filter) delete full.filter;
+    const drops = [['axes'], ['plane', 'shape_by'], ['metadata'], ['features'], ['color_by'], ['filter']];
+    let spec = full;
+    for (let step = 0; JSON.stringify(spec).length > 480 && step <= drops.length; step++) { spec = { ...spec }; for (const k of drops[step] || []) delete spec[k]; }
+    return JSON.stringify(spec).length <= 480 ? spec : { dataset: full.dataset, ...(full.class ? { class: full.class } : {}), ...(full.batch ? { batch: full.batch } : {}), ...(full.feature_pattern ? { feature_pattern: full.feature_pattern } : {}) };
+  }
+  function numbers() {
+    const sc = last;
+    return { n: sc.n, n_features: sc.n_features, n_flagged: sc.correlation.n_flagged, pc1_percent: Math.round(sc.pca.eigenvalues[0].percent * 1e3) / 1e3, n_selected: K.select.size() };
+  }
+  function noteText() {
+    const sc = last, e = sc.pca.eigenvalues, sel = [...K.select.get()].sort((a, b) => a - b);
+    const parts = [`Expression QC, dataset ${sc.dataset}: ${sc.n} samples, ${sc.n_features} features (${sc.n_features_pca} used for correlation and components), values ${sc.transform === 'none' ? 'as given' : 'on ' + sc.transform}.`,
+      `Variance: ${e.slice(0, 3).map((x) => `PC${x.number} ${x.percent.toFixed(1)}%`).join(', ')}.`,
+      'Advice: ' + sc.advice.map((l) => `[${l.level}] ${l.text}`).join(' ')];
+    if (K.filter.toToolArg(filterState)) parts.push('Data filter active.');
+    parts.push(sel.length ? `${sel.length} samples are selected: ${sel.slice(0, 10).map((i) => lab(sc, i)).join(', ')}${sel.length > 10 ? ', ...' : ''}.` : 'No samples selected.');
+    return parts.join(' ');
+  }
+  function pushContext() { if (!ctx || !last || last.error) return; ctx.pushContext(pushSpec(last), numbers(), changedFlag, noteText()); }
+  function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushContext, 400); }
+  K.select.on(() => { K.select.apply(root); syncHeat(); schedulePush(); });
+
+  // ---------- Data Filter and Rows panel ----------
+  function rowsPanel(sc) { return K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } }); }
+  function syncFilter(sc) {
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = K.filter.fromToolArg(sc._spec?.filter);
+    const skip = new Set(sc.feature_names_shown || []); const keep = new Set(sc.non_feature_columns || []);
+    const cols = (sc._filter_columns || []).filter((c) => (keep.size ? keep.has(c.name) : !skip.has(c.name)));
+    filterPanel = K.filter.panel({ columns: cols, state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() {
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      const arg = K.filter.toToolArg(filterState);
+      if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; }
+      recall({ filter: arg }, true);
+    }, 250);
+  }
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; view.launch = false; render(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; return; }
+    const my = ++seq;
+    try {
+      const args = { ...(last._spec || {}), axes: undefined, ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      for (const k of Object.keys(args)) if (args[k] === undefined) delete args[k];
+      if (Array.isArray(args.features) && !args.features.length) delete args.features;
+      const res = await ctx.call(args);
+      if (my !== seq) return;
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      view.launch = false; filterBusy = false; load(sc, true);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; render(); return; } fail('call failed: ' + (e && e.message)); }
+  }
+
+  window.__tileDebug = {
+    render: (sc) => load(sc, false),
+    setView: (v) => { Object.assign(view, v); if (last) render(); },
+    note: () => (last ? noteText() : ''),
+    state: () => ({ view: { ...view, plane: [...view.plane] }, selected: [...K.select.get()], spec: last ? pushSpec(last) : null, changed: changedFlag, filter: K.filter.toToolArg(filterState) ?? null }),
+  };
+
+  ctx = await K.connect({
+    toolName: 'expression_qc',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); },
+  });
+  if (K.chat) K.chat.init(ctx);
+  if (last) render();
+</script>
+</body>
+</html>

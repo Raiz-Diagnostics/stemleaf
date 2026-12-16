@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consensus Clustering</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.cc-opts { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.cc-opts label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cc-opts select, .cc-opts input[type=number] { font: inherit; padding: 1px 2px; }
+.cc-opts input[type=number] { width: 58px; }
+.cc-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.cc-layout > .sl-side { flex: 0 0 220px; }
+.cc-report { flex: 1 1 400px; min-width: 0; }
+.cc-note { margin: 2px 0 6px; font-size: 12px; }
+.cc-hint { font-size: 11px; color: var(--sl-muted, #555); margin: 2px 0 4px; max-width: 640px; }
+.cc-err { color: #b40000; padding: 6px 2px; }
+.cc-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-start; }
+.cc-row > * { min-width: 0; max-width: 100%; }
+.cc-row > div:has(> .cc-sumtbl) { overflow-x: auto; }
+.cc-map { position: relative; display: block; }
+.cc-map canvas { display: block; }
+.cc-map svg { position: absolute; left: 0; top: 0; }
+.sl-svg rect.cc-blk { fill: transparent; stroke: rgba(0,0,0,.25); stroke-width: 1; cursor: pointer; }
+.sl-svg rect.cc-blk:hover { fill: rgba(0,120,215,.12); }
+.sl-svg rect.cc-srow { fill: transparent; stroke: none; }
+.sl-svg rect.cc-srow.sl-sel { fill: rgba(0,120,215,.35) !important; }
+.cc-sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: -1px; }
+.cc-sumtbl tr.pick { cursor: pointer; }
+.cc-sumtbl tr.cur td { background: #dbe9f7; }
+.cc-rec { font-weight: bold; }
+.cc-line { fill: none; stroke-width: 1.5; }
+.cc-pt { cursor: pointer; }
+.cc-btns { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0; }
+.cc-scroll { overflow: auto; max-width: 100%; max-height: 560px; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const S = K.svg;
+  const root = document.getElementById('root');
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const colorOf = (c) => PALETTE[(c - 1) % PALETTE.length];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const view = { k: null, cmp: 0, collapsed: { 'Item Consensus': true, 'Silhouette': true } };
+  let ctx = null, last = null, cons = new Map(), changedFlag = false, seq = 0, noteTimer = null, selBar = null, askBtn = null;
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const rid = (pos) => last.row_index[pos];
+  const dsRow = (pos) => (last._row_ids ? last._row_ids[rid(pos)] : rid(pos));
+  const pk = (k) => last.per_k[k - 2];
+
+  function node(title, body, defCollapsed = false) {
+    const collapsed = title in view.collapsed ? view.collapsed[title] : defCollapsed;
+    const el = K.node(title, body, { collapsed });
+    const head = el.querySelector('.sl-node-head');
+    const rec = () => { view.collapsed[title] = el.classList.contains('collapsed'); };
+    head.addEventListener('click', rec); head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') rec(); });
+    return el;
+  }
+  /** Consensus matrix at k as an array of Float64Arrays, rebuilt from the packed counts (column-major upper triangle) and the draw counts. */
+  function consensusOf(k) {
+    if (cons.has(k)) return cons.get(k);
+    const n = last.n, co = pk(k).co, dr = last.draws, C = Array.from({ length: n }, () => new Float64Array(n));
+    for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) { const t = (j * (j - 1)) / 2 + i, v = dr[t] > 0 ? co[t] / dr[t] : 0; C[i][j] = v; C[j][i] = v; }
+    for (let i = 0; i < n; i++) C[i][i] = 1;
+    cons.set(k, C); return C;
+  }
+  const heat = (v) => { const t = clamp(v, 0, 1), r = Math.round(255 - 215 * t), g = Math.round(255 - 160 * t), b = Math.round(255 - 40 * t * 0 - 30 * t); return `rgb(${r},${g},${b})`; };
+  const f3 = (v) => (v == null ? '.' : K.fmt.best(+Number(v).toPrecision(3)));
+
+  // ---------- selection helpers ----------
+  function selectCluster(cs, additive) {
+    const cl = pk(view.k).cluster, ids = [];
+    for (let p = 0; p < cl.length; p++) if (cs.includes(cl[p])) ids.push(rid(p));
+    K.select.toggle(ids, additive);
+  }
+
+  // ---------- summary table over k ----------
+  function summaryBody() {
+    const sc = last;
+    const head = h('thead', null, h('tr', null, ...['k', 'PAC', 'Area under CDF', 'Relative change', 'Mean silhouette', 'Cluster sizes'].map((t, i) => h('th', { class: i && i < 5 ? 'num' : '', text: t }))));
+    const rows = sc.ks.map((k, i) => {
+      const o = pk(k), tr = h('tr', { class: 'pick' + (k === view.k ? ' cur' : ''), title: `Show k = ${k}` },
+        h('td', { class: k === sc.recommended_k ? 'cc-rec' : '', text: k + (k === sc.recommended_k ? ' (recommended)' : '') }), h('td', { class: 'num', text: f3(o.pac) }), h('td', { class: 'num', text: f3(o.area) }),
+        h('td', { class: 'num', text: f3(o.delta_area) }), h('td', { class: 'num', text: f3(o.silhouette_mean) }), h('td', { text: o.sizes.join(' / ') }));
+      tr.addEventListener('click', () => setK(k)); return tr;
+    });
+    return h('div', null, h('table', { class: 'sl-table cc-sumtbl' }, head, h('tbody', null, ...rows)),
+      h('div', { class: 'cc-hint', text: `PAC is the share of sample pairs whose consensus lies strictly between ${sc.pac_low} and ${sc.pac_high}. The recommended k has the smallest PAC (ties go to the smaller k); it is advice, and the view stays where you put it. The recommended k depends on the clustering method (hierarchical with a given linkage and distance, or k-means) and on the ambiguity bounds that define PAC; change either and it can move, so treat it as one view of the data, not the number of groups.` }));
+  }
+
+  // ---------- CDF and PAC plots ----------
+  function cdfBody() {
+    const sc = last, W = 360, H = 240, l = 46, r = 12, t = 10, bt = 40;
+    const sx = S.linear([0, 1], [l, W - r]), sy = S.linear([0, 1], [H - bt, t]);
+    const svg = S.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const xs = Array.from({ length: 101 }, (_, i) => i / 100);
+    sc.ks.forEach((k) => { const p = S.path(svg, xs, pk(k).cdf, sx, sy, 'cc-line'); p.style.stroke = colorOf(k - 1); p.style.strokeWidth = k === view.k ? 2.6 : 1.2; });
+    S.axisX(svg, sx, H - bt, { label: 'Consensus index value' }); S.axisY(svg, sy, l, { label: 'CDF', count: 5 });
+    const lg = h('div', { class: 'cc-hint' }, ...sc.ks.map((k) => h('span', { style: 'margin-right:8px' }, h('span', { class: 'cc-sw', style: `background:${colorOf(k - 1)}` }), `k=${k}`)));
+    return h('div', null, h('div', { class: 'sl-plot' }, svg), lg);
+  }
+  function pacBody() {
+    const sc = last, W = 360, H = 200, l = 46, r = 12, t = 10, bt = 40;
+    const sx = S.linear([sc.ks[0] - 0.5, sc.ks[sc.ks.length - 1] + 0.5], [l, W - r]), sy = S.linear([0, Math.max(0.05, ...sc.pac) * 1.1], [H - bt, t]);
+    const svg = S.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    S.path(svg, sc.ks, sc.pac, sx, sy, 'cc-line').style.stroke = '#2f6189';
+    sc.ks.forEach((k, i) => {
+      const c = S.el('circle', { class: 'cc-pt', cx: sx(k), cy: sy(sc.pac[i]), r: k === sc.recommended_k ? 6 : 3.5, fill: k === sc.recommended_k ? '#e5534b' : '#2f6189' });
+      const tt = S.el('title'); tt.textContent = `k = ${k}: PAC ${f3(sc.pac[i])}. Click to show.`; c.append(tt); c.addEventListener('click', () => setK(k)); svg.append(c);
+    });
+    S.axisX(svg, sx, H - bt, { label: 'k', ticks: sc.ks, format: (v) => String(Math.round(v)) }); S.axisY(svg, sy, l, { label: 'PAC', count: 4 });
+    return h('div', null, h('div', { class: 'sl-plot' }, svg), h('div', { class: 'cc-hint', text: 'Lower is better. The red point is the recommended k.' }));
+  }
+
+  // ---------- consensus map ----------
+  function mapBody() {
+    const sc = last, k = view.k, o = pk(k), n = sc.n, C = consensusOf(k), ord = o.order;
+    const cell = clamp(Math.floor(480 / n), 1, 8), w = Math.max(n * cell, 120), hh = w, strip = 14;
+    const dpr = window.devicePixelRatio || 1, cv = h('canvas'); cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr); cv.style.width = w + 'px'; cv.style.height = hh + 'px';
+    const g = cv.getContext('2d'); g.scale(dpr, dpr); const sz = w / n;
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { g.fillStyle = heat(C[ord[a]][ord[b]]); g.fillRect(Math.floor(b * sz), Math.floor(a * sz), Math.ceil(sz), Math.ceil(sz)); }
+    const ov = S.create(w + strip, hh, 'cc-overlay');
+    // cluster blocks along the ordering: runs of equal cluster
+    const runs = []; for (let a = 0; a < n; a++) { const c = o.cluster[ord[a]]; if (runs.length && runs[runs.length - 1].c === c) runs[runs.length - 1].e = a + 1; else runs.push({ c, s: a, e: a + 1 }); }
+    for (const A of runs) for (const B of runs) {
+      const rc = S.el('rect', { class: 'cc-blk', x: strip + B.s * sz, y: A.s * sz, width: (B.e - B.s) * sz, height: (A.e - A.s) * sz });
+      const tt = S.el('title'); tt.textContent = A.c === B.c ? `Cluster ${A.c}: click to select its ${A.e - A.s} samples` : `Clusters ${A.c} and ${B.c}: click to select both`; rc.append(tt);
+      rc.setAttribute('data-cs', A.c === B.c ? String(A.c) : A.c + ',' + B.c); ov.append(rc);
+    }
+    for (let a = 0; a < n; a++) {
+      const rc = S.el('rect', { class: 'cc-srow', x: 0, y: a * sz, width: strip - 3, height: Math.max(0.6, sz), 'data-i': rid(ord[a]), fill: colorOf(o.cluster[ord[a]]) });
+      rc.style.fill = colorOf(o.cluster[ord[a]]); const tt = S.el('title'); tt.textContent = `${sc.labels[ord[a]]} (cluster ${o.cluster[ord[a]]})`; rc.append(tt); ov.append(rc);
+    }
+    K.select.bind(ov, { points: () => Array.from({ length: n }, (_, a) => ({ i: rid(ord[a]), x: strip / 2, y: (a + 0.5) * sz })), plot: [0, 0, strip, hh] });
+    ov.addEventListener('click', (ev) => { // a block selects its samples (arrow mode only; the bound handler has already run)
+      if (K.select.mode() !== 'arrow') return; const el = ev.target.closest && ev.target.closest('[data-cs]'); if (!el) return;
+      selectCluster(el.getAttribute('data-cs').split(',').map(Number), ev.shiftKey);
+    });
+    const wrap = h('div', { class: 'cc-map', style: `width:${w + strip}px;height:${hh}px;margin-left:${strip}px` }, cv, ov);
+    cv.style.marginLeft = strip + 'px';
+    const lg = S.create(120, 12); for (let i = 0; i < 25; i++) lg.append(S.el('rect', { x: i * 4.8, y: 0, width: 4.9, height: 12, fill: heat(i / 24) }));
+    return h('div', null, h('div', { class: 'cc-scroll' }, h('div', { style: `width:${w + strip}px` }, wrap)), h('div', { class: 'cc-hint' }, '0', lg, '1 consensus'),
+      h('div', { class: 'cc-hint', text: `k = ${k}, samples ordered by the final clustering (average linkage on 1 - consensus). Click a block to select its samples (shift adds); the colored strip on the left takes Box and Lasso selection.` }));
+  }
+
+  // ---------- cluster summary, silhouette, item consensus ----------
+  function clusterBody() {
+    const k = view.k, o = pk(k), sc = last;
+    const head = h('thead', null, h('tr', null, h('th', { text: 'Cluster' }), h('th', { class: 'num', text: 'Samples' }), h('th', { class: 'num', text: 'Cluster consensus' }), h('th', { class: 'num', text: 'Mean silhouette' }), h('th', { class: 'num', text: 'Mean item consensus (own)' })));
+    const rows = o.sizes.map((s, j) => {
+      const own = []; o.cluster.forEach((c, i) => { if (c === j + 1 && o.item_consensus[i][j] != null) own.push(o.item_consensus[i][j]); });
+      const tr = h('tr', { class: 'pick', title: `Select the ${s} samples of cluster ${j + 1}` }, h('td', null, h('span', { class: 'cc-sw', style: `background:${colorOf(j + 1)}` }), String(j + 1)), h('td', { class: 'num', text: s }),
+        h('td', { class: 'num', text: f3(o.cluster_consensus[j]) }), h('td', { class: 'num', text: f3(o.silhouette_cluster[j]) }), h('td', { class: 'num', text: own.length ? f3(own.reduce((a, b) => a + b, 0) / own.length) : '.' }));
+      tr.addEventListener('click', (ev) => selectCluster([j + 1], ev.shiftKey)); return tr;
+    });
+    return h('div', null, h('table', { class: 'sl-table' }, head, h('tbody', null, ...rows)), h('div', { class: 'cc-hint', text: 'Cluster consensus is the mean consensus over pairs inside the cluster (Monti et al. 2003); item consensus is a sample\'s mean consensus with the other members of a cluster. Click a row to select its samples.' }));
+  }
+  function silBody() {
+    const o = pk(view.k), n = last.n, W = 420, rowH = clamp(300 / n, 1.2, 6), H = Math.round(n * rowH) + 34, l = 40;
+    const sx = S.linear([-0.5, 1], [l, W - 10]);
+    const svg = S.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const idx = Array.from({ length: n }, (_, i) => i).sort((a, b) => (o.cluster[a] - o.cluster[b]) || (o.silhouette[b] - o.silhouette[a]));
+    idx.forEach((i, a) => { const v = o.silhouette[i], x0 = sx(Math.min(0, v)), x1 = sx(Math.max(0, v)); svg.append(S.el('rect', { x: x0, y: a * rowH, width: Math.max(0.5, x1 - x0), height: Math.max(0.8, rowH - 0.4), fill: colorOf(o.cluster[i]), 'data-i': rid(i) })); });
+    S.axisX(svg, sx, n * rowH + 4, { label: 'Silhouette width on 1 - consensus' });
+    K.select.bind(svg, { points: () => idx.map((i, a) => ({ i: rid(i), x: sx(o.silhouette[i]), y: (a + 0.5) * rowH })), plot: [l, 0, W - 10, n * rowH] });
+    return h('div', { class: 'sl-plot' }, svg);
+  }
+  function itemBody() {
+    const o = pk(view.k), sc = last, k = view.k;
+    const head = h('thead', null, h('tr', null, h('th', { text: 'Sample' }), h('th', { text: 'Cluster' }), ...Array.from({ length: k }, (_, j) => h('th', { class: 'num', text: `to ${j + 1}` }))));
+    const order = Array.from({ length: sc.n }, (_, i) => i).sort((a, b) => (o.cluster[a] - o.cluster[b]) || (a - b));
+    const rows = order.map((i) => { const tr = h('tr', { 'data-i': rid(i) }, h('td', { text: sc.labels[i] }), h('td', { text: o.cluster[i] }), ...o.item_consensus[i].map((v, j) => h('td', { class: 'num', text: f3(v), style: j + 1 === o.cluster[i] ? 'font-weight:bold' : '' }))); tr.addEventListener('click', (ev) => K.select.toggle([rid(i)], ev.shiftKey)); return tr; });
+    return h('div', { class: 'cc-scroll' }, h('table', { class: 'sl-table' }, head, h('tbody', null, ...rows)));
+  }
+
+  // ---------- comparison with a known column ----------
+  function compareBody() {
+    const sc = last;
+    if (!sc.compare.length) return h('div', { class: 'cc-hint', text: 'No compare column was given. Pass compare=["class", "batch"] (nominal columns) to read the clusters against known groups.' });
+    const c = sc.compare[clamp(view.cmp, 0, sc.compare.length - 1)], o = c.per_k[view.k - 2];
+    const sel = h('select', null, ...sc.compare.map((x, i) => h('option', { value: i, text: x.name }))); sel.value = view.cmp; sel.addEventListener('change', () => { view.cmp = +sel.value; draw(); });
+    const head = h('thead', null, h('tr', null, h('th', { text: 'Cluster' }), ...c.levels.map((l) => h('th', { class: 'num', text: l })), h('th', { class: 'num', text: 'Total' })));
+    const cs = c.levels.map((_, j) => o.table.reduce((s, r) => s + r[j], 0));
+    const mx = Math.max(1, ...o.table.flat());
+    const rows = o.table.map((r, i) => { const tr = h('tr', { class: 'pick', title: 'Select this cluster' }, h('td', null, h('span', { class: 'cc-sw', style: `background:${colorOf(i + 1)}` }), String(i + 1)), ...r.map((v) => { const td = h('td', { class: 'num', text: v }); td.style.background = `rgba(59,125,216,${(0.55 * v / mx).toFixed(2)})`; return td; }), h('td', { class: 'num', text: r.reduce((s, x) => s + x, 0) })); tr.addEventListener('click', (ev) => selectCluster([i + 1], ev.shiftKey)); return tr; });
+    rows.push(h('tr', null, h('td', { text: 'Total' }), ...cs.map((v) => h('td', { class: 'num', text: v })), h('td', { class: 'num', text: c.n })));
+    const stats = o.p_chisq == null ? 'This column has fewer than 2 levels among the samples.' : `Adjusted Rand index ${f3(o.ari)} (1 is identical, 0 is chance; Hubert and Arabie 1985). Chi-square ${f3(o.chisq)} on ${o.df} df, p ${K.fmt.p ? K.fmt.p(o.p_chisq) : o.p_chisq}${o.p_fisher != null ? `; Fisher exact p ${K.fmt.p ? K.fmt.p(o.p_fisher) : o.p_fisher}` : ''}.${o.small_expected > 0.2 ? ' More than 20% of cells have an expected count below 5: read the chi-square p loosely.' : ''}`;
+    return h('div', null, h('div', { class: 'cc-opts' }, h('label', null, 'Compare with ', sel), h('span', { text: `k = ${view.k}, n = ${c.n}` })), h('table', { class: 'sl-table' }, head, h('tbody', null, ...rows)), h('div', { class: 'cc-hint', text: stats }));
+  }
+
+  // ---------- write back ----------
+  async function colorRows() {
+    if (!K.rows || !K.rows.act) { status('Row colors need the Rows panel.'); return; }
+    const cl = pk(view.k).cluster;
+    for (let c = 1; c <= view.k; c++) { const rows = []; cl.forEach((v, i) => { if (v === c) rows.push(dsRow(i)); }); await K.rows.act({ color: { rows, value: colorOf(c).length === 7 ? colorOf(c) : '#888888' } }); }
+    status(`Colored the samples by their cluster at k = ${view.k}.`);
+  }
+  async function addColumn() {
+    if (ctx && ctx.standalone) { status('Adding a column to the table needs the live tile: this saved document cannot change the table. Open the tile in Claude and use "Add cluster column" there, or ask Claude to run set_column.'); return; }
+    if (!ctx || !ctx.callTool) { status('Adding a column needs a live connection.'); return; }
+    const sc = last, o = pk(view.k), total = sc._nrow_total ?? sc.nrow_total ?? sc.n, name = `consensus_cluster_k${view.k}`;
+    const values = new Array(total).fill(null);
+    for (let i = 0; i < sc.n; i++) values[dsRow(i)] = `C${o.cluster[i]}`;
+    try {
+      const r = await ctx.callTool('set_column', { dataset: sc.dataset, name, values, type: 'nominal', replace: true });
+      if (r && r.isError) throw new Error((r.content && r.content[0] && r.content[0].text) || 'set_column failed');
+      status(`Added nominal column ${name} (C1 to C${view.k}) to ${sc.dataset}. Rows outside the filter, excluded or left out for a missing value are missing.`);
+      if (K.chat) K.chat.pushNote(`The user added column ${name} to ${sc.dataset}, the cluster at k = ${view.k} from consensus clustering.`, pushSpec(), { n: sc.n }, false);
+    } catch (e) { status('Could not add the column: ' + (e && e.message)); }
+  }
+  async function makeTable() {
+    if (!ctx || !ctx.callTool) { status('Making a table needs a live connection.'); return; }
+    const o = pk(view.k), sc = last, q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+    const cmpCols = sc.compare; const hdr = ['sample', 'row', `cluster_k${view.k}`, 'silhouette', 'item_consensus_own', ...cmpCols.map((c) => c.name)];
+    const lines = [hdr.map(q).join(',')];
+    for (let i = 0; i < sc.n; i++) lines.push([q(sc.labels[i]), dsRow(i) + 1, o.cluster[i], o.silhouette[i], o.item_consensus[i][o.cluster[i] - 1] ?? '', ...cmpCols.map(() => '')].join(','));
+    try {
+      const r = await ctx.callTool('load_table', { content: lines.join('\n'), name: `${sc.name || 'table'} consensus k${view.k}` });
+      const t = r && r.structuredContent; if (t && t.id) { status(`Cluster table ${t.id} (${t.nrow} rows): join it to the original on "row" or "sample".`); if (K.chat) K.chat.pushNote(`The user made the cluster assignments at k = ${view.k} into table ${t.id}.`, pushSpec(), { n: sc.n }, false); }
+      else status('Could not make the table' + (r && r.content && r.content[0] ? ': ' + r.content[0].text : '.'));
+    } catch (e) { status('Could not make the table: ' + (e && e.message)); }
+  }
+
+  // ---------- state, server round trips ----------
+  function setK(k, fromUser = true) { k = clamp(Math.round(k), 2, last.k_max); if (k === view.k) return; view.k = k; draw(); if (fromUser) { changedFlag = true; scheduleNote(); } }
+  function syncFilter(sc) {
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = K.filter.fromToolArg(sc._spec?.filter);
+    filterPanel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() {
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => { const arg = K.filter.toToolArg(filterState); if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; } recall({ filter: arg }, true); }, 250);
+  }
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; draw(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; return; }
+    const my = ++seq; status('Running consensus clustering…');
+    try {
+      const args = { ...(last._spec || {}), k: view.k, ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      const res = await ctx.call(args); if (my !== seq) return;
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      filterBusy = false; load(sc, true);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; status('This saved view cannot recompute here.'); return; } fail('call failed: ' + (e && e.message)); }
+  }
+  function optionsBar(sc) {
+    const select = (items, value, onChange) => { const s = h('select', null, ...items.map(([v, l]) => h('option', { value: v, text: l }))); s.value = value; s.addEventListener('change', () => onChange(s.value)); return s; };
+    const num = (value, min, max, step, onChange) => { const i = h('input', { type: 'number', min, max, step }); i.value = value; i.addEventListener('change', () => { const v = Number(i.value); if (Number.isFinite(v)) onChange(v); }); return i; };
+    const stepper = num(view.k, 2, sc.k_max, 1, (v) => { setK(v); stepper.value = view.k; });
+    if (!askBtn && K.chat) askBtn = K.chat.button(() => noteText() + ' What do these groups look like?', () => pushSpec(), () => ({ n: last.n, recommended_k: last.recommended_k }));
+    const bColor = h('button', { class: 'sl-btn', type: 'button', text: 'Color rows by cluster', title: 'Row states: color each sample by its cluster at this k' }); bColor.addEventListener('click', colorRows);
+    const bCol = h('button', { class: 'sl-btn', type: 'button', text: 'Add cluster column', title: 'Write the cluster at this k to the table as a nominal column (needs the live tile)' }); bCol.addEventListener('click', addColumn);
+    const bTable = h('button', { class: 'sl-btn', type: 'button', text: 'Clusters to data table', title: 'Make a table of sample, cluster, silhouette and item consensus' }); bTable.addEventListener('click', makeTable);
+    return h('div', null, h('div', { class: 'cc-opts' },
+      h('label', null, 'Clustering ', select([['hc', 'Hierarchical'], ['kmeans', 'K-means']], sc.algorithm, (v) => recall({ algorithm: v }))),
+      sc.algorithm === 'hc' ? h('label', null, 'Linkage ', select([['average', 'Average'], ['complete', 'Complete'], ['ward', 'Ward'], ['single', 'Single']], sc.linkage, (v) => recall({ linkage: v }))) : null,
+      sc.algorithm === 'hc' ? h('label', null, 'Distance ', select([['euclidean', 'Euclidean'], ['correlation', 'Correlation (1 - r)']], sc.distance, (v) => recall({ distance: v }))) : null,
+      h('label', null, 'Scale ', select([['zscore', 'z-score'], ['center', 'Center'], ['none', 'None']], sc.scale, (v) => recall({ scale: v }))),
+      h('label', null, 'Max k ', num(sc.k_max, 2, 12, 1, (v) => recall({ k_max: v }))), h('label', null, 'Resamples ', num(sc.resamples, 10, 500, 10, (v) => recall({ resamples: v }))),
+      h('label', null, 'Seed ', num(sc.seed, 0, 2147483647, 1, (v) => recall({ seed: v }))), h('label', null, 'Show k ', stepper), selBar, askBtn),
+      h('div', { class: 'cc-btns' }, bColor, bCol, bTable));
+  }
+
+  function load(sc, changed = false) {
+    last = sc; changedFlag = !!changed; cons = new Map();
+    if (sc && !sc.error) view.k = clamp(sc._spec?.k ?? sc.recommended_k, 2, sc.k_max);
+    K.select.clear(); draw();
+  }
+  function draw() {
+    const sc = last; root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'cc-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Consensus Clustering failed'); return; }
+    view.k = clamp(view.k, 2, sc.k_max); syncFilter(sc);
+    if (!selBar) selBar = K.select.toolbar();
+    const total = sc._nrow_total ?? sc.nrow_total;
+    const adv = K.assumptions ? K.assumptions.advice(sc.advice) : h('ul', null, ...sc.advice.map((a) => h('li', { text: a.text })));
+    const algo = sc.algorithm === 'hc' ? `Hierarchical (${sc.linkage}, ${sc.distance})` : `K-means (${sc.starts} starts)`;
+    const kids = [
+      h('div', { class: 'cc-note sl-muted', text: `${algo} · ${sc.n} samples${total > sc.n ? ` of ${total} rows` : ''} · ${sc.p} features · ${sc.resamples} resamples of ${sc.subsample} samples${sc.features_per_resample < sc.p ? ` and ${sc.features_per_resample} features` : ''} · seed ${sc.seed} · limits ${sc.limits.samples} samples, ${sc.limits.features} features, ${sc.limits.resamples} resamples, k up to ${sc.limits.k_max}` }),
+      node('Advice', adv),
+      node('Choosing k', h('div', { class: 'cc-row' }, summaryBody(), h('div', null, node('Consensus CDF', cdfBody()), node('PAC by k', pacBody())))),
+      node(`Consensus Map (k = ${view.k})`, mapBody()),
+      node('Clusters', clusterBody()),
+      node('Compare with Known Columns', compareBody()),
+      node('Silhouette', silBody(), true), node('Item Consensus', itemBody(), true),
+      h('div', { class: 'cc-hint', text: 'Methods: resampling consensus clustering (Monti, Tamayo, Mesirov and Golub 2003, Machine Learning 52: 91-118), PAC (Senbabaoglu, Michailidis and Li 2014, Sci Rep 4: 6207), adjusted Rand index (Hubert and Arabie 1985, J Classification 2: 193-218). The labels are never used by the clustering. Research tool: the groups are descriptive, not a validated classification.' }),
+    ];
+    root.append(optionsBar(sc), h('div', { class: 'cc-layout' }, h('div', { class: 'sl-side' }, filterPanel, K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } })), h('div', { class: 'cc-report' }, node('Consensus Clustering', kids))));
+    K.select.apply(root);
+    status(`Consensus Clustering ${sc.dataset} · n=${sc.n} · k=${view.k} (recommended ${sc.recommended_k}) · server call #${sc._call}`);
+    pushContext();
+  }
+
+  function pushSpec() {
+    const sc = last, base = { dataset: sc._spec?.dataset ?? sc.dataset, compare: sc._spec?.compare, k_max: sc.k_max, resamples: sc.resamples, algorithm: sc.algorithm, seed: sc.seed, k: view.k }, filter = K.filter.toToolArg(filterState);
+    const tries = [{ ...base, ...(filter ? { filter } : {}) }, base, { dataset: base.dataset, k: view.k }];
+    return tries.find((t) => JSON.stringify(t).length <= 480) || tries[2];
+  }
+  function noteText() {
+    const sc = last, o = pk(view.k), sel = K.select.size();
+    let s = `Consensus clustering of ${sc.n} samples on ${sc.p} features (${sc.algorithm === 'hc' ? sc.linkage + ' linkage' : 'k-means'}, ${sc.resamples} resamples, seed ${sc.seed}); recommended k = ${sc.recommended_k} by smallest PAC (PAC by k: ${sc.ks.map((k, i) => `${k}: ${f3(sc.pac[i])}`).join(', ')}). The user is viewing k = ${view.k}, cluster sizes ${o.sizes.join('/')}.`;
+    const c = sc.compare[clamp(view.cmp, 0, Math.max(0, sc.compare.length - 1))]; if (c && c.per_k[view.k - 2].p_chisq != null) s += ` Against ${c.name}: adjusted Rand index ${f3(c.per_k[view.k - 2].ari)}.`;
+    s += sel ? ` ${sel} samples are selected.` : ' No samples are selected.';
+    return s;
+  }
+  function pushContext() { if (!ctx || !last || last.error) return; ctx.pushContext(pushSpec(), { n: last.n, recommended_k: last.recommended_k }, changedFlag, noteText()); }
+  function scheduleNote() { clearTimeout(noteTimer); noteTimer = setTimeout(pushContext, 400); }
+  K.select.on(() => { if (!last) return; K.select.apply(root); scheduleNote(); });
+  window.__tileDebug = {
+    render: (sc) => load(sc, false), setK: (k) => setK(k), select: (ids) => K.select.replace(ids), note: () => noteText(),
+    state: () => ({ view: { ...view }, selected: K.select.size(), spec: last ? pushSpec() : null }),
+  };
+  ctx = await K.connect({ toolName: 'consensus_cluster', onInput: () => {}, onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); } });
+  if (K.chat) K.chat.init(ctx);
+  pushContext();
+</script>
+</body>
+</html>

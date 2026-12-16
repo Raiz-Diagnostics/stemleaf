@@ -1,0 +1,42 @@
+{
+  "id": "arl-cr-viral-load",
+  "verdict": "reproduced",
+  "counts": {
+    "published_values": 3,
+    "matched": 3,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 0
+  },
+  "convention": null,
+  "note": "All three values reproduced after taking the reciprocal of Stemleaf's odds ratio (Stemleaf orients the ratio by sorted level order; the published ratio uses the other level as reference). Woolf (log) interval equals the logistic Wald interval for one binary predictor.",
+  "values": [
+    {
+      "key": "or",
+      "label": "Unadjusted OR of CR, VL undetectable vs >= 50",
+      "printed": "8.21",
+      "location": "Table 1, VL row, Unadjusted OR column",
+      "stemleaf": 8.214285714285687,
+      "stemleaf_at_printed_precision": 8.21,
+      "match": true
+    },
+    {
+      "key": "or_lo",
+      "label": "lower 95% limit",
+      "printed": "2.68",
+      "location": "Table 1",
+      "stemleaf": 2.681108170514486,
+      "stemleaf_at_printed_precision": 2.68,
+      "match": true
+    },
+    {
+      "key": "or_hi",
+      "label": "upper 95% limit",
+      "printed": "25.17",
+      "location": "Table 1",
+      "stemleaf": 25.166642113872843,
+      "stemleaf_at_printed_precision": 25.17,
+      "match": true
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

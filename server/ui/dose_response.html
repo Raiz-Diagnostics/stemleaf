@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fit Curve</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.fy .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.fy .sl-fit) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.fy .sl-band) { fill: rgba(208, 2, 27, .12); stroke: none; }
+:where(.fy .sl-axis line) { stroke: #444; }
+:where(.fy .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.fy .sl-axis-label) { font-size: 12px; }
+:where(.fy .fy-frame) { fill: none; stroke: #b9b9b9; }
+:where(.fy .fy-lbl) { font-size: 11px; fill: #222; }
+.fy-plot { max-width: 100%; height: auto; display: block; }
+.fy-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.fy-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.fy-bar input[type=number] { width: 90px; font: inherit; padding: 1px 3px; }
+.fy-roles b { font-weight: 600; }
+.fy-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.fy-warn { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #e5a000; color: #6b4a00; background: #fff6dc; font-size: 12px; }
+.fy-eq { margin: 2px 0 6px; font-size: 12px; }
+.fy-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.fy-legend span.item { display: inline-flex; gap: 6px; align-items: center; }
+.fy-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #d0021b; }
+.fy-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.fy-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.fy-side { flex: 0 0 220px; max-width: 280px; }
+.fy-report { flex: 1 1 520px; min-width: 0; }
+.fy-bar .sl-toolbar { margin: 0; }
+.fy-launch { display: none; margin: 4px 0 8px; }
+.fy-launch.open { display: block; }
+.fy-link { color: #1a5fb4; cursor: pointer; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; }
+.fy-link.on { color: #222; text-decoration: none; font-weight: 600; cursor: default; }
+.fy-has-menu > .sl-node-head { position: relative; }
+.fy-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 210px; font-size: 12px; }
+.fy-menu.fy-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.fy-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.fy-mi:hover { background: #cdebfa; }
+.fy-mi.disabled { color: #999; }
+.fy-mi:hover > .fy-submenu, .fy-mi.open > .fy-submenu { display: block; }
+.fy-ck { width: 14px; text-align: center; flex: none; }
+.fy-arrow { margin-left: auto; padding-left: 18px; }
+.fy-sep { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report fy">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  let ax = K.axes.state();
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar();
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const MODELS = [['logistic4', 'Logistic 4P'], ['logistic5', 'Logistic 5P'], ['logistic3', 'Logistic 3P'], ['logistic2', 'Logistic 2P'], ['exponential2', 'Exponential 2P'], ['exponential3', 'Exponential 3P'], ['michaelis_menten', 'Michaelis Menten'], ['gompertz3', 'Gompertz 3P'], ['linear_log', 'Linear on log10 x']];
+  const LOGISTIC = ['logistic4', 'logistic5', 'logistic3', 'logistic2'];
+  const SERVER_KEYS = ['dataset', 'x', 'y', 'group', 'weight', 'model', 'models', 'log_x', 'ci_band', 'inverse_prediction', 'ec_values', 'compare_parameters', 'residuals'];
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const nb = (v) => (v == null || !Number.isFinite(v) ? '' : fmt.best(v));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const colType = (n) => columns.find((c) => c.name === n)?.type;
+  const grouped = (sc) => !!sc.levels;
+  const gcol = (sc, k) => (grouped(sc) ? PALETTE[k % PALETTE.length] : null);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, x: spec.x, y: spec.y };
+    for (const k of ['group', 'weight', 'model', 'models', 'log_x', 'ec_values', 'compare_parameters', 'residuals']) if (spec[k] != null && spec[k] !== '') s[k] = spec[k];
+    if (spec.ci_band_on === false) s.ci_band_on = false;
+    const inv = [...(spec.inverse_prediction || []), ...(spec.local_inv || [])]; if (inv.length) s.inverse_prediction = [...new Set(inv)];
+    if (spec.xlin) s.xlin = true;
+    if (spec.show_residuals === false) s.show_residuals = false;
+    if (spec.points === false) s.points = false;
+    const a = ax.toSpec(); if (a) { for (const k of ['x', 'y']) if (a[k]) a[k] = a[k].map((v) => +v.toPrecision(7)); s.axes = a; }
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  function leadFit(sc) { return (sc.fits || []).find((f) => !f.error) || null; }
+  function numbersFor(sc) {
+    const n = { n: sc.n, ec50: sc.ec50, rsquare: sc.rsquare };
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const f = leadFit(sc); const parts = [`Fit Curve: ${sc.y} by ${sc.x}, ${sc.model_label}${sc.log_x ? ' on log10 x' : ''}, n ${sc.n}${grouped(sc) ? `, ${sc.levels.length} curves by ${sc.group}` : ''}.`];
+    if (f) {
+      parts.push(`R-Square ${sg(f.summary_of_fit.rsquare, 4)}${f.converged ? '' : ', NOT converged'}.`);
+      const e = f.ec?.find((q) => q.percent === 50); if (e && e.x != null) parts.push(`EC50 ${sg(e.x, 4)} (${sg(e.lower, 3)} to ${sg(e.upper, 3)}).`);
+      if (f.efficiency) parts.push(`qPCR efficiency ${sg(f.efficiency.efficiency_percent, 4)}%.`);
+    }
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    if (!('inverse_prediction' in patch) && (next.local_inv || []).length) next.inverse_prediction = [...new Set([...(next.inverse_prediction || []), ...next.local_inv])];
+    next.local_inv = [];
+    ctx?.status('Calling dose_response on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { ax = K.axes.state(); delete next.axes; delete next.xlin; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true, !keepView);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+
+  // ---------- options menu ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'fy-menu' + (sub ? ' fy-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'fy-sep' })); continue; }
+      const row = h('div', { class: 'fy-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'fy-ck', text: it.checked ? '✓' : '' }), h('span', { class: 'fy-ml', text: it.label }), it.sub ? h('span', { class: 'fy-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'fy-has-menu');
+    const btn = h('button', { class: 'fy-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = !ax.toSpec();
+    b.addEventListener('click', () => { ax = K.axes.state(); if (last?.log_x) ax.setLog('x', true); spec = { ...spec }; delete spec.axes; delete spec.xlin; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', { class: 'fy-roles' }, 'Y, Response: ', h('b', null, spec.y), ' X, Factor: ', h('b', null, spec.x), spec.group ? [' Group: ', h('b', null, spec.group)] : null, spec.weight ? [' Weight: ', h('b', null, spec.weight)] : null);
+    const line1 = h('div', { class: 'fy-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'fy-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this curve a good fit, and are the EC values reliable?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'fy-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Response' }, { key: 'x', label: 'X, Factor' }, { key: 'group', label: 'Group' }, { key: 'weight', label: 'Weight' }],
+      values: { y: [spec.y], x: [spec.x], group: spec.group ? [spec.group] : [], weight: spec.weight ? [spec.weight] : [] },
+      onOk: (v) => { const y = v.y[0], x = v.x[0]; if (!y || !x) { notice = 'Choose a column for both Y, Response and X, Factor.'; draw(false, false); return; } launchOpen = false; rerun({ y, x, group: v.group?.[0] || undefined, weight: v.weight?.[0] || undefined, log_x: undefined }); },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  let PW = 560, PH = 360; const M = { l: 62, r: 16, t: 12, b: 44 };
+  function frame(svg) { svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'fy-frame' })); }
+  function sized(svg) { svg.setAttribute('class', 'sl-svg fy-plot'); svg.removeAttribute('height'); return svg; }
+  function clipTo(svg, id) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id });
+    cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+  }
+  const arrMin = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; }, arrMax = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; }; // loops, not Math.min(...a): a spread over a row-sized array overflows the stack near 100,000 rows
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = arrMin(p), hi = arrMax(p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.2, hi * 1.2]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function makeScale(axis, values, range, extra = []) {
+    const all = values.concat(extra).filter((v) => Number.isFinite(v)); let log = ax.isLog(axis);
+    const auto = log ? autoLog(all) : S.pad([arrMin(all), arrMax(all)]);
+    const dom = ax.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  function interactivePlot(paint, selectable = true) {
+    const svg = sized(S.create(PW, PH));
+    const opts = { plot: [M.l, M.t, PW - M.r, PH - M.b], state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts); K.select.apply(root);
+      const a = ax.toSpec(); if (a) spec = { ...spec, axes: a }; else { spec = { ...spec }; delete spec.axes; }
+      if (last?.log_x && !ax.isLog('x')) spec = { ...spec, xlin: true }; else { spec = { ...spec }; delete spec.xlin; }
+      if (resetBtn) resetBtn.disabled = !a;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts);
+    return svg;
+  }
+  function dot(svg, cx, cy, i, tip, color) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r: 2.8, class: 'sl-pt', 'data-i': i }); if (color) c.style.fill = color;
+    const t = S.el('title'); t.textContent = tip; c.append(t); svg.append(c);
+  }
+
+  // ---------- the inverse of each model in the frame (mirrors r/op_dose_response.R, dr_inv; no server call) ----------
+  function lgp(model, p) {
+    switch (model) {
+      case 'logistic4': return { lo: p[0], up: p[1], c: p[2], s: p[3], g: 1 };
+      case 'logistic5': return { lo: p[0], up: p[1], c: p[2], s: p[3], g: p[4] };
+      case 'logistic3': return { lo: 0, up: p[0], c: p[1], s: p[2], g: 1 };
+      default: return { lo: 0, up: 1, c: p[0], s: p[1], g: 1 };
+    }
+  }
+  function invModel(model, p, y0) {
+    if (LOGISTIC.includes(model)) {
+      const a = lgp(model, p); if (a.s === 0 || a.up === a.lo) return null;
+      const q = (y0 - a.lo) / (a.up - a.lo), dqlo = -(1 - q) / (a.up - a.lo), dqup = -q / (a.up - a.lo);
+      if (!(q > 0 && q < 1)) return null;
+      const g5 = model === 'logistic5', tt = g5 ? Math.pow(q, 1 / a.g) : q;
+      const L = Math.log(tt / (1 - tt)), u = a.c + L / a.s, dudt = 1 / a.s / (tt * (1 - tt));
+      const dudq = dudt * (g5 ? tt / (a.g * q) : 1), dg = dudt * (g5 ? (-tt * Math.log(q)) / (a.g * a.g) : 0);
+      const dlo = dudq * dqlo, dup = dudq * dqup, ds = -L / (a.s * a.s);
+      return { u, grad: model === 'logistic4' ? [dlo, dup, 1, ds] : model === 'logistic5' ? [dlo, dup, 1, ds, dg] : model === 'logistic3' ? [dup, 1, ds] : [1, ds] };
+    }
+    if (model === 'gompertz3') {
+      const [a, b, c] = p; if (b === 0 || a === 0) return null; const fr = y0 / a; if (!(fr > 0 && fr < 1)) return null;
+      const E = -Math.log(fr); return { u: c - Math.log(E) / b, grad: [(1 / (b * E * fr)) * (-fr / a), Math.log(E) / (b * b), 1] };
+    }
+    if (model === 'michaelis_menten') {
+      const [V, Km] = p; if (V === 0) return null; const fr = y0 / V; if (!(fr > 0 && fr < 1)) return null;
+      return { u: (Km * y0) / (V - y0), grad: [(-Km * y0) / ((V - y0) * (V - y0)), y0 / (V - y0)] };
+    }
+    if (model === 'exponential2') { if (p[1] === 0 || p[0] === 0) return null; const r = y0 / p[0]; if (!(r > 0)) return null; return { u: Math.log(r) / p[1], grad: [-1 / (p[0] * p[1]), -Math.log(r) / (p[1] * p[1])] }; }
+    if (model === 'exponential3') { if (p[2] === 0 || p[1] === 0) return null; const r = (y0 - p[0]) / p[1]; if (!(r > 0)) return null; return { u: Math.log(r) / p[2], grad: [-1 / ((y0 - p[0]) * p[2]), -1 / (p[1] * p[2]), -Math.log(r) / (p[2] * p[2])] }; }
+    if (p[1] === 0) return null;
+    return { u: (y0 - p[0]) / p[1], grad: [-1 / p[1], -(y0 - p[0]) / (p[1] * p[1])] };
+  }
+  function localInverse(sc, f, y0) {
+    const r = invModel(sc.model, f.estimates, y0);
+    if (!r || !f.cov) return { y: y0, x: null, lower: null, upper: null, note: 'no solution at this response' };
+    const m = r.grad.length; let tot = 0;
+    for (let i = 0; i < m; i++) { let s = 0; for (let j = 0; j < m; j++) s += r.grad[i] * f.cov[i][j] * r.grad[j]; tot += s; }
+    const se = Math.sqrt(tot), tq = f.tcrit, t = sc.log_x ? (v) => 10 ** v : (v) => v;
+    const x = t(r.u), lo = t(r.u - tq * se), hi = t(r.u + tq * se); const cx = f.curve.x, a = Math.min(cx[0], cx[cx.length - 1]), b = Math.max(cx[0], cx[cx.length - 1]);
+    const ex = x < a || x > b;
+    return { y: y0, x, std_error: se, lower: lo, upper: hi, extrapolated: ex, note: ex ? 'outside the range of the data' : '' };
+  }
+  // server-computed rows plus the ones typed into the box, per fit
+  function inverseRows(sc, f) {
+    const rows = (f.inverse || []).slice(); const have = new Set(rows.map((r) => r.y));
+    for (const y0 of spec.local_inv || []) if (!have.has(y0)) { rows.push(localInverse(sc, f, y0)); have.add(y0); }
+    return rows;
+  }
+
+  // ---------- the Fit Curve plot ----------
+  function paintMain(svg, opts, sc) {
+    svg.replaceChildren(); const fits = sc.fits.map((f, k) => ({ f, k })).filter((q) => !q.f.error); const P = sc.points;
+    const sx = makeScale('x', P.x, [M.l, PW - M.r], fits.flatMap((q) => q.f.curve.x));
+    const sy = makeScale('y', P.y, [PH - M.b, M.t], fits.flatMap((q) => q.f.curve.fit));
+    frame(svg); clipTo(svg, 'fy-clip');
+    const g = S.el('g', { 'clip-path': 'url(#fy-clip)' }); svg.append(g);
+    const showBand = on('ci_band_on', true);
+    for (const { f, k } of fits) {
+      const col = gcol(sc, k);
+      if (showBand && f.curve.lower) { const b = S.band(g, f.curve.x, f.curve.lower, f.curve.upper, sx, sy, 'sl-band'); if (col) { b.style.fill = col; b.style.fillOpacity = 0.14; } }
+    }
+    if (!grouped(sc)) for (const c of sc.comparison || []) if (c.curve_fit && c.model !== sc.model && fits[0]) { const pth = S.path(g, fits[0].f.curve.x, c.curve_fit, sx, sy, 'sl-fit'); pth.style.stroke = '#8a8a8a'; pth.style.strokeWidth = 1.2; pth.style.strokeDasharray = '5 3'; const t = S.el('title'); t.textContent = c.label; pth.append(t); }
+    if (on('points')) P.x.forEach((x, j) => dot(g, sx(x), sy(P.y[j]), P.row[j], `${sc.x} = ${sg(x, 6)}, ${sc.y} = ${sg(P.y[j], 6)}${grouped(sc) ? `, ${sc.group} = ${sc.levels[P.group[j]]}` : ''}`, gcol(sc, P.group ? P.group[j] : 0)));
+    for (const { f, k } of fits) { const pth = S.path(g, f.curve.x, f.curve.fit, sx, sy, 'sl-fit'); const col = gcol(sc, k); if (col) pth.style.stroke = col; }
+    // EC50 drop lines and inverse prediction crosshairs
+    const dash = (x1, y1, x2, y2, col) => { const l = S.el('line', { x1, y1, x2, y2, stroke: col || '#555', 'stroke-dasharray': '4 3', 'stroke-width': 1 }); g.append(l); return l; };
+    for (const { f, k } of fits) {
+      const col = gcol(sc, k) || '#d0021b';
+      const e = f.ec?.find((q) => q.percent === 50);
+      if (e && e.x != null && Number.isFinite(sx(e.x)) && Number.isFinite(sy(e.y))) {
+        dash(sx(e.x), PH - M.b, sx(e.x), sy(e.y), col); dash(M.l, sy(e.y), sx(e.x), sy(e.y), col);
+        const t = S.el('text', { x: sx(e.x) + 4, y: PH - M.b - 5, class: 'fy-lbl' }); t.textContent = `EC50 ${sg(e.x, 3)}`; t.style.fill = col; g.append(t);
+      }
+      for (const r of inverseRows(sc, f)) {
+        if (r.x == null || !Number.isFinite(sx(r.x))) continue;
+        const col2 = gcol(sc, k) || '#2f6189'; const yy = sy(r.y);
+        dash(M.l, yy, sx(r.x), yy, col2); dash(sx(r.x), yy, sx(r.x), PH - M.b, col2);
+        if (r.lower != null && r.upper != null && Number.isFinite(sx(r.lower)) && Number.isFinite(sx(r.upper))) {
+          const lx = sx(r.lower), ux = sx(r.upper);
+          g.append(S.el('line', { x1: lx, y1: yy, x2: ux, y2: yy, stroke: col2, 'stroke-width': 3, 'stroke-opacity': 0.55 }), S.el('line', { x1: lx, y1: yy - 4, x2: lx, y2: yy + 4, stroke: col2 }), S.el('line', { x1: ux, y1: yy - 4, x2: ux, y2: yy + 4, stroke: col2 }));
+        }
+        const c = S.el('circle', { cx: sx(r.x), cy: yy, r: 4, fill: 'none', stroke: col2, 'stroke-width': 1.5 }); const t = S.el('title'); t.textContent = `y ${sg(r.y, 5)} gives x ${sg(r.x, 5)} (${sg(r.lower, 4)} to ${sg(r.upper, 4)})`; c.append(t); g.append(c);
+      }
+    }
+    S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: sc.x + (sc.log_x ? '' : '') }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: sc.y });
+    opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: sc.x, y: sc.y }; opts.points = () => P.x.map((x, j) => ({ i: P.row[j], x: sx(x), y: sy(P.y[j]) }));
+  }
+  function paintResiduals(svg, opts, sc) {
+    svg.replaceChildren(); const R = sc.residuals, P = sc.points;
+    const ok = P.x.map((_, j) => Number.isFinite(R.residual[j]));
+    const xs = P.x.filter((_, j) => ok[j]), rs = R.residual.filter((_, j) => ok[j]);
+    const sx = makeScale('x', xs, [M.l, PW - M.r]); const lim = arrMax(rs.map(Math.abs)) || 1;
+    const sy = S.linear([-lim * 1.15, lim * 1.15], [PH - M.b, M.t]);
+    frame(svg); clipTo(svg, 'fy-clip-r'); const g = S.el('g', { 'clip-path': 'url(#fy-clip-r)' }); svg.append(g);
+    g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(0), y2: sy(0), stroke: '#777', 'stroke-dasharray': '4 3' }));
+    P.x.forEach((x, j) => { if (ok[j]) dot(g, sx(x), sy(R.residual[j]), P.row[j], `${sc.x} = ${sg(x, 6)}, residual = ${sg(R.residual[j], 5)}`, gcol(sc, P.group ? P.group[j] : 0)); });
+    S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: sc.x }); S.axisY(svg, sy, M.l, { ticks: S.niceTicks(-lim, lim, 5), label: 'Residual' });
+    opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; delete opts.y;
+    opts.labels = { x: sc.x }; opts.points = () => P.x.map((x, j) => ({ i: P.row[j], x: sx(x), y: ok[j] ? sy(R.residual[j]) : NaN })).filter((q) => Number.isFinite(q.y));
+  }
+
+  // ---------- tables ----------
+  const P_COLS = [
+    { key: 'term', label: 'Term', align: 'text' }, { key: 'estimate', label: 'Estimate', align: 'num', fmt: nb }, { key: 'std_error', label: 'Std Error', align: 'num', fmt: nb },
+    { key: 'lower_95', label: 'Lower 95%', align: 'num', fmt: nb }, { key: 'upper_95', label: 'Upper 95%', align: 'num', fmt: nb },
+    { key: 't_ratio', label: 't Ratio', align: 'num', fmt: (v) => (v == null || !Number.isFinite(v) ? '' : fmt.f2(v)) }, { key: 'prob_t', label: 'Prob>|t|', align: 'p' }];
+  const suffix = (sc, f) => (grouped(sc) ? `: ${sc.group} = ${f.group}` : '');
+  function fitNodes(sc, f, k) {
+    if (f.error) return [K.node(`Fit${suffix(sc, f)}`, h('div', { class: 'fy-note', text: f.error }))];
+    const s = f.summary_of_fit; const kids = [];
+    const sw = grouped(sc) ? h('span', { class: 'fy-swatch' }) : null; if (sw) sw.style.borderTopColor = gcol(sc, k);
+    if (!f.converged || (f.warnings || []).length) kids.push(h('div', { class: f.converged ? 'fy-note' : 'fy-warn', text: (f.converged ? '' : 'Did not converge: the best estimates reached are shown. ') + (f.warnings || []).join('; ') }));
+    kids.push(K.node('Summary of Fit', K.kv([['RSquare', fmt.best(s.rsquare)], ['Root Mean Square Error', fmt.best(s.rmse)], ['Mean Square Error', fmt.best(s.mse)], ['Sum of Squares Error', fmt.best(s.sse)],
+      ['AICc', s.aicc == null ? '' : fmt.best(s.aicc)], ['BIC', s.bic == null ? '' : fmt.best(s.bic)], ['Observations (or Sum Wgts)', fmt.best(s.sum_weights)], ['Iterations', `${f.iterations}${f.converged ? ' (converged)' : ' (not converged)'}`]])));
+    kids.push(K.node('Parameter Estimates', [K.table({ columns: P_COLS, rows: f.parameters }), sc.log_x && sc.model !== 'linear_log' ? h('div', { class: 'fy-note', text: 'Location parameters (EC50, inflection, inflection point, km) are on the log10 x scale; the EC table is on x.' }) : null]));
+    if (f.correlation) kids.push(K.node('Correlation of Estimates', K.table({ columns: [{ key: 'term', label: '', align: 'text' }, ...f.parameters.map((p, j) => ({ key: 'c' + j, label: p.term, align: 'num', fmt: (v) => (v == null ? '' : fmt.f4(v)) }))],
+      rows: f.correlation.map((row, i) => ({ term: f.parameters[i].term, ...Object.fromEntries(row.map((v, j) => ['c' + j, v])) })) }), { collapsed: true }));
+    if (f.efficiency) { const e = f.efficiency; kids.push(K.node('qPCR Efficiency', [K.kv([['Efficiency, 10^(-1/slope) - 1', fmt.best(e.efficiency)], ['Efficiency (%)', fmt.best(e.efficiency_percent)], ['Std Error (delta method)', nb(e.std_error)], ['Lower 95%', nb(e.lower_95)], ['Upper 95%', nb(e.upper_95)], ['Slope', fmt.best(e.slope)], ['Intercept', fmt.best(e.intercept)], ['RSquare', fmt.best(e.rsquare)]]), h('div', { class: 'fy-note', text: 'A 10-fold dilution with efficiency 1 has slope -3.322. The limits transform the 95% limits of the slope.' })])); }
+    if (f.ec?.length) kids.push(K.node('EC Values', [K.table({ columns: [{ key: 'percent', label: 'Percent', align: 'num', fmt: (v) => `EC${sg(v, 4)}` }, { key: 'y', label: 'Response', align: 'num', fmt: nb }, { key: 'x', label: sc.x, align: 'num', fmt: nb },
+      { key: 'std_error', label: sc.log_x ? 'Std Error (log10)' : 'Std Error', align: 'num', fmt: nb }, { key: 'lower', label: 'Lower 95%', align: 'num', fmt: nb }, { key: 'upper', label: 'Upper 95%', align: 'num', fmt: nb }], rows: f.ec }),
+      h('div', { class: 'fy-note', text: 'ECq is the x at which the response is q% of the way from the lower to the upper asymptote (IC50 is the EC50 of a falling curve). Delta-method limits' + (sc.log_x ? ', computed on log10 x and back-transformed.' : '.') })]));
+    return [K.node(`Fit${suffix(sc, f)}`, kids, { collapsed: false })].map((n) => { if (sw) n.querySelector('.sl-title')?.prepend(sw, ' '); return n; });
+  }
+  function compareNode(sc) {
+    const c = sc.compare_parameters; if (!c) return null;
+    const kids = [];
+    const ft = (label, t) => (t ? { test: label, f_ratio: t.f_ratio, df_num: t.df_num, df_den: t.df_den, prob: t.prob } : { test: label, note: 'not available' });
+    const rows = [ft('Equal parameters (pooled against separate fits)', c.equal)]; if (c.parallel) rows.push(ft(`Parallel curves (common slope and asymptotes, free ${c.parallel_free})`, c.parallel));
+    if (c.equal || c.parallel) kids.push(K.table({ columns: [{ key: 'test', label: 'Test', align: 'text' }, { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: (v) => (v == null ? '' : fmt.f4(v)) }, { key: 'df_num', label: 'DFNum', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) },
+      { key: 'df_den', label: 'DFDen', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) }, { key: 'prob', label: 'Prob > F', align: 'p' }], rows }));
+    if (c.by_parameter?.length) kids.push(K.node('Each Parameter Equal Across Curves', K.table({ columns: [{ key: 'term', label: 'Parameter', align: 'text' }, { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: (v) => (v == null ? '' : fmt.f4(v)) },
+      { key: 'df_num', label: 'DFNum', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) }, { key: 'df_den', label: 'DFDen', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) }, { key: 'prob', label: 'Prob > F', align: 'p' }], rows: c.by_parameter })));
+    const ok = sc.fits.filter((f) => !f.error);
+    kids.push(K.node('Parameter Estimates by Curve', K.table({ columns: [{ key: 'term', label: 'Parameter', align: 'text' }, ...ok.map((f, j) => ({ key: 'g' + j, label: f.group, align: 'num', fmt: (v) => v || '' }))],
+      rows: sc.param_names.map((nm, i) => ({ term: nm, ...Object.fromEntries(ok.map((f, j) => ['g' + j, `${sg(f.parameters[i].estimate, 5)} ± ${sg(f.parameters[i].std_error, 3)}`])) })) })));
+    for (const w of c.warnings || []) kids.push(h('div', { class: 'fy-note', text: w }));
+    kids.push(h('div', { class: 'fy-note', text: 'F test of the constrained fit (parameters shared across curves) against separate fits of each curve.' }));
+    return K.node('Compare Parameters', kids);
+  }
+  function comparisonNode(sc) {
+    if ((sc.comparison || []).length < 2) return null;
+    const btns = h('div', { class: 'fy-bar' }, 'Show details for: ', ...sc.comparison.filter((c) => !c.error).map((c) => { const b = h('button', { class: 'fy-link' + (c.model === sc.model ? ' on' : ''), type: 'button', text: c.label }); if (c.model !== sc.model) b.addEventListener('click', () => rerun({ model: c.model, log_x: undefined })); return b; }));
+    const best = arrMin(sc.comparison.filter((c) => c.aicc != null).map((c) => c.aicc));
+    return K.node('Model Comparison', [K.table({ columns: [{ key: 'label', label: 'Model', align: 'text' }, { key: 'n_params', label: 'Parameters', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) }, { key: 'rsquare', label: 'RSquare', align: 'num', fmt: nb }, { key: 'rmse', label: 'RMSE', align: 'num', fmt: nb },
+      { key: 'sse', label: 'SSE', align: 'num', fmt: nb }, { key: 'aicc', label: 'AICc', align: 'num', fmt: nb }, { key: 'bic', label: 'BIC', align: 'num', fmt: nb }, { key: 'status', label: '', align: 'text' }],
+      rows: sc.comparison.map((c) => ({ ...c, status: c.error ? c.error : `${c.aicc === best ? 'lowest AICc ' : ''}${c.converged ? '' : '(not converged)'}`.trim() })) }), btns,
+      h('div', { class: 'fy-note', text: 'Each model is fit to every curve separately. Dashed gray curves in the plot are the other models.' })]);
+  }
+  function inverseNode(sc) {
+    const input = h('input', { type: 'number', step: 'any', value: '', placeholder: `${sc.y} value`, 'aria-label': `Response value (${sc.y})`, id: 'dr-inv-input' });
+    const add = h('button', { class: 'sl-btn', type: 'button', text: 'Add' });
+    const doAdd = () => {
+      const v = Number(input.value); if (input.value === '' || !Number.isFinite(v)) { notice = 'Enter a response value to invert.'; draw(false, false); return; }
+      notice = ''; const cur = [...(spec.inverse_prediction || []), ...(spec.local_inv || [])];
+      if (!cur.includes(v)) spec = { ...spec, local_inv: [...(spec.local_inv || []), v] }; draw(true, true);
+    };
+    add.addEventListener('click', doAdd); input.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') doAdd(); });
+    const kids = [h('div', { class: 'fy-bar' }, `${sc.y}: `, input, add)];
+    const rows = [];
+    sc.fits.forEach((f, k) => { if (!f.error) for (const r of inverseRows(sc, f)) rows.push({ ...r, group: f.group }); });
+    if (rows.length) {
+      const cols = [...(grouped(sc) ? [{ key: 'group', label: sc.group, align: 'text' }] : []), { key: 'y', label: sc.y, align: 'num', fmt: nb }, { key: 'x', label: sc.x, align: 'num', fmt: (v) => (v == null ? 'no solution' : fmt.best(v)) },
+        { key: 'lower', label: 'Lower 95%', align: 'num', fmt: nb }, { key: 'upper', label: 'Upper 95%', align: 'num', fmt: nb }, { key: 'note', label: '', align: 'text' }];
+      kids.push(K.table({ columns: cols, rows }));
+      const clr = h('button', { class: 'sl-btn', type: 'button', text: 'Clear' }); clr.addEventListener('click', () => { if ((spec.inverse_prediction || []).length) { rerun({ inverse_prediction: [], local_inv: [] }, { keepView: true }); } else { spec = { ...spec, local_inv: [] }; draw(true, true); } });
+      kids.push(h('div', { class: 'fy-bar' }, clr));
+    }
+    kids.push(h('div', { class: 'fy-note', text: 'Type a response (for example the signal of an unknown) and Add: the x on the fitted curve with its 95% limits by the delta method, computed here from the estimates and their covariance. Responses outside the asymptotes have no solution.' }));
+    return K.node('Inverse Prediction', kids);
+  }
+
+  // ---------- menu ----------
+  const EC_SETS = [[[10, 50, 90], 'EC10, EC50, EC90'], [[50], 'EC50 only'], [[20, 50, 80], 'EC20, EC50, EC80'], [[25, 50, 75], 'EC25, EC50, EC75'], [[5, 50, 95], 'EC5, EC50, EC95'], [[], 'None']];
+  function mainMenu(sc) {
+    const cmp = new Set(spec.models || []);
+    return [
+      { label: 'Model', sub: MODELS.map(([id, lab]) => mi(lab, sc.model === id, () => rerun({ model: id, log_x: undefined }))) },
+      { label: 'Compare Models', sub: MODELS.map(([id, lab]) => mi(lab, cmp.has(id) || sc.model === id, () => { const nx = new Set(cmp); if (nx.has(id)) nx.delete(id); else nx.add(id); rerun({ models: [...nx], log_x: spec.log_x }, { keepView: true }); }, { disabled: sc.model === id })).concat([SEP, mi('Clear Comparison', false, () => rerun({ models: [] }, { keepView: true }))]) },
+      SEP,
+      mi('Log10 X', !!sc.log_x, () => rerun({ log_x: !sc.log_x }), { disabled: sc.model === 'linear_log' }),
+      mi('Confid Curves Fit', on('ci_band_on', true), () => setView('ci_band_on', !on('ci_band_on', true))),
+      mi('Show Points', on('points'), () => setView('points', !on('points'))),
+      mi('Plot Residuals', sc.residuals != null && spec.show_residuals !== false, () => setView('show_residuals', spec.show_residuals === false), { disabled: sc.residuals == null }),
+      SEP,
+      { label: 'EC Values', sub: EC_SETS.map(([v, lab]) => mi(lab, JSON.stringify(spec.ec_values ?? [10, 50, 90]) === JSON.stringify(v), () => rerun({ ec_values: v }, { keepView: true }), { disabled: ['exponential2', 'exponential3', 'linear_log'].includes(sc.model) })) },
+      mi('Compare Parameters', spec.compare_parameters !== false, () => rerun({ compare_parameters: spec.compare_parameters === false }, { keepView: true }), { disabled: !grouped(sc) }),
+    ];
+  }
+
+  // ---------- report ----------
+  function legend(sc) {
+    if (!grouped(sc)) return h('div', { class: 'fy-legend' }, (() => { const sw = h('span', { class: 'fy-swatch' }); return h('span', { class: 'item' }, sw, sc.model_label); })());
+    return h('div', { class: 'fy-legend' }, ...sc.fits.map((f, k) => { const sw = h('span', { class: 'fy-swatch' }); sw.style.borderTopColor = gcol(sc, k); return h('span', { class: 'item' }, sw, `${f.group} (n=${f.n})`); }));
+  }
+  function report(sc) {
+    const kids = [h('div', { class: 'fy-eq', text: `${sc.equation}${sc.log_x ? '   where u = log10(x)' : '   where u = x'}` }), interactivePlot((svg, opts) => paintMain(svg, opts, sc)), legend(sc)];
+    if (sc.log_x && !ax.isLog('x')) kids.push(h('div', { class: 'fy-note', text: 'The fit is on log10 x; the axis is linear (right-click the X axis for Axis Settings).' }));
+    const cmp = comparisonNode(sc); if (cmp) kids.push(cmp);
+    sc.fits.forEach((f, k) => kids.push(...fitNodes(sc, f, k)));
+    const cn = compareNode(sc); if (cn) kids.push(cn);
+    kids.push(inverseNode(sc));
+    if (sc.residuals && spec.show_residuals !== false) kids.push(K.node('Residual Plot', interactivePlot((svg, opts) => paintResiduals(svg, opts, sc))));
+    return withMenu(K.node(`Fit Curve of ${sc.y} By ${sc.x}`, kids), () => mainMenu(sc));
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'fy-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu();
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'fy-notice', text: notice })] : []),
+      ...(sc.warnings || []).filter((w) => !sc.fits.some((f) => (f.warnings || []).length)).map((w) => h('div', { class: 'fy-warn', text: w })),
+      h('div', { class: 'fy-layout' }, sidePanel(), h('div', { class: 'fy-report' }, report(sc))));
+    K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Fit Curve (${sc.model_label})${rows} · n ${sc.n} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false, freshAxes = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'fy-notice', text: sc.error })); ctx?.status('Fit Curve: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      ax = K.axes.state(spec.axes); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+      freshAxes = true;
+    }
+    if (freshAxes && sc.log_x && !spec.xlin && !ax.isLog('x')) ax.setLog('x', true);
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    openMenuAt: () => document.querySelector('.fy-has-menu')?.querySelector('.fy-rt').click() };
+  ctx = await K.connect({
+    toolName: 'dose_response',
+    onInput: () => ctx?.status('Running dose_response…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

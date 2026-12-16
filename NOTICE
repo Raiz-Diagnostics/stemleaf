@@ -1,0 +1,119 @@
+Stemleaf
+Copyright (C) 2026 Raiz Diagnostics
+
+Stemleaf is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the file LICENSE for the full text and DISCLAIMER.md for
+the intended use of this software.
+
+
+R and the numerical routines
+----------------------------
+
+The statistics in Stemleaf are computed by R, run as a separate process by
+server/lib/r.mjs (the R code is in server/r/). Every tile also has a JavaScript
+port of its R computation (server/ui/kit-r*.js) so that saved HTML documents work
+without R; the port is checked against R by server/r/compare.mjs, and an
+independent set of R reference scripts is compared with the R layer by
+server/r/reference.mjs (docs/validation.md).
+
+R is distributed under GPL-2 | GPL-3 (https://www.r-project.org/). Several
+JavaScript routines are ports of, or follow closely, R's own C, Fortran and R
+sources, as the comments in each file say (for example the Shapiro-Wilk test,
+hclust, the studentized range distribution, the root finder behind uniroot, and
+the iteratively reweighted least squares of glm.fit). Those routines are
+derivative works of R and are why the whole project is released under the GPL.
+The files that say so are, in server/ui/:
+
+    kit-r.js                    Shapiro-Wilk (swilk.c), axis ticks (pretty.c)
+    kit-r-fit.js                studentized range (ptukey.c, qtukey.c), the root
+                                finder behind uniroot, density(), formatC
+    kit-r-cluster.js            hclust
+    kit-r-doe.js                the noncentral t distribution (pnt)
+    kit-r-sample_size.js        noncentral beta and F (pnbeta.c, pnf.c)
+    kit-r-logistic.js           glm.fit and the binomial family
+    kit-r-fit_model.js          glm.fit
+    kit-r-limit_of_detection.js glm.fit with the probit link
+    kit-r-consensus_cluster.js  uses the hclust port
+
+Other kit-r files call these routines.
+Other routines are written from the published papers and checked against R's
+output; docs/citations.md lists the sources.
+
+R packages used
+---------------
+
+Licenses are as read from each package's DESCRIPTION file in an R 4.5.2 library;
+none of this software is bundled in this repository.
+
+  Required at run time:
+    jsonlite 2.0.0      MIT + file LICENSE   (server/r/common.R: reads and writes
+                                              JSON; the container image installs it)
+    R base packages stats, utils and splines, version 4.5.2
+                        "Part of R 4.5.2", that is GPL-2 | GPL-3 like R itself
+
+  Optional at run time:
+    haven               see its DESCRIPTION  (server/r/import_stats.R: reads SAS, SPSS
+                                              and Stata files in local mode; asked
+                                              for only when such a file is loaded)
+
+  Used only by the test and reference scripts, and only when installed (the
+  analyses themselves do not need them; a missing package makes the matching
+  cross-check report "not available" instead of failing):
+    limma 3.66.0        GPL (>=2)            (a cross-check of the moderated t
+                                              statistics in Differential Expression,
+                                              server/r/op_differential_expression.R)
+    MASS 7.3-65         GPL-2 | GPL-3        (cross-checks of the probit Limit of
+                                              Detection and the Box-Cox Reference
+                                              Interval, server/r/op_limit_of_detection.R,
+                                              server/r/op_reference_interval.R)
+    nlme 3.1-168        GPL (>= 2)           (a mixed-model check of Precision Study)
+    survival 3.8-3      LGPL (>= 2)          (server/r/reference/survival.R)
+    class 7.3-23        GPL-2 | GPL-3        (a k nearest neighbors check,
+                                              server/r/classifier-reference.R)
+
+  The Docker image (server/Dockerfile) installs R's base system and jsonlite only.
+
+  edgeR, DESeq2, pamr, glmnet and irr are named in code comments and in optional
+  reference scripts, which use them only if they happen to be installed. Their
+  licenses were not read and nothing here relies on them.
+
+
+JavaScript dependencies
+-----------------------
+
+Direct dependencies of server/package.json, with the license field of the
+installed package (server/node_modules/<name>/package.json) or, for the
+development dependency, of the entry in server/package-lock.json:
+
+    @modelcontextprotocol/ext-apps   1.7.5    MIT
+    @modelcontextprotocol/sdk        1.32.1   MIT
+    express                          5.3.0    MIT
+    jose                             6.2.12   MIT
+    zod                              4.6.7    MIT
+    playwright-core (development)    1.65.0   Apache-2.0
+
+Transitive packages are listed with their licenses in
+server/package-lock.json.
+
+
+Acknowledgements
+----------------
+
+The layout of the analysis reports (outlines of titled, collapsible sections with
+option menus) follows long-standing conventions of desktop
+statistics software.
+
+
+Trademarks
+----------
+
+Other product, company and package names mentioned in this repository are the
+property of their respective owners. Their use is for identification only and
+does not imply affiliation with or endorsement by them.
+
+"Stemleaf" is a trademark of Raiz Diagnostics. The GPL covers the code, not the
+name.

@@ -1,0 +1,215 @@
+{
+  "id": "spleen-ct-diagnostic",
+  "runs": {
+    "13 cm": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.8,
+        "se_lo": 0.641083869343344,
+        "se_hi": 0.899575535262014,
+        "sp": 0.53448275862069,
+        "sp_lo": 0.408001750439952,
+        "sp_hi": 0.656679776747137,
+        "ppv": 0.509090909090909,
+        "ppv_lo": 0.380762598469722,
+        "ppv_hi": 0.636232221509967,
+        "npv": 0.815789473684211,
+        "npv_lo": 0.665811419288686,
+        "npv_hi": 0.907782348147787,
+        "tp": 28,
+        "fp": 27,
+        "fn": 7,
+        "tn": 31,
+        "auc": 0.733990147783251
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "13 cm, Clopper-Pearson": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.8,
+        "se_lo": 0.630621155477555,
+        "se_hi": 0.915593983839436,
+        "sp": 0.53448275862069,
+        "sp_lo": 0.398724907194383,
+        "sp_hi": 0.666599650355953,
+        "ppv": 0.509090909090909,
+        "ppv_lo": 0.370705345105322,
+        "ppv_hi": 0.64646379684206,
+        "npv": 0.815789473684211,
+        "npv_lo": 0.656738005689079,
+        "npv_hi": 0.922573148161151,
+        "tp": 28,
+        "fp": 27,
+        "fn": 7,
+        "tn": 31,
+        "auc": 0.733990147783251
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "13 cm, reading: SUVmax reference": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.740740740740741,
+        "se_lo": 0.553214286854469,
+        "se_hi": 0.868296254380928,
+        "sp": 0.46969696969697,
+        "sp_lo": 0.354304284963777,
+        "sp_hi": 0.588423142734014,
+        "ppv": 0.363636363636364,
+        "ppv_lo": 0.249305315303073,
+        "ppv_hi": 0.495772385001587,
+        "npv": 0.815789473684211,
+        "npv_lo": 0.665811419288686,
+        "npv_hi": 0.907782348147787,
+        "tp": 20,
+        "fp": 35,
+        "fn": 7,
+        "tn": 31,
+        "auc": 0.706228956228956
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "12 cm": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.857142857142857,
+        "se_lo": 0.706244459134049,
+        "se_hi": 0.937397689205663,
+        "sp": 0.344827586206897,
+        "sp_lo": 0.235610893319502,
+        "sp_hi": 0.473322234338596,
+        "ppv": 0.441176470588235,
+        "ppv_lo": 0.329462339695302,
+        "ppv_hi": 0.559181346954118,
+        "npv": 0.8,
+        "npv_lo": 0.608690496304597,
+        "npv_hi": 0.911394153131974,
+        "tp": 30,
+        "fp": 38,
+        "fn": 5,
+        "tn": 20,
+        "auc": 0.733990147783251
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "12 cm, Clopper-Pearson": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.857142857142857,
+        "se_lo": 0.697428648309048,
+        "se_hi": 0.951939221596361,
+        "sp": 0.344827586206897,
+        "sp_lo": 0.224900934366337,
+        "sp_hi": 0.481197315123564,
+        "ppv": 0.441176470588235,
+        "ppv_lo": 0.320820064673709,
+        "ppv_hi": 0.566821923149619,
+        "npv": 0.8,
+        "npv_lo": 0.592962567721323,
+        "npv_hi": 0.931688535987516,
+        "tp": 30,
+        "fp": 38,
+        "fn": 5,
+        "tn": 20,
+        "auc": 0.733990147783251
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "12 cm, reading: SUVmax reference": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "se": 0.814814814814815,
+        "se_lo": 0.633013163814516,
+        "se_hi": 0.918192928570235,
+        "sp": 0.303030303030303,
+        "sp_lo": 0.205540210580195,
+        "sp_hi": 0.422188069455443,
+        "ppv": 0.323529411764706,
+        "ppv_lo": 0.2243760409533,
+        "ppv_hi": 0.44155501899496,
+        "npv": 0.8,
+        "npv_lo": 0.608690496304597,
+        "npv_hi": 0.911394153131974,
+        "tp": 22,
+        "fp": 46,
+        "fn": 5,
+        "tn": 20,
+        "auc": 0.706228956228956
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    }
+  }
+}

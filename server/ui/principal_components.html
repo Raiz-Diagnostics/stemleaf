@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Principal Components</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.pc-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.pc-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.pc-opts select { font: inherit; padding: 1px 2px; }
+.pc-opts .sl-toolbar { margin: 0; }
+.pc-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.pc-layout > .sl-filter { flex: 0 0 220px; }
+.pc-report { flex: 1 1 380px; min-width: 0; }
+.pc-scroll { overflow-x: auto; max-width: 100%; }
+.pc-note { margin: 2px 0 6px; font-size: 12px; }
+table.pc-eig { border-collapse: collapse; }
+table.pc-eig th { font-weight: bold; background: transparent; border: 0; padding: 1px 6px; text-align: right; white-space: nowrap; }
+table.pc-eig td { padding: 1px 6px; text-align: right; border: 0; font-variant-numeric: tabular-nums; }
+table.pc-eig td.bar, table.pc-eig th.bar { padding: 0 2px; }
+table.pc-eig td.bar svg { display: block; }
+.pc-axis text { font: 10px var(--sl-font, sans-serif); fill: #000; }
+.pc-pt { fill: var(--sl-blue, #2f6189); fill-opacity: .85; stroke: none; }
+.pc-pt.sl-sel { fill-opacity: 1; }
+.pc-pt.pc-over { stroke: #7a1020; stroke-width: 1.2; }
+.pc-ref { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; stroke-dasharray: 2 2; fill: none; pointer-events: none; }
+.pc-limit { stroke: var(--sl-box-red, #d55e00); stroke-width: 1.2; stroke-dasharray: 5 3; fill: none; pointer-events: none; }
+.pc-circle { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; fill: none; pointer-events: none; }
+.pc-vec { stroke: var(--sl-box-red, #d55e00); stroke-width: 1.2; pointer-events: none; }
+.pc-tip { fill: #7a1020; pointer-events: none; }
+.pc-lbl { font: 10px var(--sl-font, sans-serif); fill: #000; pointer-events: none; }
+.pc-limit-lbl { font: 10px var(--sl-font, sans-serif); fill: var(--sl-box-red, #d55e00); text-anchor: end; pointer-events: none; }
+.pc-scree-line { fill: none; stroke: var(--sl-blue, #2f6189); stroke-width: 1.2; }
+.pc-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; font-size: 12px; }
+.pc-pick select { font: inherit; padding: 1px 2px; }
+.pc-plots { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
+.pc-plots > .sl-node { flex: 0 0 auto; }
+.pc-3d { max-width: 100%; }
+.pc-3d .sl-3d { max-width: 100%; height: auto; }
+.pc-hint { font-size: 11px; color: var(--sl-muted, #555); margin: 0 0 4px; }
+.pc-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; font-size: 12px; align-items: center; }
+.pc-legend .pc-sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.pc-out-counts { font-size: 12px; margin: 2px 0 4px; }
+.pc-err { color: #b40000; padding: 6px 2px; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const root = document.getElementById('root');
+  const SHOW = [['scree', 'Scree Plot'], ['vectors', 'Eigenvectors'], ['s3d', '3D Score Plot'], ['l3d', '3D Loading Plot'], ['biplot', 'Biplot'], ['outliers', 'Outlier Analysis']];
+  const PALETTE = window.StemleafKit.palette.slice(0, 12); // categorical point colors
+  const view = { scree: true, vectors: false, s3d: true, l3d: false, biplot: false, outliers: false, color: null, labels: null, launch: false };
+  const pick = { x: 0, y: 1 };      // components of the 2D score plot, loading plot and biplot (0-based)
+  let pick3 = [0, 1, 2];            // components of the 3D score and loading plots
+  let kOut = 3;                     // number of components used by Outlier Analysis (1-based)
+  let ctx = null;
+  let last = null;
+  let ci = null;                    // color info for the current result: { levels, colorOf(k) } or null
+  let changedFlag = false;
+  let scoreBody = null, loadBody = null, biBody = null;
+  let views = { s: null, l: null }, rotKeep = {};
+  let axScore = K.axes.state(), axLoad = K.axes.state(); // interactive axes of the 2D score and loading plots
+  let selBar = null;
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  let seq = 0, pushTimer = null;
+
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const nComp = (sc) => Math.min(sc.scores.length, sc.eigenvalues.length);
+  const compLabel = (sc, k) => `Component ${k + 1} (${sc.eigenvalues[k].percent.toFixed(1)} %)`;
+  const pcLabel = (sc, k) => `PC${k + 1} (${sc.eigenvalues[k].percent.toFixed(1)} %)`;
+  const rid = (k) => (last && last.row_index ? last.row_index[k] : k); // complete-case row index of shown row k
+  const ext = (v) => { let lo = Infinity, hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; } return K.svg.pad([lo, hi], 0.06); };
+
+  function colorInfo(sc) {
+    const vals = view.color && sc.groups && sc.groups[view.color];
+    if (!vals) return null;
+    const counts = new Map(); for (const v of vals) counts.set(v, (counts.get(v) || 0) + 1);
+    const levels = [...counts.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([name, count], j) => ({ name, count, color: PALETTE[j % PALETTE.length] }));
+    const map = new Map(levels.map((l) => [l.name, l.color]));
+    return { levels, colorOf: (k) => map.get(vals[k]) };
+  }
+
+  // ---------- eigenvalue table (Number, Eigenvalue, Percent, bar with 20 40 60 80, Cum Percent) ----------
+  function eigenTable(sc) {
+    const BW = 100;
+    const head = K.svg.create(BW, 14, 'pc-axis');
+    for (const t of [20, 40, 60, 80]) { const x = K.svg.el('text', { x: t, y: 11, 'text-anchor': 'middle' }); x.textContent = t; head.append(x); }
+    const thead = h('thead', null, h('tr', null, h('th', { text: 'Number' }), h('th', { text: 'Eigenvalue' }), h('th', { text: 'Percent' }), h('th', { class: 'bar' }, head), h('th', { text: 'Cum Percent' })));
+    const bodyRows = sc.eigenvalues.map((e) => {
+      const svg = K.svg.create(BW, 14);
+      for (const t of [20, 40, 60, 80]) svg.append(K.svg.el('line', { x1: t, x2: t, y1: 0, y2: 14, stroke: '#c9c9c9', 'stroke-dasharray': '2 2' }));
+      svg.append(K.svg.el('rect', { x: 0, y: 2, width: Math.max(0.5, e.percent), height: 10, fill: '#bdbdbd', stroke: '#6f6f6f', 'stroke-width': 0.8 }));
+      return h('tr', null, h('td', { text: e.number }), h('td', { text: K.fmt.f4(e.eigenvalue) }), h('td', { text: K.fmt.fixed(e.percent, 3) }), h('td', { class: 'bar' }, svg), h('td', { text: K.fmt.fixed(e.cum_percent, 3) }));
+    });
+    return h('div', { class: 'pc-scroll' }, h('table', { class: 'sl-table pc-eig' }, thead, h('tbody', null, ...bodyRows)));
+  }
+
+  /** Variable labels beside vector tips: flip sides near the plot edges and nudge apart vertically. */
+  function placeLabels(svg, tips, names, zeroX, b) {
+    const LW = (name) => name.length * 5.6 + 6, xMin = b.l + 2, xMax = b.W - 2;
+    const items = tips.filter((p) => p.x >= b.l && p.x <= b.W - b.r && p.y >= b.t && p.y <= b.H - b.bt).map((p) => {
+      const w = LW(names[p.i]); let right = p.x >= zeroX;
+      if (right && p.x + 5 + w > xMax) right = false; else if (!right && p.x - 5 - w < xMin) right = true;
+      return { ...p, ly: p.y - 5, right, w };
+    }).sort((p, q) => p.ly - q.ly);
+    for (let k = 1; k < items.length; k++) for (let j = 0; j < k; j++) {
+      const u = items[j], v = items[k], ux0 = u.right ? u.x : u.x - u.w, vx0 = v.right ? v.x : v.x - v.w;
+      if (vx0 < ux0 + u.w && ux0 < vx0 + v.w && v.ly - u.ly < 11 && v.ly >= u.ly - 0.01) v.ly = u.ly + 11;
+    }
+    for (const it of items) { const tx = K.svg.el('text', { class: 'pc-lbl', x: it.x + (it.right ? 5 : -5), y: it.ly, 'text-anchor': it.right ? 'start' : 'end' }); tx.textContent = names[it.i]; svg.append(tx); }
+  }
+
+  // ---------- score plot: selectable points, interactive axes ----------
+  function scorePlot(sc, a, b) {
+    const W = 280, H = 262, l = 46, r = 10, t = 8, bt = 38;
+    const xs = sc.scores[a], ys = sc.scores[b];
+    const dx = axScore.get('x', ext(xs)), dy = axScore.get('y', ext(ys));
+    const sx = K.svg.linear(dx, [l, W - r]), sy = K.svg.linear(dy, [H - bt, t]);
+    const svg = K.svg.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const defs = K.svg.el('defs'); const cp = K.svg.el('clipPath', { id: 'pc-clip-score' }); cp.append(K.svg.el('rect', { x: l, y: t, width: W - r - l, height: H - bt - t })); defs.append(cp); svg.append(defs);
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const body = K.svg.el('g', { 'clip-path': 'url(#pc-clip-score)' }); svg.append(body);
+    if (dx[0] < 0 && dx[1] > 0) body.append(K.svg.el('line', { class: 'pc-ref', x1: sx(0), x2: sx(0), y1: t, y2: H - bt }));
+    if (dy[0] < 0 && dy[1] > 0) body.append(K.svg.el('line', { class: 'pc-ref', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+    const pts = [];
+    for (let k = 0; k < xs.length; k++) {
+      const cx = sx(xs[k]), cy = sy(ys[k]);
+      const c = K.svg.el('circle', { class: 'pc-pt', 'data-i': rid(k), cx: cx.toFixed(1), cy: cy.toFixed(1), r: 2.6 });
+      if (ci) c.style.fill = ci.colorOf(k);
+      const tip = K.svg.el('title'); tip.textContent = `(${K.fmt.f4(xs[k])}, ${K.fmt.f4(ys[k])})`; c.append(tip); body.append(c);
+      if (cx >= l && cx <= W - r && cy >= t && cy <= H - bt) pts.push({ i: rid(k), x: cx, y: cy });
+    }
+    K.svg.axisX(svg, sx, H - bt, { label: compLabel(sc, a), ticks: K.axes.ticks(axScore, 'x', dx) });
+    K.svg.axisY(svg, sy, l, { label: compLabel(sc, b), ticks: K.axes.ticks(axScore, 'y', dy) });
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    K.axes.bind(svg, { x: { scale: sx, strip: [l, H - bt, W - r, H] }, y: { scale: sy, strip: [0, t, l, H - bt] }, plot: [l, t, W - r, H - bt], state: axScore, redraw: axesChanged, labels: { x: compLabel(sc, a), y: compLabel(sc, b) } });
+    K.axes.decorate(svg, axScore, { x: sx, y: sy }, [l, t, W - r, H - bt]);
+    return h('div', { class: 'sl-plot pc-scroll' }, svg);
+  }
+
+  // ---------- loading plot: unit circle, red vectors, labels, interactive axes ----------
+  const MAX_VECTORS = 40;
+  // Indices of the variables with the largest loading norm over the given components (all of them when few).
+  function strongest(sc, comps) {
+    const idx = sc.columns.map((_, i) => i);
+    if (idx.length <= MAX_VECTORS) return idx;
+    const norm = (i) => Math.sqrt(comps.reduce((acc, j) => acc + sc.loadings[i][j] * sc.loadings[i][j], 0));
+    return idx.sort((p, q) => norm(q) - norm(p)).slice(0, MAX_VECTORS).sort((p, q) => p - q);
+  }
+  function loadingPlot(sc, a, b) {
+    const corr = sc.on === 'Correlations';
+    const W = 270, H = 262, l = 46, r = 10, t = 8, bt = 38;
+    const xs = sc.loadings.map((row) => row[a]), ys = sc.loadings.map((row) => row[b]);
+    const maxAbs = Math.max(0.0001, ...xs.map(Math.abs), ...ys.map(Math.abs));
+    const m = corr ? Math.max(1, maxAbs) * 1.05 : maxAbs * 1.15;
+    const dx = axLoad.get('x', [-m, m]), dy = axLoad.get('y', [-m, m]);
+    const sx = K.svg.linear(dx, [l, W - r]), sy = K.svg.linear(dy, [H - bt, t]);
+    const svg = K.svg.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const defs = K.svg.el('defs'); const cp = K.svg.el('clipPath', { id: 'pc-clip-load' }); cp.append(K.svg.el('rect', { x: l, y: t, width: W - r - l, height: H - bt - t })); defs.append(cp); svg.append(defs);
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const body = K.svg.el('g', { 'clip-path': 'url(#pc-clip-load)' }); svg.append(body);
+    if (dx[0] < 0 && dx[1] > 0) body.append(K.svg.el('line', { class: 'pc-ref', x1: sx(0), x2: sx(0), y1: t, y2: H - bt }));
+    if (dy[0] < 0 && dy[1] > 0) body.append(K.svg.el('line', { class: 'pc-ref', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+    if (corr) body.append(K.svg.el('ellipse', { class: 'pc-circle', cx: sx(0), cy: sy(0), rx: Math.abs(sx(1) - sx(0)), ry: Math.abs(sy(0) - sy(1)) }));
+    const keep = strongest(sc, [a, b]);
+    const tips = keep.map((i) => ({ i, x: sx(xs[i]), y: sy(ys[i]) }));
+    for (const p of tips) {
+      body.append(K.svg.el('line', { class: 'pc-vec', x1: sx(0), y1: sy(0), x2: p.x, y2: p.y }));
+      body.append(K.svg.el('circle', { class: 'pc-tip', cx: p.x, cy: p.y, r: 2.4 }));
+    }
+    if (view.labels ?? keep.length <= 30) placeLabels(svg, tips, sc.columns, sx(0), { l, r, t, W, H, bt });
+    const fmt = corr ? (v) => v.toFixed(1) : (v) => K.fmt.best(+v.toPrecision(3));
+    K.svg.axisX(svg, sx, H - bt, { label: compLabel(sc, a), ticks: K.axes.ticks(axLoad, 'x', dx), format: fmt });
+    K.svg.axisY(svg, sy, l, { label: compLabel(sc, b), ticks: K.axes.ticks(axLoad, 'y', dy), format: fmt });
+    K.axes.bind(svg, { x: { scale: sx, strip: [l, H - bt, W - r, H] }, y: { scale: sy, strip: [0, t, l, H - bt] }, plot: [l, t, W - r, H - bt], state: axLoad, redraw: axesChanged, labels: { x: compLabel(sc, a), y: compLabel(sc, b) } });
+    K.axes.decorate(svg, axLoad, { x: sx, y: sy }, [l, t, W - r, H - bt]);
+    const note = keep.length < sc.columns.length ? h('div', { class: 'pc-hint', text: `Showing the ${keep.length} variables with the largest loadings of ${sc.columns.length}.` }) : null;
+    return h('div', null, h('div', { class: 'sl-plot pc-scroll' }, svg), note);
+  }
+
+  // ---------- biplot: scores with loading arrows scaled to the score range ----------
+  function biplot(sc, a, b) {
+    const W = 330, H = 300, l = 46, r = 12, t = 8, bt = 38;
+    const xs = sc.scores[a], ys = sc.scores[b];
+    const lx = sc.loadings.map((row) => row[a]), ly = sc.loadings.map((row) => row[b]);
+    const maxS = (v) => Math.max(1e-9, ...v.map(Math.abs)), maxL = (v) => Math.max(1e-9, ...v.map(Math.abs));
+    const f = 0.9 * Math.min(maxS(xs) / maxL(lx), maxS(ys) / maxL(ly)); // arrows stay inside the cloud's extent
+    const tx = lx.map((v) => v * f), ty = ly.map((v) => v * f);
+    const dx = ext([...xs, ...tx]), dy = ext([...ys, ...ty]);
+    const sx = K.svg.linear(dx, [l, W - r]), sy = K.svg.linear(dy, [H - bt, t]);
+    const svg = K.svg.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    if (dx[0] < 0 && dx[1] > 0) svg.append(K.svg.el('line', { class: 'pc-ref', x1: sx(0), x2: sx(0), y1: t, y2: H - bt }));
+    if (dy[0] < 0 && dy[1] > 0) svg.append(K.svg.el('line', { class: 'pc-ref', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+    const pts = [];
+    for (let k = 0; k < xs.length; k++) {
+      const cx = sx(xs[k]), cy = sy(ys[k]);
+      const c = K.svg.el('circle', { class: 'pc-pt', 'data-i': rid(k), cx: cx.toFixed(1), cy: cy.toFixed(1), r: 2.4 });
+      if (ci) c.style.fill = ci.colorOf(k);
+      svg.append(c); pts.push({ i: rid(k), x: cx, y: cy });
+    }
+    const keepB = strongest(sc, [a, b]);
+    const tips = keepB.map((i) => ({ i, x: sx(tx[i]), y: sy(ty[i]) }));
+    for (const p of tips) { svg.append(K.svg.el('line', { class: 'pc-vec', x1: sx(0), y1: sy(0), x2: p.x, y2: p.y })); svg.append(K.svg.el('circle', { class: 'pc-tip', cx: p.x, cy: p.y, r: 2.4 })); }
+    if (keepB.length <= 30) placeLabels(svg, tips, sc.columns, sx(0), { l, r, t, W, H, bt });
+    K.svg.axisX(svg, sx, H - bt, { label: compLabel(sc, a) });
+    K.svg.axisY(svg, sy, l, { label: compLabel(sc, b) });
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    return [h('div', { class: 'sl-plot pc-scroll' }, svg), h('div', { class: 'pc-hint', text: `Loading arrows are scaled by ${K.fmt.best(+f.toPrecision(3))} to fit the score cloud.` })];
+  }
+
+  // ---------- Outlier Analysis: T-square and DModX against row index ----------
+  function seriesPlot(sc, ys, limit, yLabel, limitLabel) {
+    const W = 300, H = 232, l = 50, r = 12, t = 10, bt = 38;
+    const xs = ys.map((_, k) => rid(k) + 1);
+    const ymax = (Math.max(...ys, limit ?? 0) || 1) * 1.08;
+    const sx = K.svg.linear([0, Math.max(...xs) + 1], [l, W - r]), sy = K.svg.linear([0, ymax], [H - bt, t]);
+    const svg = K.svg.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    if (limit != null) {
+      svg.append(K.svg.el('line', { class: 'pc-limit', x1: l, x2: W - r, y1: sy(limit), y2: sy(limit) }));
+      const lt = K.svg.el('text', { class: 'pc-limit-lbl', x: W - r - 2, y: sy(limit) - 3 }); lt.textContent = `${limitLabel} ${K.fmt.best(+limit.toPrecision(4))}`; svg.append(lt);
+    }
+    const pts = [];
+    ys.forEach((y, k) => {
+      const cx = sx(xs[k]), cy = sy(y), over = limit != null && y > limit;
+      const c = K.svg.el('circle', { class: 'pc-pt' + (over ? ' pc-over' : ''), 'data-i': rid(k), cx: cx.toFixed(1), cy: cy.toFixed(1), r: over ? 3.2 : 2.4 });
+      if (ci) c.style.fill = ci.colorOf(k);
+      const tip = K.svg.el('title'); tip.textContent = `Row ${xs[k]}: ${K.fmt.f4(y)}`; c.append(tip); svg.append(c);
+      pts.push({ i: rid(k), x: cx, y: cy });
+    });
+    K.svg.axisX(svg, sx, H - bt, { label: 'Row (complete cases)', count: 5, format: (v) => String(Math.round(v)) });
+    K.svg.axisY(svg, sy, l, { label: yLabel, count: 5 });
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    return h('div', { class: 'sl-plot pc-scroll' }, svg);
+  }
+  function outlierBody(sc) {
+    const o = sc.outliers, kmax = o.k_max, k = Math.min(kOut, kmax);
+    const sel = h('select', null, ...Array.from({ length: kmax }, (_, j) => h('option', { value: j + 1, text: String(j + 1) })));
+    sel.value = String(k);
+    sel.addEventListener('change', () => { kOut = Number(sel.value); render(); });
+    const t2 = o.t2[k - 1], dm = o.dmodx[k - 1], over = (v) => (v == null ? 'n/a' : `${v} of ${sc.n}`);
+    const counts = h('div', { class: 'pc-out-counts', text: `Rows over the 95% limit: T² ${over(o.t2_over[k - 1])}${dm ? `; DModX ${over(o.dmodx_over[k - 1])}` : ''}.` });
+    const plots = h('div', { class: 'pc-plots' },
+      K.node('T Square', seriesPlot(sc, t2, o.t2_ucl[k - 1], 'Hotelling T²', 'UCL')),
+      K.node('DModX', dm ? seriesPlot(sc, dm, o.dmodx_ucl[k - 1], 'DModX (normalized)', 'Limit') : h('div', { class: 'pc-hint', text: 'DModX needs fewer components than variables.' })));
+    return [h('div', { class: 'pc-pick' }, h('span', { text: 'Number of components' }), sel), counts, plots];
+  }
+
+  // ---------- scree plot and eigenvectors ----------
+  function screePlot(sc) {
+    const k = sc.eigenvalues.length, W = 320, H = 210, l = 50, r = 12, t = 8, bt = 40;
+    const max = Math.max(...sc.eigenvalues.map((e) => e.eigenvalue));
+    const sx = K.svg.linear([0.5, k + 0.5], [l, W - r]), sy = K.svg.linear([0, max * 1.06], [H - bt, t]);
+    const svg = K.svg.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const xs = sc.eigenvalues.map((e) => e.number), ys = sc.eigenvalues.map((e) => e.eigenvalue);
+    K.svg.path(svg, xs, ys, sx, sy, 'pc-scree-line');
+    for (let i = 0; i < xs.length; i++) svg.append(K.svg.el('circle', { class: 'pc-pt', cx: sx(xs[i]), cy: sy(ys[i]), r: 3 }));
+    K.svg.axisX(svg, sx, H - bt, { label: 'Number', ticks: k <= 20 ? xs : undefined, format: (v) => String(Math.round(v)) });
+    K.svg.axisY(svg, sy, l, { label: 'Eigenvalue', count: 5 });
+    return h('div', { class: 'sl-plot pc-scroll' }, svg);
+  }
+  function eigenvectorTable(sc) {
+    const k = sc.eigenvalues.length;
+    const columns = [{ key: 'name', label: '', align: 'text' }, ...Array.from({ length: k }, (_, j) => ({ key: 'c' + j, label: String(j + 1), align: 'num', fmt: (v) => K.fmt.f4(v) }))];
+    const rows = sc.columns.map((name, i) => { const o = { name }; sc.eigenvectors[i].forEach((v, j) => { o['c' + j] = v; }); return o; });
+    return h('div', { class: 'pc-scroll' }, K.table({ columns, rows }));
+  }
+
+  // ---------- 3D score and loading plots ----------
+  function mk3d(kind) {
+    const c = h('div', { class: 'pc-3d' });
+    const v = K.plot3d.create(c, { labels: ['', '', ''], width: 440, height: 380, r: 3 });
+    v.svg.style.maxWidth = '100%'; v.svg.style.height = 'auto';
+    c.prepend(v.toolbar());
+    const keep = rotKeep[kind]; if (keep) { v.state.zoom = keep.zoom; v.rotate(keep.yaw, keep.pitch); }
+    views[kind] = v;
+    return c;
+  }
+  function update3d() {
+    const sc = last; if (!sc || sc.error) return;
+    const [a, b, c] = pick3;
+    if (views.s) {
+      const xs = sc.scores[a], ys = sc.scores[b], zs = sc.scores[c];
+      views.s.setLabels([pcLabel(sc, a), pcLabel(sc, b), pcLabel(sc, c)]);
+      const nice = (v) => { // axis limits rounded outward to about two significant digits, so the tick labels stay short
+        let lo = Infinity, hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; }
+        const pad = (hi - lo) * 0.05 || 1, q = Math.pow(10, Math.floor(Math.log10((hi - lo) || 1)) - 1);
+        return [+(Math.floor((lo - pad) / q) * q).toPrecision(6), +(Math.ceil((hi + pad) / q) * q).toPrecision(6)];
+      };
+      views.s.setData({ points: xs.map((x, k) => ({ i: rid(k), x, y: ys[k], z: zs[k], label: `(${K.fmt.f4(x)}, ${K.fmt.f4(ys[k])}, ${K.fmt.f4(zs[k])})`, color: ci ? ci.colorOf(k) : undefined })), ranges: { x: nice(xs), y: nice(ys), z: nice(zs) } });
+    }
+    if (views.l) {
+      const L = sc.loadings, corr = sc.on === 'Correlations';
+      let maxAbs = 1e-9; for (const row of L) for (const j of pick3) maxAbs = Math.max(maxAbs, Math.abs(row[j]));
+      const m = corr ? 1 : maxAbs; // vectors scaled to the unit cube; correlation loadings already lie in [-1, 1]
+      views.l.setLabels([pcLabel(sc, a), pcLabel(sc, b), pcLabel(sc, c)]);
+      views.l.setData({ points: [], vectors: strongest(sc, [a, b, c]).map((i) => ({ label: sc.columns[i], x: L[i][a] / m, y: L[i][b] / m, z: L[i][c] / m })), ranges: { x: [-m, m], y: [-m, m], z: [-m, m] } });
+    }
+    K.select.apply(root);
+  }
+  function selectors3(sc) {
+    const m = nComp(sc);
+    const mk = (idx) => {
+      const s = h('select', null, ...Array.from({ length: m }, (_, k) => h('option', { value: k, text: `Component ${k + 1}` })));
+      s.value = String(pick3[idx]);
+      s.addEventListener('change', () => { pick3[idx] = Number(s.value); update3d(); schedulePush(); });
+      return s;
+    };
+    return h('div', { class: 'pc-pick' }, h('span', { text: '3D plots: select components' }), mk(0), mk(1), mk(2));
+  }
+
+  // ---------- selectors and plot refresh ----------
+  function selectors(sc) {
+    const m = nComp(sc);
+    const mk = (key) => {
+      const s = h('select', null, ...Array.from({ length: m }, (_, k) => h('option', { value: k, text: `Component ${k + 1}` })));
+      s.value = String(pick[key]);
+      s.addEventListener('change', () => { pick[key] = Number(s.value); axScore.reset(); axLoad.reset(); drawPlots(); schedulePush(); });
+      return s;
+    };
+    const lab = h('input', { type: 'checkbox' }); lab.checked = view.labels ?? sc.columns.length <= 30;
+    lab.addEventListener('change', () => { view.labels = lab.checked; drawPlots(); });
+    return h('div', { class: 'pc-pick' }, h('span', { text: 'Select component' }), mk('x'), mk('y'), h('label', null, lab, ' Label variables'));
+  }
+  function drawPlots() {
+    if (!last || last.error || !scoreBody) return;
+    for (const a of ['x', 'y']) { axScore.setLog(a, false); axLoad.setLog(a, false); } // scores and loadings can be negative: no log scale
+    scoreBody.replaceChildren(scorePlot(last, pick.x, pick.y));
+    loadBody.replaceChildren(loadingPlot(last, pick.x, pick.y));
+    if (biBody) biBody.replaceChildren(...biplot(last, pick.x, pick.y));
+    K.select.apply(root);
+  }
+  function axesChanged() { drawPlots(); changedFlag = true; schedulePush(); }
+
+  // ---------- Data Filter ----------
+  function stateFromFilter(f) { return K.filter.fromToolArg(f); }
+  // The linked data table beside the report: rows select with the plots; Keep/Exclude selected adds a row subset to the filter.
+  function rowsPanel(sc) { return K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } }); }
+  function syncFilter(sc) { // keep the panel in step with the filter the displayed result was computed with
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = stateFromFilter(sc._spec?.filter);
+    filterPanel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() { // debounce: checkboxes and sliders fire quickly, R takes a moment
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      const arg = K.filter.toToolArg(filterState); // nothing to do when the edits cancelled out
+      if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; }
+      recall({ filter: arg }, true);
+    }, 250);
+  }
+
+  // ---------- launch panel and server round trip ----------
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; render(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; return; }
+    const my = ++seq;
+    try {
+      const args = { ...(last._spec || {}), axes: undefined, ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      const res = await ctx.call(args);
+      if (my !== seq) return; // a newer call superseded this one
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      view.launch = false; filterBusy = false; load(sc, true);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; render(); return; } fail('call failed: ' + (e && e.message)); }
+  }
+  function launchPanel(sc) {
+    return K.launch({
+      columns: sc.available || sc.columns.map((name) => ({ name, type: 'continuous' })),
+      roles: [{ key: 'y', label: 'Y, Columns', multiple: true }],
+      values: { y: sc.columns },
+      onOk: (v) => {
+        const cont = new Set((sc.available || []).filter((c) => c.type === 'continuous').map((c) => c.name));
+        const names = v.y.filter((n) => !sc.available || cont.has(n));
+        if (names.length < 2) { status('Choose at least 2 continuous columns for Y, Columns.'); return; }
+        recall({ columns: names });
+      },
+      onCancel: () => { view.launch = false; render(); },
+    });
+  }
+  function optionsBar(sc) {
+    const local = ([key, label]) => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = !!view[key];
+      cb.addEventListener('change', () => { view[key] = cb.checked; render(); schedulePush(); });
+      return h('label', null, cb, label);
+    };
+    const cov = h('input', { type: 'checkbox' }); cov.checked = !!sc.on_covariances;
+    cov.addEventListener('change', () => recall({ on_covariances: cov.checked }));
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: 'Y, Columns…' });
+    btn.addEventListener('click', () => { view.launch = !view.launch; render(); });
+    const groupNames = Object.keys(sc.groups || {});
+    const colorSel = groupNames.length ? h('label', null, 'Color by ', (() => {
+      const s = h('select', null, h('option', { value: '', text: '(none)' }), ...groupNames.map((g) => h('option', { value: g, text: g })));
+      s.value = view.color || ''; s.addEventListener('change', () => { view.color = s.value || null; render(); schedulePush(); }); return s;
+    })()) : null;
+    const ask = K.chat ? K.chat.button(() => noteText() + ' Interpret these components.', () => pushSpec(last), () => numbers()) : null;
+    const full = K.display ? K.display.fullscreenButton() : null;
+    return h('div', { class: 'pc-opts' }, btn, h('label', null, cov, 'on Covariances'), ...SHOW.map(local), colorSel, selBar, ask, full);
+  }
+
+  // ---------- main render ----------
+  /** Adopts the view settings saved in a result's spec (components, color column, outlier count, nodes shown). */
+  function applySpec(sc) {
+    const sp = sc._spec || {};
+    if (Array.isArray(sp.components) && sp.components.length >= 2) pick3 = [0, 1, 2].map((j) => (sp.components[j] ?? sp.components[j % sp.components.length]) - 1);
+    if (Array.isArray(sp.plane) && sp.plane.length === 2) { pick.x = sp.plane[0] - 1; pick.y = sp.plane[1] - 1; }
+    if (sp.color_by) view.color = sp.color_by;
+    if (Number.isInteger(sp.outlier_k)) kOut = sp.outlier_k;
+    if (Array.isArray(sp.show)) for (const [key] of SHOW) view[key] = sp.show.includes(key);
+  }
+  function clampState(sc) {
+    const m = nComp(sc);
+    pick.x = Math.min(pick.x, m - 1); pick.y = Math.min(pick.y, m - 1);
+    if (m > 1 && pick.x === pick.y) pick.y = pick.x === 0 ? 1 : 0;
+    pick3 = pick3.map((c) => Math.max(0, Math.min(c, m - 1)));
+    kOut = Math.max(1, Math.min(kOut, sc.outliers ? sc.outliers.k_max : 1));
+    if (view.color && !(sc.groups && sc.groups[view.color])) view.color = null;
+  }
+  /** New data from the server: row indices and axis ranges mean something new, so the selection and zoom are dropped
+   *  (a saved result keeps the axes and view settings it was saved with). */
+  function load(sc, changed = false) {
+    last = sc; changedFlag = !!changed;
+    if (!changed) { applySpec(sc); axScore = K.axes.state(sc._spec?.axes?.score); axLoad = K.axes.state(sc._spec?.axes?.loading); }
+    else { axScore = K.axes.state(); axLoad = K.axes.state(); }
+    K.select.clear();
+    render();
+  }
+  function render() {
+    const sc = last;
+    for (const k of ['s', 'l']) if (views[k]) { const st = views[k].state; rotKeep[k] = { yaw: st.yaw, pitch: st.pitch, zoom: st.zoom }; views[k].spin(false); views[k] = null; }
+    scoreBody = loadBody = biBody = null;
+    root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'pc-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Principal Components failed'); return; }
+    syncFilter(sc); clampState(sc); ci = colorInfo(sc);
+    if (!selBar) selBar = K.select.toolbar();
+    scoreBody = h('div'); loadBody = h('div');
+    const total = sc._nrow_total ?? sc.nrow_total, m = nComp(sc);
+    const three = (kind, title) => (m >= 3 ? K.node(title, mk3d(kind)) : K.node(title, h('div', { class: 'pc-hint', text: 'The 3D plots need at least 3 components.' })));
+    const row3 = [];
+    if (view.s3d) row3.push(three('s', '3D Score Plot'));
+    if (view.l3d) row3.push(three('l', '3D Loading Plot'));
+    if (view.biplot) biBody = h('div');
+    const kids = [
+      h('div', { class: 'pc-note sl-muted', text: `Variance estimation: Row-wise · N: ${sc.n}` + (total > sc.n ? ` of ${total} rows` : '') }),
+      K.node('Eigenvalues', eigenTable(sc)),
+      h('div', { class: 'pc-plots' }, K.node('Score Plot', scoreBody), K.node('Loading Plot', loadBody)),
+      h('div', { class: 'pc-hint', text: 'After a click on the plot the wheel zooms (a pinch always does), drag an axis to pan, double-click an axis for settings. Arrow, Box or Lasso selects points; the selection is shared by every plot.' }),
+      selectors(sc),
+      ci ? h('div', { class: 'pc-legend' }, h('b', { text: view.color }), ...ci.levels.map((l) => h('span', null, h('span', { class: 'pc-sw', style: { background: l.color } }), `${l.name} (${l.count})`))) : null,
+      row3.length ? selectors3(sc) : null,
+      row3.length ? h('div', { class: 'pc-plots' }, ...row3) : null,
+      biBody ? K.node('Biplot', biBody) : null,
+      view.outliers && sc.outliers ? K.node('Outlier Analysis', outlierBody(sc)) : null,
+      view.scree ? K.node('Scree Plot', screePlot(sc)) : null,
+      view.vectors ? K.node('Eigenvectors', eigenvectorTable(sc)) : null,
+    ].filter(Boolean);
+    root.append(...[optionsBar(sc), view.launch ? launchPanel(sc) : null, h('div', { class: 'pc-layout' }, h('div', { class: 'sl-side' }, filterPanel, rowsPanel(sc)), h('div', { class: 'pc-report' },K.node(`Principal Components: on ${sc.on}`, kids)))].filter(Boolean));
+    drawPlots(); update3d();
+    status(`Principal Components ${sc.dataset} · ${sc.columns.length} columns · n=${sc.n} · ${sc._nrow ?? sc.nrow_total} of ${sc._nrow_total ?? sc.nrow_total} rows · server call #${sc._call}`);
+    pushContext();
+  }
+
+  // ---------- context: spec, numbers and a readable note ----------
+  /** The spec saved with the tile must fit in 512 bytes of JSON: drop the axes, the view settings, then the column list. */
+  function pushSpec(sc) {
+    const filter = K.filter.toToolArg(filterState), s = axScore.toSpec(), l = axLoad.toSpec();
+    const full = {
+      dataset: sc._spec?.dataset ?? sc.dataset, on_covariances: !!sc.on_covariances, columns: sc.columns,
+      components: pick3.map((c) => c + 1), plane: [pick.x + 1, pick.y + 1], outlier_k: kOut,
+      show: SHOW.map(([k]) => k).filter((k) => view[k]), ...(view.color ? { color_by: view.color } : {}),
+      ...(filter ? { filter } : {}), ...(s || l ? { axes: { ...(s ? { score: s } : {}), ...(l ? { loading: l } : {}) } } : {}),
+    };
+    const drops = [['axes'], ['columns'], ['show', 'plane', 'outlier_k', 'components', 'color_by'], ['filter']];
+    let spec = full;
+    for (let step = 0; JSON.stringify(spec).length > 480 && step <= drops.length; step++) { spec = { ...spec }; for (const k of drops[step] || []) delete spec[k]; }
+    return JSON.stringify(spec).length <= 480 ? spec : { dataset: full.dataset, on_covariances: full.on_covariances };
+  }
+  function numbers() {
+    const sc = last, e = sc.eigenvalues, o = sc.outliers, k = Math.min(kOut, o ? o.k_max : 1);
+    return { n: sc.n, n_columns: sc.columns.length, pc1_percent: Math.round(e[0].percent * 1e3) / 1e3, cum_percent_2: Math.round((e[1] ?? e[0]).cum_percent * 1e3) / 1e3, n_selected: K.select.size(), n_outliers: o && o.t2_over[k - 1] != null ? o.t2_over[k - 1] : 0 };
+  }
+  function noteText() {
+    const sc = last, e = sc.eigenvalues, m = Math.min(3, nComp(sc)), o = sc.outliers, total = sc._nrow_total ?? sc.nrow_total;
+    const pcs = e.slice(0, m).map((x, j) => `PC${j + 1} ${x.percent.toFixed(1)}%`).join(', ');
+    const tops = Array.from({ length: m }, (_, j) => { let bi = 0; sc.loadings.forEach((row, i) => { if (Math.abs(row[j]) > Math.abs(sc.loadings[bi][j])) bi = i; }); return `PC${j + 1} ${sc.columns[bi]} (${sc.loadings[bi][j].toFixed(2)})`; });
+    const ranges = Array.from({ length: m }, (_, j) => `PC${j + 1} ${K.fmt.best(+Math.min(...sc.scores[j]).toPrecision(3))} to ${K.fmt.best(+Math.max(...sc.scores[j]).toPrecision(3))}`);
+    const k = o ? Math.min(kOut, o.k_max) : 0;
+    const parts = [
+      `Principal Components on ${sc.on}, dataset ${sc.dataset}: n=${sc.n}${total > sc.n ? ` of ${total} rows` : ''}, columns ${sc.columns.join(', ')}.`,
+      `Variance explained: ${pcs}; cumulative ${e[m - 1].cum_percent.toFixed(1)}% over ${m} components.`,
+      `Top loading per component: ${tops.join('; ')}.`,
+      `Score ranges: ${ranges.join('; ')}.`,
+    ];
+    if (K.filter.toToolArg(filterState)) parts.push(`Data filter active: ${_filterText()}.`);
+    if (view.color) parts.push(`Points colored by ${view.color}.`);
+    parts.push(K.select.size() ? `${K.select.size()} points are selected.` : 'No points selected.');
+    if (o && k) parts.push(`With ${k} component${k > 1 ? 's' : ''}, ${o.t2_over[k - 1] ?? 'n/a'} rows exceed the T-square 95% limit${o.dmodx[k - 1] ? ` and ${o.dmodx_over[k - 1]} exceed the DModX limit` : ''}.`);
+    return parts.join(' ');
+  }
+  function _filterText() { return (K.filter.toToolArg(filterState) || []).map((f) => (Array.isArray(f.in) ? `${f.column} in ${f.in.join('/')}` : `${f.column} from ${K.fmt.best(f.min)} to ${K.fmt.best(f.max)}`)).join(', '); }
+  function pushContext() {
+    if (!ctx || !last || last.error) return;
+    ctx.pushContext(pushSpec(last), numbers(), changedFlag, noteText());
+  }
+  function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushContext, 400); }
+
+  K.select.on(() => { K.select.apply(root); schedulePush(); });
+  window.__tileDebug = {
+    render: (sc) => load(sc, false),
+    setPick: (x, y) => { pick.x = x; pick.y = y; axScore.reset(); axLoad.reset(); if (last) render(); },
+    setPick3: (a, b, c) => { pick3 = [a, b, c]; if (last) render(); },
+    setColor: (name) => { view.color = name || null; if (last) render(); },
+    setOutlierK: (k) => { kOut = k; if (last) render(); },
+    setView: (v) => { Object.assign(view, v); if (last) render(); },
+    rotate3d: (kind, yaw, pitch) => { if (views[kind]) views[kind].rotate(yaw, pitch); },
+    note: () => (last ? noteText() : ''),
+    state: () => ({ view: { ...view }, pick: { ...pick }, pick3: [...pick3], kOut, changed: changedFlag, selected: K.select.size(), filter: K.filter.toToolArg(filterState) ?? null, axes: { score: axScore.toSpec() ?? null, loading: axLoad.toSpec() ?? null }, spec: last ? pushSpec(last) : null, points3d: views.s ? views.s.state.points.length : 0, vectors3d: views.l ? views.l.state.vectors.length : 0 }),
+  };
+
+  ctx = await K.connect({
+    toolName: 'principal_components',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); },
+  });
+  if (K.chat) K.chat.init(ctx);
+  if (last) render(); // a result may have arrived before the handshake finished: rebuild so the Claude and Fullscreen buttons see the host
+</script>
+</body>
+</html>

@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Survival</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.sv .sl-axis line) { stroke: #444; }
+:where(.sv .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.sv .sl-axis-label) { font-size: 12px; }
+:where(.sv .sv-frame) { fill: #fff; stroke: #b9b9b9; }
+:where(.sv .sv-step) { fill: none; stroke-width: 2; stroke-linejoin: round; }
+:where(.sv .sv-band) { stroke: none; fill-opacity: .16; }
+:where(.sv .sv-drop) { fill: none; stroke-width: 1; stroke-dasharray: 4 3; }
+:where(.sv .sv-cens) { fill: none; stroke-width: 1.4; }
+:where(.sv .sv-ev) { fill-opacity: .5; stroke: none; }
+:where(.sv .sv-lbl) { font-size: 11px; fill: #222; }
+:where(.sv .sv-risk-h) { font-size: 11px; font-weight: 600; fill: #222; }
+:where(.sv .sv-risk-rule) { stroke: #c8c8c8; }
+.sv-plot { max-width: 100%; height: auto; display: block; }
+.sv-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.sv-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.sv-bar input[type=text] { font: inherit; padding: 1px 4px; width: 14em; }
+.sv-roles b { font-weight: 600; }
+.sv-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.sv-warn { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #e5a000; color: #6a4a00; background: #fff6df; font-size: 12px; }
+.sv-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.sv-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.sv-legend span.item { display: inline-flex; gap: 6px; align-items: center; }
+.sv-swatch { display: inline-block; width: 22px; height: 0; border-top: 3px solid #d55e00; }
+.sv-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.sv-side { flex: 0 0 220px; max-width: 280px; }
+.sv-report { flex: 1 1 520px; min-width: 0; }
+.sv-bar .sl-toolbar { margin: 0; }
+.sv-launch { display: none; margin: 4px 0 8px; }
+.sv-launch.open { display: block; }
+.sv-tbls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: flex-start; }
+.sv-scroll { max-height: 360px; overflow: auto; }
+.sv-has-menu > .sl-node-head { position: relative; }
+.sv-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 230px; font-size: 12px; }
+.sv-menu.sv-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.sv-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.sv-mi:hover { background: #cdebfa; }
+.sv-mi.disabled { color: #999; }
+.sv-mi:hover > .sv-submenu, .sv-mi.open > .sv-submenu { display: block; }
+.sv-ck { width: 14px; text-align: center; flex: none; }
+.sv-arrow { margin-left: auto; padding-left: 18px; }
+.sv-sep { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report sv">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];           // [{name, type}] from the last good result
+  let notice = '';
+  let launchOpen = false;
+  let axMain = K.axes.state(), axHaz = K.axes.state(); // interactive axes: the survival plot and the cumulative hazard plot
+  let axCox = new Map();                              // one state per Cox covariate plot (not saved)
+  let fstate = { items: [] }; // Data Filter state
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  let eventValueText = '';
+  let schoenTerm = null;
+  const selToolbar = K.select.toolbar();
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const col = (i) => PALETTE[i % PALETTE.length];
+  const SERVER_KEYS = ['dataset', 'time', 'event', 'event_value', 'group', 'covariates', 'nominal_covariates', 'ci_type', 'ties', 'time_points', 'hazard', 'cox'];
+  const VIEW_TRUE = ['hazard', 'cox', 'km_table', 'tp_on'];
+  const VIEW_FALSE = ['ci', 'show_censor_marks', 'risk_table', 'quantiles', 'log_rank', 'event_marks', 'median_lines'];
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const dot = (x) => (x == null || Number.isNaN(x) ? '.' : fmt.best(x));
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false && !(Array.isArray(s[k]) && !s[k].length)) a[k] = s[k];
+    if (s.log_rank === false) a.log_rank = false;
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  function pushSpec() {
+    const s = { dataset: spec.dataset, time: spec.time };
+    for (const k of ['event', 'event_value', 'group', 'ci_type', 'ties']) if (spec[k] != null && spec[k] !== '') s[k] = spec[k];
+    for (const k of ['covariates', 'nominal_covariates', 'time_points']) if (Array.isArray(spec[k]) && spec[k].length) s[k] = spec[k];
+    for (const k of VIEW_TRUE) if (spec[k]) s[k] = true;
+    for (const k of VIEW_FALSE) if (spec[k] === false) s[k] = false;
+    const a = axMain.toSpec(); if (a) { for (const k of ['x', 'y']) if (a[k]) a[k] = a[k].map((v) => +v.toPrecision(7)); s.axes = a; }
+    const b = axHaz.toSpec(); if (b) { for (const k of ['x', 'y']) if (b[k]) b[k] = b[k].map((v) => +v.toPrecision(7)); s.axes_h = b; }
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const medianOf = (c) => c.quantiles.find((q) => q.prob === 0.5);
+  function numbersFor(sc) {
+    const n = { n: sc.n, events: sc.events };
+    const m = medianOf(sc.curves[0]); if (m) n.median_survival = m.time;
+    if (sc.tests) { n.log_rank_p = sc.tests[0].prob; n.wilcoxon_p = sc.tests[1].prob; }
+    if (sc.cox && !sc.cox.error) { n.hazard_ratio = sc.cox.terms[0].hazard_ratio; n.cox_lr_p = sc.cox.whole_model.lr_prob; }
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  const label = (sc, i) => (sc.grouped ? `${sc.group}=${sc.levels[i]}` : 'All');
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const sel = K.select.size(); const parts = [];
+    parts.push(`Survival: ${sc.time}${sc.event ? ` (event ${sc.event} = ${sc.event_value})` : ''}${sc.grouped ? ` by ${sc.group}` : ''}, n ${sc.n}, ${sc.events} events, ${sc.censored} censored (Kaplan-Meier, ${sc.ci_type} limits).`);
+    parts.push('Median survival: ' + sc.curves.map((c, i) => { const q = medianOf(c); return `${label(sc, i)} ${q.time == null ? 'not reached' : sg(q.time, 4) + (q.lower == null ? '' : ` (${sg(q.lower, 4)} to ${q.upper == null ? 'NA' : sg(q.upper, 4)})`)}`; }).join('; ') + '.');
+    if (sc.tests) parts.push(sc.tests.map((t) => `${t.test} ChiSquare ${sg(t.chisq, 4)}, DF ${t.df}, Prob>ChiSq ${pTxt(t.prob)}`).join('; ') + '.');
+    if (sc.cox && !sc.cox.error) parts.push('Cox hazard ratios: ' + sc.cox.terms.map((p) => `${p.term} ${sg(p.hazard_ratio, 3)} (${sg(p.hr_lower, 3)} to ${sg(p.hr_upper, 3)})`).join('; ') + '.');
+    if (sel) parts.push(`${sel} rows selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server (or the JavaScript R layer in a saved document) ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling survival on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axMain = K.axes.state(); axHaz = K.axes.state(); axCox = new Map(); delete next.axes; delete next.axes_h; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+  const flip = (k, dflt = true) => setView(k, !on(k, dflt));
+
+  // ---------- options menus ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'sv-menu' + (sub ? ' sv-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'sv-sep' })); continue; }
+      const row = h('div', { class: 'sv-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'sv-ck', text: it.checked ? '✓' : '' }), h('span', { text: it.label }), it.sub ? h('span', { class: 'sv-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'sv-has-menu');
+    const btn = h('button', { class: 'sv-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label_, checked, onClick, extra = {}) => ({ label: label_, checked, onClick, ...extra });
+  const SEP = { sep: true };
+
+  function mainMenu(sc) {
+    const ciT = sc.ci_type;
+    return [
+      mi('Show Confidence Interval', on('ci'), () => flip('ci')),
+      mi('Show Censor Marks', on('show_censor_marks'), () => flip('show_censor_marks')),
+      mi('Show Event Marks', on('event_marks'), () => flip('event_marks')),
+      mi('Show Risk Table', on('risk_table'), () => flip('risk_table')),
+      mi('Show Median Drop Lines', on('median_lines'), () => flip('median_lines')),
+      { label: 'Confidence Interval Type', sub: [['log-log', 'Log-Log'], ['log', 'Log'], ['plain', 'Plain']].map(([id, l]) => mi(l, ciT === id, () => rerun({ ci_type: id }, { keepView: true }))) },
+      SEP,
+      mi('Quantiles', on('quantiles'), () => flip('quantiles')),
+      mi('Tests Between Groups', on('log_rank') && sc.grouped, () => rerun({ log_rank: !on('log_rank') }, { keepView: true }), { disabled: !sc.grouped, hint: sc.grouped ? '' : 'Needs a group column' }),
+      mi('Survival at Time Points', on('tp_on', false) || !!(spec.time_points || []).length, () => toggleTimePoints(sc)),
+      mi('Product-Limit Survival Fit', on('km_table', false), () => flip('km_table', false)),
+      mi('Cumulative Hazard (Nelson-Aalen)', on('hazard', false), () => rerun({ hazard: !on('hazard', false) }, { keepView: true })),
+      SEP,
+      mi('Fit Proportional Hazards', on('cox', false), () => toggleCox(sc)),
+      { label: 'Ties in Cox Fit', sub: [['efron', 'Efron (default)'], ['breslow', 'Breslow']].map(([id, l]) => mi(l, (spec.ties || 'efron') === id, () => rerun({ ties: id === 'efron' ? undefined : id }, { keepView: true }))) },
+    ];
+  }
+  function toggleTimePoints(sc) {
+    if (on('tp_on', false) || (spec.time_points || []).length) { rerun({ tp_on: false, time_points: [] }, { keepView: true }); return; }
+    const t = sc.risk_table.times.filter((v) => v > 0 && v < sc.risk_table.times[sc.risk_table.times.length - 1]);
+    const pick = t.length > 3 ? [t[0], t[Math.floor(t.length / 2)], t[t.length - 1]] : t;
+    rerun({ tp_on: true, time_points: pick }, { keepView: true });
+  }
+  function toggleCox(sc) {
+    if (on('cox', false)) { rerun({ cox: false }, { keepView: true }); return; }
+    if (!(spec.covariates || []).length && !sc.grouped) { launchOpen = true; notice = 'Choose one or more Cox covariates, then press OK.'; draw(false, false); return; }
+    rerun({ cox: true }, { keepView: true });
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = !(axMain.toSpec() || axHaz.toSpec());
+    b.addEventListener('click', () => { axMain = K.axes.state(); axHaz = K.axes.state(); axCox = new Map(); spec = { ...spec }; delete spec.axes; delete spec.axes_h; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', { class: 'sv-roles' }, 'Time to Event: ', h('b', null, spec.time), spec.event ? [' Censor: ', h('b', null, spec.event)] : '', spec.group ? [' Group: ', h('b', null, spec.group)] : '',
+      (spec.covariates || []).length ? [' Covariates: ', h('b', null, spec.covariates.join(', '))] : '');
+    const line1 = h('div', { class: 'sv-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'sv-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this survival difference meaningful?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'sv-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    const evInput = h('input', { type: 'text', value: eventValueText || (spec.event_value != null ? String(spec.event_value) : ''), placeholder: 'default: event, dead, yes, TRUE or 1', 'aria-label': 'Event value' });
+    evInput.addEventListener('input', () => { eventValueText = evInput.value; }); evInput.addEventListener('keydown', (ev) => ev.stopPropagation());
+    box.append(K.launch({
+      columns, roles: [{ key: 'time', label: 'Time to Event' }, { key: 'event', label: 'Censor' }, { key: 'group', label: 'Group' }, { key: 'covariates', label: 'Covariates (Cox)', multiple: true }],
+      values: { time: spec.time ? [spec.time] : [], event: spec.event ? [spec.event] : [], group: spec.group ? [spec.group] : [], covariates: spec.covariates || [] },
+      onOk: (v) => {
+        const time = v.time[0]; if (!time) { notice = 'Choose a Time to Event column.'; draw(false, false); return; }
+        launchOpen = false;
+        const cov = v.covariates || [];
+        rerun({ time, event: v.event[0] || undefined, event_value: v.event[0] && eventValueText.trim() ? eventValueText.trim() : undefined, group: v.group[0] || undefined, covariates: cov, cox: cov.length ? true : (spec.cox && !!v.group[0]), time_points: spec.time_points });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }), h('div', { class: 'sv-bar' }, 'Event value (the value of Censor that means the event happened): ', evInput));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = Math.min(...p), hi = Math.max(...p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.2, hi * 1.2]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  // A scale honoring one interactive axes state: user domain if set, linear or log per Axis Settings.
+  function makeScale(ax, axis, auto, range) {
+    let log = ax.isLog(axis);
+    const a = log ? autoLog(auto) : auto;
+    const dom = ax.get(axis, a);
+    if (log && dom[0] <= 0) dom[0] = Math.min(a[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  // One svg per plot; repaint() redraws its contents in place (a pan drag keeps pointer capture on the element).
+  // L = { w, h, l, t, r, pb } where pb is the bottom of the plot area; specKey stores the axes in the spec.
+  function interactivePlot(ax, specKey, L, paint, selectable) {
+    const svg = S.create(L.w, L.h); svg.setAttribute('class', 'sl-svg sv-plot'); svg.removeAttribute('height');
+    const opts = { plot: [L.l, L.t, L.w - L.r, L.pb], state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts); K.select.apply(root);
+      if (specKey) { const a = ax.toSpec(); if (a) spec = { ...spec, [specKey]: a }; else { spec = { ...spec }; delete spec[specKey]; } }
+      if (resetBtn) resetBtn.disabled = !(axMain.toSpec() || axHaz.toSpec());
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => (selectable ? opts.points() : []), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts);
+    return svg;
+  }
+  function clipTo(svg, id, L) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id });
+    cp.append(S.el('rect', { x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.pb - L.t })); defs.append(cp); svg.append(defs);
+  }
+  const rowsOf = (sc) => sc.rows;
+  // step path through (xs, ys): horizontal to the next x, then vertical; extended to xEnd
+  function stepD(xs, ys, sx, sy, xEnd) {
+    let d = ''; for (let i = 0; i < xs.length; i++) { const x = sx(xs[i]), y = sy(ys[i]); d += i ? `H${x}V${y}` : `M${x} ${y}`; }
+    return d + (xEnd != null ? `H${sx(xEnd)}` : '');
+  }
+  function bandD(xs, lo, up, sx, sy, xEnd) {
+    const n = xs.length; let d = '';
+    for (let i = 0; i < n; i++) d += i ? `H${sx(xs[i])}V${sy(up[i])}` : `M${sx(xs[0])} ${sy(up[0])}`;
+    d += `H${sx(xEnd)}V${sy(lo[n - 1])}`;
+    for (let i = n - 1; i >= 1; i--) d += `H${sx(xs[i])}V${sy(lo[i - 1])}`;
+    return d + `H${sx(xs[0])}Z`;
+  }
+
+  // ---------- survival plot ----------
+  const PW = 640, M = { l: 62, r: 16, t: 12, plotH: 320 };
+  function mainLayout(sc) {
+    const k = sc.curves.length, risk = on('risk_table') ? 22 + 14 * k : 0;
+    const pb = M.t + M.plotH;
+    return { w: PW, h: pb + 44 + risk, l: M.l, t: M.t, r: M.r, pb };
+  }
+  function paintSurvival(svg, opts, sc, L) {
+    svg.replaceChildren();
+    const rw = rowsOf(sc), tmax = Math.max(...sc.curves.map((c) => c.max_time));
+    const sx = makeScale(axMain, 'x', [0, tmax * 1.02 || 1], [L.l, L.w - L.r]);
+    const sy = makeScale(axMain, 'y', [-0.02, 1.02], [L.pb, L.t]);
+    svg.append(S.el('rect', { x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.pb - L.t, class: 'sv-frame' })); clipTo(svg, 'sv-clip', L);
+    const g = S.el('g', { 'clip-path': 'url(#sv-clip)' }); svg.append(g);
+    sc.curves.forEach((c, a) => {
+      const st = c.steps, color = col(a);
+      if (on('ci')) {
+        const lo = st.lower.map((v, i) => (v == null ? st.surv[i] : v)), up = st.upper.map((v, i) => (v == null ? st.surv[i] : v));
+        const b = S.el('path', { d: bandD(st.time, lo, up, sx, sy, c.max_time), class: 'sv-band' }); b.style.fill = color; g.append(b);
+      }
+    });
+    sc.curves.forEach((c, a) => {
+      const color = col(a), st = c.steps;
+      if (on('median_lines')) {
+        const q = medianOf(c);
+        if (q && q.time != null) {
+          const x = sx(q.time), y = sy(0.5);
+          for (const [x1, y1, x2, y2] of [[x, sy(0), x, y], [sx(0), y, x, y]]) { const l = S.el('line', { x1, y1, x2, y2, class: 'sv-drop' }); l.style.stroke = color; g.append(l); }
+        }
+      }
+      const p = S.el('path', { d: stepD(st.time, st.surv, sx, sy, c.max_time), class: 'sv-step' }); p.style.stroke = color; g.append(p);
+    });
+    const pts = [];
+    for (let i = 0; i < rw.time.length; i++) {
+      const x = sx(rw.time[i]), y = sy(rw.surv[i]), a = rw.g[i], id = rw.row[i], color = col(a);
+      if (rw.event[i] === 0) {
+        if (!on('show_censor_marks')) continue;
+        const m = S.el('path', { d: `M${x - 4} ${y}H${x + 4}M${x} ${y - 4}V${y + 4}`, class: 'sv-cens', 'data-i': id, stroke: color });
+        const t = S.el('title'); t.textContent = `${sc.time} ${sg(rw.time[i], 6)}, censored${sc.grouped ? ', ' + label(sc, a) : ''}`; m.append(t); g.append(m);
+      } else {
+        if (!on('event_marks')) continue;
+        const m = S.el('circle', { cx: x, cy: y, r: 2.4, class: 'sv-ev', 'data-i': id, fill: color });
+        const t = S.el('title'); t.textContent = `${sc.time} ${sg(rw.time[i], 6)}, event${sc.grouped ? ', ' + label(sc, a) : ''}`; m.append(t); g.append(m);
+      }
+      pts.push({ i: id, x, y });
+    }
+    S.axisX(svg, sx, L.pb, { ticks: sx.tickList(), label: sc.time });
+    S.axisY(svg, sy, L.l, { ticks: sy.tickList(), label: 'Survival Probability', format: (v) => String(+v.toFixed(4)) });
+    if (on('risk_table')) {
+      const ticks = sx.tickList().filter((v) => v >= sx.domain[0] - 1e-9 && v <= sx.domain[1] + 1e-9);
+      const y0 = L.pb + 48;
+      svg.append(S.el('line', { x1: L.l, x2: L.w - L.r, y1: y0 - 12, y2: y0 - 12, class: 'sv-risk-rule' }));
+      const hd = S.el('text', { x: L.l, y: y0 - 1, class: 'sv-risk-h' }); hd.textContent = 'Number at risk'; svg.append(hd);
+      sc.curves.forEach((c, a) => {
+        const y = y0 + 14 * (a + 1) - 1;
+        const nm = S.el('text', { x: L.l - 14, y, 'text-anchor': 'end', class: 'sv-lbl' }); nm.style.fill = col(a); nm.style.fontWeight = '600'; nm.textContent = trunc(sc.grouped ? sc.levels[a] : 'All', 9); svg.append(nm);
+        for (const tk of ticks) {
+          let n = 0; for (let i = 0; i < rw.time.length; i++) if (rw.g[i] === a && rw.time[i] >= tk) n++;
+          const tx = S.el('text', { x: sx(tk), y, 'text-anchor': 'middle', class: 'sv-lbl' }); tx.textContent = String(n); svg.append(tx);
+        }
+      });
+    }
+    opts.x = { scale: sx, strip: [L.l, L.pb, L.w - L.r, L.pb + 34] }; opts.y = { scale: sy, strip: [0, L.t, L.l, L.pb] };
+    K.axes.decorate(svg, axMain, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: sc.time, y: 'Survival Probability' }; opts.points = () => pts;
+  }
+  function legendFor(sc) {
+    return h('div', { class: 'sv-legend' }, ...sc.curves.map((c, a) => { const sw = h('span', { class: 'sv-swatch' }); sw.style.borderTopColor = col(a); return h('span', { class: 'item' }, sw, `${sc.grouped ? sc.levels[a] : 'All'} (n=${c.n}, events=${c.events})`); }));
+  }
+
+  // ---------- cumulative hazard plot ----------
+  function paintHazard(svg, opts, sc, L) {
+    svg.replaceChildren();
+    const hz = sc.hazard, tmax = Math.max(...hz.map((q) => q.time[q.time.length - 1]), 1e-9), hmax = Math.max(...hz.map((q) => q.cumhaz[q.cumhaz.length - 1]), 1e-9);
+    const sx = makeScale(axHaz, 'x', [0, tmax * 1.02], [L.l, L.w - L.r]);
+    const sy = makeScale(axHaz, 'y', [-0.02 * hmax, hmax * 1.05], [L.pb, L.t]);
+    svg.append(S.el('rect', { x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.pb - L.t, class: 'sv-frame' })); clipTo(svg, 'sv-clip-h', L);
+    const g = S.el('g', { 'clip-path': 'url(#sv-clip-h)' }); svg.append(g);
+    hz.forEach((q, a) => { const c = sc.curves[a]; const p = S.el('path', { d: stepD(q.time, q.cumhaz, sx, sy, c.max_time), class: 'sv-step' }); p.style.stroke = col(a); g.append(p); });
+    S.axisX(svg, sx, L.pb, { ticks: sx.tickList(), label: sc.time }); S.axisY(svg, sy, L.l, { ticks: sy.tickList(), label: 'Cumulative Hazard' });
+    opts.x = { scale: sx, strip: [L.l, L.pb, L.w - L.r, L.pb + 34] }; opts.y = { scale: sy, strip: [0, L.t, L.l, L.pb] };
+    K.axes.decorate(svg, axHaz, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: sc.time, y: 'Cumulative Hazard' };
+  }
+
+  // ---------- Cox survival by covariate and Schoenfeld plots ----------
+  function paintCoxCurves(svg, opts, sc, L, term, ax) {
+    svg.replaceChildren();
+    const cx = sc.cox, b = cx.baseline, profs = cx.profiles.filter((p) => p.term === term);
+    const tmax = b.time.length ? b.time[b.time.length - 1] : 1;
+    const sx = makeScale(ax, 'x', [0, tmax * 1.02 || 1], [L.l, L.w - L.r]); const sy = makeScale(ax, 'y', [-0.02, 1.02], [L.pb, L.t]);
+    svg.append(S.el('rect', { x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.pb - L.t, class: 'sv-frame' })); clipTo(svg, 'sv-clip-c' + term.replace(/\W/g, ''), L);
+    const g = S.el('g', { 'clip-path': `url(#sv-clip-c${term.replace(/\W/g, '')})` }); svg.append(g);
+    const xs = [0].concat(b.time);
+    profs.forEach((p, i) => { const ys = [1].concat(b.cumhaz.map((hh) => Math.exp(-hh * Math.exp(p.lp)))); const path = S.el('path', { d: stepD(xs, ys, sx, sy, tmax), class: 'sv-step' }); path.style.stroke = col(i); g.append(path); });
+    S.axisX(svg, sx, L.pb, { ticks: sx.tickList(), label: sc.time }); S.axisY(svg, sy, L.l, { ticks: sy.tickList(), label: 'Survival Probability', format: (v) => String(+v.toFixed(4)) });
+    opts.x = { scale: sx, strip: [L.l, L.pb, L.w - L.r, L.pb + 34] }; opts.y = { scale: sy, strip: [0, L.t, L.l, L.pb] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: sc.time, y: 'Survival Probability' };
+  }
+  function paintSchoen(svg, opts, sc, L, ci, ax) {
+    svg.replaceChildren();
+    const sr = sc.cox.schoenfeld, ys = sr.residuals[ci], xs = sr.time, rw = rowsOf(sc);
+    const sx = makeScale(ax, 'x', [0, Math.max(...xs, 1e-9) * 1.02], [L.l, L.w - L.r]); const lo = Math.min(...ys), hi = Math.max(...ys);
+    const sy = makeScale(ax, 'y', S.pad([lo, hi]), [L.pb, L.t]);
+    svg.append(S.el('rect', { x: L.l, y: L.t, width: L.w - L.l - L.r, height: L.pb - L.t, class: 'sv-frame' })); clipTo(svg, 'sv-clip-s', L);
+    const g = S.el('g', { 'clip-path': 'url(#sv-clip-s)' }); svg.append(g);
+    const n = xs.length, gm = sr.gtime.reduce((s, v) => s + v, 0) / n, ym = ys.reduce((s, v) => s + v, 0) / n;
+    let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (sr.gtime[i] - gm) * (ys[i] - ym); sxx += (sr.gtime[i] - gm) ** 2; }
+    const slope = sxx > 0 ? sxy / sxx : 0, order = xs.map((_, i) => i).sort((p, q) => xs[p] - xs[q]);
+    const z = S.el('line', { x1: L.l, x2: L.w - L.r, y1: sy(0), y2: sy(0), stroke: '#aaa', 'stroke-dasharray': '3 3' }); g.append(z);
+    const tr = S.el('path', { d: order.map((i, k) => `${k ? 'L' : 'M'}${sx(xs[i])} ${sy(ym + slope * (sr.gtime[i] - gm))}`).join(''), fill: 'none', stroke: '#d0021b', 'stroke-width': 1.5 }); g.append(tr);
+    const pts = [];
+    xs.forEach((x, i) => { const id = rw.row[sr.row[i]]; const c = S.el('circle', { cx: sx(x), cy: sy(ys[i]), r: 2.6, class: 'sl-pt', 'data-i': id }); g.append(c); pts.push({ i: id, x: sx(x), y: sy(ys[i]) }); });
+    S.axisX(svg, sx, L.pb, { ticks: sx.tickList(), label: sc.time }); S.axisY(svg, sy, L.l, { ticks: sy.tickList(), label: 'Schoenfeld residual' });
+    opts.x = { scale: sx, strip: [L.l, L.pb, L.w - L.r, L.pb + 34] }; opts.y = { scale: sy, strip: [0, L.t, L.l, L.pb] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: sc.time, y: 'Schoenfeld residual' }; opts.points = () => pts;
+  }
+
+  // ---------- tables ----------
+  const T = (columns_, rows) => K.table({ columns: columns_, rows });
+  const num = (key, label_, f = dot) => ({ key, label: label_, align: 'num', fmt: f });
+  function summaryNode(sc) {
+    const rows = sc.curves.map((c, a) => ({ g: sc.grouped ? sc.levels[a] : 'All', n: c.n, ev: c.events, ce: c.censored, mean: c.mean, se: c.mean_se }));
+    if (sc.grouped && sc.curves.length > 1) rows.push({ g: 'Combined', n: sc.n, ev: sc.events, ce: sc.censored, mean: null, se: null, _bold: true });
+    const t = T([{ key: 'g', label: sc.grouped ? sc.group : 'Group', align: 'text' }, num('n', 'Number', fmt.int), num('ev', 'Failed', fmt.int), num('ce', 'Censored', fmt.int), num('mean', 'Mean'), num('se', 'Std Error')], rows);
+    return K.node('Summary', [t, h('div', { class: 'sv-note', text: `Mean is the restricted mean survival time up to each group's last observation (${sc.ci_type} confidence limits are used throughout).` })]);
+  }
+  function quantilesNode(sc) {
+    const q = (c, p) => c.quantiles.find((x) => x.prob === p);
+    const rows = sc.curves.map((c, a) => ({ g: sc.grouped ? sc.levels[a] : 'All', m: q(c, 0.5).time, ml: q(c, 0.5).lower, mu: q(c, 0.5).upper, q1: q(c, 0.25).time, q1l: q(c, 0.25).lower, q1u: q(c, 0.25).upper, q3: q(c, 0.75).time, q3l: q(c, 0.75).lower, q3u: q(c, 0.75).upper }));
+    const t = T([{ key: 'g', label: sc.grouped ? sc.group : 'Group', align: 'text' }, num('m', 'Median'), num('ml', 'Lower 95%'), num('mu', 'Upper 95%'), num('q1', '25th'), num('q1l', 'Lower 95%'), num('q1u', 'Upper 95%'), num('q3', '75th'), num('q3l', 'Lower 95%'), num('q3u', 'Upper 95%')], rows);
+    return K.node('Quantiles', [t, h('div', { class: 'sv-note', text: 'Time at which the survival first falls to 50%, 75% (the 25th percentile of the time) and 25% (the 75th percentile); limits by the Brookmeyer-Crowley rule from the confidence curves. A dot means not reached.' })]);
+  }
+  function testsNode(sc) {
+    const t = T([{ key: 'test', label: 'Test', align: 'text' }, num('chisq', 'ChiSquare', fmt.f4), num('df', 'DF', fmt.int), { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], sc.tests);
+    const lr = sc.tests[0];
+    const oe = T([{ key: 'level', label: sc.group, align: 'text' }, num('n', 'Count', fmt.int), num('observed', 'Events', fmt.f2), num('expected', 'Expected', fmt.f4), num('oe2e', '(O-E)^2/E', fmt.f4), num('oe2v', '(O-E)^2/V', fmt.f4)], lr.groups);
+    return K.node('Tests Between Groups', [t, K.node('Log-Rank Observed and Expected', oe, { collapsed: true }), h('div', { class: 'sv-note', text: 'Log-Rank weights every event time equally; Wilcoxon (Gehan-Breslow) weights by the number at risk. ChiSquare has groups - 1 degrees of freedom.' })]);
+  }
+  function timePointsNode(sc) {
+    const input = h('input', { type: 'text', value: (spec.time_points || []).join(', '), 'aria-label': 'Times', placeholder: 'times, separated by commas' });
+    const apply = h('button', { class: 'sl-btn', type: 'button', text: 'Apply' });
+    const go = () => { const v = input.value.split(/[\s,;]+/).filter(Boolean).map(Number); if (v.some((x) => !Number.isFinite(x) || x < 0)) { notice = 'Times must be numbers zero or greater.'; draw(false, false); return; } rerun({ time_points: v.slice(0, 20), tp_on: true }, { keepView: true }); };
+    apply.addEventListener('click', go); input.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') go(); });
+    const kids = [h('div', { class: 'sv-bar' }, 'Times: ', input, apply)];
+    if (sc.time_points) {
+      kids.push(T([{ key: 'g', label: sc.grouped ? sc.group : 'Group', align: 'text' }, num('time', 'Time'), num('n_risk', 'At risk', fmt.int), num('surv', 'Survival'), num('se', 'Std Error'), num('lower', 'Lower 95%'), num('upper', 'Upper 95%')],
+        sc.time_points.map((p) => ({ ...p, g: sc.grouped ? sc.levels[p.group] : 'All' }))));
+      kids.push(h('div', { class: 'sv-note', text: 'A dot means the time is beyond the last observation of the group.' }));
+    }
+    return withMenu(K.node('Survival at Time Points', kids), () => [mi('Remove', false, () => rerun({ tp_on: false, time_points: [] }, { keepView: true }))]);
+  }
+  function kmTableNode(sc) {
+    const rows = []; let shown = 0, total = 0;
+    sc.curves.forEach((c, a) => { const t = c.table; total += t.time.length; for (let i = 0; i < t.time.length && shown < 1000; i++, shown++) rows.push({ g: sc.grouped ? sc.levels[a] : 'All', time: t.time[i], nr: t.n_risk[i], d: t.n_event[i], cn: t.n_censor[i], s: t.surv[i], f: 1 - t.surv[i], se: t.se[i], lo: t.lower[i], up: t.upper[i] }); });
+    const tb = T([{ key: 'g', label: sc.grouped ? sc.group : 'Group', align: 'text' }, num('time', sc.time), num('nr', 'At risk', fmt.int), num('d', 'Failed', fmt.int), num('cn', 'Censored', fmt.int), num('s', 'Survival', fmt.f6), num('f', 'Failure', fmt.f6), num('se', 'Std Error', fmt.f6), num('lo', 'Lower 95%', fmt.f6), num('up', 'Upper 95%', fmt.f6)], rows);
+    return withMenu(K.node('Product-Limit Survival Fit', [h('div', { class: 'sv-scroll' }, tb), h('div', { class: 'sv-note', text: `Std Error is the Greenwood standard error of the survival. ${total > shown ? `The first ${shown} of ${total} rows are shown.` : ''}` })]), () => [mi('Remove', false, () => flip('km_table', false))]);
+  }
+  function hazardNode(sc) {
+    const L = { w: PW, h: 300, l: 62, t: 12, r: 16, pb: 256 };
+    const kids = [interactivePlot(axHaz, 'axes_h', L, (svg, opts) => paintHazard(svg, opts, sc, L), false), legendFor(sc)];
+    const rows = []; sc.hazard.forEach((q, a) => { for (let i = 0; i < q.time.length && rows.length < 400; i++) rows.push({ g: sc.grouped ? sc.levels[a] : 'All', time: q.time[i], h: q.cumhaz[i], se: q.se[i] }); });
+    kids.push(K.node('Nelson-Aalen Cumulative Hazard', [h('div', { class: 'sv-scroll' }, T([{ key: 'g', label: sc.grouped ? sc.group : 'Group', align: 'text' }, num('time', sc.time), num('h', 'Cumulative Hazard', fmt.f6), num('se', 'Std Error', fmt.f6)], rows))], { collapsed: true }));
+    return withMenu(K.node('Cumulative Hazard Plot', kids), () => [mi('Remove', false, () => rerun({ hazard: false }, { keepView: true }))]);
+  }
+
+  // ---------- Cox ----------
+  function coxNode(sc) {
+    const cx = sc.cox;
+    if (cx.error) return withMenu(K.node('Proportional Hazards Fit', h('div', { class: 'sv-notice', text: cx.error })), () => [mi('Remove', false, () => rerun({ cox: false }, { keepView: true }))]);
+    const w = cx.whole_model, kids = [];
+    if (cx.warning) kids.push(h('div', { class: 'sv-warn', text: cx.warning }));
+    const cod = cx.coding.filter((c) => c.type === 'nominal');
+    const tieName = cx.ties === 'breslow' ? 'Breslow' : 'Efron';
+    const noteTxt = `${tieName} tie handling; ${cx.n} rows, ${cx.events} events, ${cx.iterations} Newton iterations.` + (cod.length ? ` Treatment contrasts: ${cod.map((c) => `${c.covariate}[level] is the log hazard ratio against ${c.reference}`).join('; ')}.` : '') + (cx.group_default ? ' The group column is the covariate.' : '');
+    kids.push(h('div', { class: 'sv-note', text: noteTxt }));
+    const wm = T([{ key: 'm', label: 'Model', align: 'text' }, num('nll', '-LogLikelihood', fmt.f6), num('chisq', 'ChiSquare', fmt.f6), num('df', 'DF', fmt.int), { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], [
+      { m: 'Likelihood Ratio (Difference)', nll: w.neg_loglik_difference, chisq: w.lr_chisq, df: w.df, prob: w.lr_prob }, { m: 'Full', nll: w.neg_loglik_full }, { m: 'Reduced', nll: w.neg_loglik_reduced },
+      { m: 'Score', chisq: w.score_chisq, df: w.df, prob: w.score_prob }, { m: 'Wald', chisq: w.wald_chisq, df: w.df, prob: w.wald_prob }]);
+    kids.push(K.node('Whole Model Tests', wm));
+    kids.push(K.node('Parameter Estimates', T([{ key: 'term', label: 'Term', align: 'text' }, num('estimate', 'Estimate', fmt.f6), num('std_error', 'Std Error', fmt.f6), num('chisq', 'ChiSquare', fmt.f4), { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], cx.terms)));
+    kids.push(K.node('Hazard Ratios', T([{ key: 'term', label: 'Term', align: 'text' }, num('hazard_ratio', `Hazard Ratio (${tieName} ties)`, fmt.f4), num('hr_lower', 'Lower 95%', fmt.f4), num('hr_upper', 'Upper 95%', fmt.f4)], cx.terms)));
+    kids.push(K.node('Effect Wald Tests', T([{ key: 'term', label: 'Source', align: 'text' }, num('df', 'DF', fmt.int), num('chisq', 'Wald ChiSquare', fmt.f4), { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], cx.effects), { collapsed: true }));
+    kids.push(K.node('Proportional Hazards Test', [T([{ key: 'term', label: 'Term', align: 'text' }, num('chisq', 'ChiSquare', fmt.f4), num('df', 'DF', fmt.int), { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], cx.ph.rows),
+      h('div', { class: 'sv-note', text: 'Grambsch-Therneau test of a time-varying coefficient, time transformed by 1 - Kaplan-Meier survival. A small p suggests the hazard ratio changes over time.' })]));
+    const terms = [...new Set(cx.profiles.map((p) => p.term))];
+    terms.forEach((term, ti) => {
+      const ax = axCox.get(term) || (axCox.set(term, K.axes.state()), axCox.get(term));
+      const L = { w: PW, h: 300, l: 62, t: 12, r: 16, pb: 256 };
+      const profs = cx.profiles.filter((p) => p.term === term);
+      const legend = h('div', { class: 'sv-legend' }, ...profs.map((p, i) => { const sw = h('span', { class: 'sv-swatch' }); sw.style.borderTopColor = col(i); return h('span', { class: 'item' }, sw, p.value != null ? `${term} = ${sg(p.value, 4)} (${p.label})` : `${term} = ${p.label}`); }));
+      kids.push(K.node(`Survival by ${term}`, [interactivePlot(ax, null, L, (svg, opts) => paintCoxCurves(svg, opts, sc, L, term, ax), false), legend, h('div', { class: 'sv-note', text: 'Baseline survival is the Breslow estimator at the covariate means; each curve moves one covariate and holds the others at their means.' })], { collapsed: ti > 0 }));
+    });
+    if (cx.schoenfeld.time.length) {
+      const cols_ = cx.schoenfeld.columns; if (schoenTerm == null || !cols_.includes(schoenTerm)) schoenTerm = cols_[0];
+      const sel = h('select', { 'aria-label': 'Covariate' }); cols_.forEach((c) => sel.append(h('option', { value: c, text: c }))); sel.value = schoenTerm;
+      sel.addEventListener('change', () => { schoenTerm = sel.value; draw(false, false); });
+      const ax = axCox.get('__schoen:' + schoenTerm) || (axCox.set('__schoen:' + schoenTerm, K.axes.state()), axCox.get('__schoen:' + schoenTerm));
+      const L = { w: PW, h: 300, l: 62, t: 12, r: 16, pb: 256 };
+      kids.push(K.node('Schoenfeld Residuals', [h('div', { class: 'sv-bar' }, 'Covariate: ', sel), interactivePlot(ax, null, L, (svg, opts) => paintSchoen(svg, opts, sc, L, cols_.indexOf(schoenTerm), ax), true),
+        h('div', { class: 'sv-note', text: 'One residual per event. The red line is the least-squares trend against the Kaplan-Meier transformed time.' })], { collapsed: true }));
+    }
+    return withMenu(K.node('Proportional Hazards Fit', kids), () => [mi('Remove', false, () => rerun({ cox: false }, { keepView: true }))]);
+  }
+
+  // ---------- report ----------
+  function report(sc) {
+    const L = mainLayout(sc); const kids = [];
+    kids.push(interactivePlot(axMain, 'axes', L, (svg, opts) => paintSurvival(svg, opts, sc, L), true), legendFor(sc));
+    const tabs = [summaryNode(sc)]; if (on('quantiles')) tabs.push(quantilesNode(sc));
+    kids.push(h('div', { class: 'sv-tbls' }, ...tabs));
+    if (sc.tests) kids.push(testsNode(sc));
+    if (on('tp_on', false) || sc.time_points) kids.push(timePointsNode(sc));
+    if (on('km_table', false)) kids.push(kmTableNode(sc));
+    if (sc.hazard) kids.push(hazardNode(sc));
+    if (sc.cox) kids.push(coxNode(sc));
+    return withMenu(K.node(`Survival: ${sc.time}${sc.grouped ? ' by ' + sc.group : ''}`, kids), () => mainMenu(sc));
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'sv-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu();
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'sv-notice', text: notice })] : []),
+      h('div', { class: 'sv-layout' }, sidePanel(), h('div', { class: 'sv-report' }, report(sc))));
+    K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Survival${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'sv-notice', text: sc.error })); ctx?.status('Survival: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter and selection
+      if (sc._spec) spec = { ...sc._spec };
+      axMain = K.axes.state(spec.axes); axHaz = K.axes.state(spec.axes_h); axCox = new Map();
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    openMenuAt: (title) => { const n = [...document.querySelectorAll('.sv-has-menu')].find((e) => e.querySelector('.sl-title').textContent.startsWith(title)) || document.querySelector('.sv-has-menu'); n?.querySelector('.sv-rt').click(); },
+    rerun, setView };
+  ctx = await K.connect({
+    toolName: 'survival',
+    onInput: () => ctx?.status('Running survival…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

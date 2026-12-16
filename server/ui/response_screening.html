@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Response Screening</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.rs-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 6px; font-size: 12px; }
+.rs-bar b { font-weight: 600; }
+.rs-bar .sl-toolbar { margin: 0; }
+.rs .sl-sel-count { display: none; }
+.rs-selcount { font-size: 12px; color: var(--sl-muted, #555); min-width: 110px; }
+.rs-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.rs-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.rs-side { flex: 0 0 220px; max-width: 280px; display: flex; flex-direction: column; gap: 6px; }
+.rs-report { flex: 1 1 560px; min-width: 0; }
+.rs-launch { margin: 4px 0 8px; }
+.rs-pattern { display: flex; gap: 6px; align-items: center; margin: 6px 0 0; font-size: 12px; }
+.rs-pattern input { font: inherit; padding: 1px 4px; width: 200px; }
+.rs-plot { display: block; max-width: 100%; height: auto; }
+.rs-plot-wrap { overflow-x: auto; max-width: 100%; }
+.rs-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.rs-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 11px; margin: 2px 0 4px; }
+.rs-legend .item { display: inline-flex; gap: 5px; align-items: center; }
+.rs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.rs-frame { fill: #fff; stroke: var(--sl-frame, #aab0ba); stroke-width: 1; shape-rendering: crispEdges; }
+.rs-pt { stroke: none; fill-opacity: .8; cursor: pointer; }
+.rs-pt.rs-c0 { fill: #9a9a9a; fill-opacity: .55; }
+.rs-pt.rs-c1 { fill: #e08a00; }
+.rs-pt.rs-c2 { fill: #d55e00; }
+.rs-pt.rs-c3 { fill: #2f6189; }
+.rs-pt.rs-sel { stroke: #000; stroke-width: 1.4; fill-opacity: 1; }
+.rs-dimmed .rs-pt:not(.rs-sel) { fill-opacity: .25; }
+.rs-thr { stroke: #777; stroke-width: 1; stroke-dasharray: 5 3; fill: none; pointer-events: none; }
+.rs-thr.rs-fdr { stroke: #c0392b; }
+.rs-thr.rs-alpha { stroke: #aaa; stroke-dasharray: 2 3; }
+.rs-thr-label { font-size: 10px; fill: #555; pointer-events: none; }
+.rs-diag { stroke: #bbb; stroke-width: 1; fill: none; pointer-events: none; }
+.rs-tip rect { fill: #fffbe6; stroke: #999; stroke-width: 1; }
+.rs-tip text { font-size: 11px; fill: #000; }
+.rs-hit-label { font-size: 9px; fill: #333; pointer-events: none; }
+.rs-mean { stroke: #d0021b; stroke-width: 2; }
+.rs-sd { stroke: #555; stroke-width: 1; }
+.rs-dp { fill-opacity: .8; }
+.rs-tbl th.rs-sort { cursor: pointer; user-select: none; }
+.rs-tbl th.rs-sort:hover { background: #d9d9d6; }
+.rs-tbl tbody tr { cursor: pointer; }
+.rs-tbl tbody tr:hover td { background: #eaf6fd; }
+.rs-tbl tbody tr.rs-sel td { background: var(--sl-sel-bg, #cdebfa); }
+.rs-tbl tbody tr.rs-focus td:first-child { box-shadow: inset 3px 0 0 var(--sl-sel, #2f6189); }
+.rs-tbl td.rs-name { font-weight: 400; }
+.rs-tbl td.rs-pos { color: var(--sl-pos, #0000cc); }
+.rs-tbl td.rs-neg { color: var(--sl-neg, #b40000); }
+.rs-scroll { overflow: auto; max-width: 100%; max-height: 420px; }
+.rs-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.rs-selbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 4px; }
+.rs-hit { display: inline-block; vertical-align: middle; }
+/* options menu: the kit's .sl-opts button at the right end of the header */
+.rs-has-menu > .sl-node-head { position: relative; }
+.rs-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 220px; font-size: 12px; }
+.rs-menu.rs-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.rs-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.rs-mi:hover { background: #cdebfa; }
+.rs-mi.disabled { color: #999; }
+.rs-mi:hover > .rs-submenu, .rs-mi.open > .rs-submenu { display: block; }
+.rs-ck { width: 14px; text-align: center; flex: none; }
+.rs-arrow { margin-left: auto; padding-left: 18px; }
+.rs-sep { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report rs">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const S = K.svg;
+  const root = document.getElementById('root');
+
+  // ---------- state ----------
+  let ctx = null;
+  let last = null;                 // last good structuredContent
+  let spec = {};                   // server parameters plus view toggles
+  let notice = '';
+  let launchOpen = false;
+  let ax = K.axes.state();         // volcano axes
+  let ax2 = K.axes.state({ logx: true, logy: true }); // FDR p-value plot axes (log scales)
+  let fstate = { items: [] }, filterCols = [], fpanel = null, fpanelKey = null;
+  let selNames = new Set();        // selected columns (by name); the shared K.select selection is for data rows only
+  let focusName = null;            // the column whose values are drawn in the dot plot
+  let idx = new Map();             // column name -> index in the table
+  let sortKey = 'rank', sortDesc = false, shown = 100;
+  let pushTimer = null, pendingChanged = false, selBox = null, selCount = null, fitBtnWrap = null, tableBody = null, plotsRepaint = [];
+  const selToolbar = K.select.toolbar(); // built once: it registers a selection listener
+  K.select.on(() => { K.select.apply(root); });
+
+  const COLORS = { 0: '#9a9a9a', 1: '#e69f00', 2: '#c62828', 3: '#2f6189' };
+  const GROUP_COLORS = window.StemleafKit.palette.slice(0, 10);
+  const SERVER_KEYS = ['dataset', 'x', 'y', 'y_pattern', 'paired_by', 'test', 'fdr_method', 'alpha', 'fc_threshold', 'log2_data', 'robust', 'top', 'x_nominal'];
+  const TESTS_NOMINAL = [['welch', 'Welch’s t test'], ['t', 'Student’s t test'], ['anova', 'ANOVA (F test)'], ['wilcoxon', 'Wilcoxon rank sum'], ['kruskal', 'Kruskal-Wallis']];
+  const TESTS_CONT = [['correlation', 'Pearson correlation'], ['spearman', 'Spearman correlation']];
+  const FDR_METHODS = [['BH', 'Benjamini-Hochberg (BH)'], ['BY', 'Benjamini-Yekutieli (BY)'], ['bonferroni', 'Bonferroni'], ['holm', 'Holm']];
+
+  // ---------- helpers ----------
+  const sg = (x, d = 4) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-4) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const nameOf = (j) => last.table.column[j];
+  const T = () => last.table;
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const eff = () => last.table.effect;
+  const yNL = () => (spec.yfdr ? last.table.neglog10_fdr : last.table.neglog10_p);
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  const effectLabel = (sc) => {
+    const [a, b] = sc.levels || [];
+    switch (sc.effect_kind) {
+      case 'difference': return `Difference of means (${b} − ${a})`;
+      case 'log2_fold_change': return `log2 fold change (${b} / ${a})`;
+      case 'range': return 'Range of the group means';
+      case 'log2_range': return 'log2 (largest / smallest group mean)';
+      default: return sc.test_used === 'spearman' ? 'Spearman ρ' : 'Pearson r';
+    }
+  };
+  const effectShort = (sc) => (sc.effect_kind === 'log2_fold_change' ? 'log2 FC' : sc.effect_kind === 'difference' ? 'Difference' : sc.effect_kind === 'correlation' ? (sc.test_used === 'spearman' ? 'ρ' : 'r') : 'Range');
+  const fdrName = (m) => (FDR_METHODS.find((f) => f[0] === m) || [m, m])[1];
+  const testName = (t) => ([...TESTS_NOMINAL, ...TESTS_CONT].find((f) => f[0] === t) || [t, t])[1];
+  function chk(label, checked, onChange) { const i = h('input', { type: 'checkbox' }); i.checked = !!checked; i.addEventListener('change', () => onChange(i.checked)); return h('label', null, i, label); }
+
+  // ---------- spec, context, server round trip ----------
+  function serverArgs(s) { const a = {}; for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false && s[k] !== '') a[k] = s[k]; if (s.filter) a.filter = s.filter; if (s.log2_data === false) delete a.log2_data; return a; }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, x: spec.x };
+    for (const k of ['y_pattern', 'paired_by', 'test', 'fdr_method', 'alpha', 'fc_threshold', 'log2_data', 'x_nominal', 'yfdr', 'labels']) if (spec[k] !== undefined && spec[k] !== null && spec[k] !== false) s[k] = spec[k];
+    if (spec.y) s.y = spec.y;
+    const a = ax.toSpec(); if (a) s.axes = a;
+    const b = ax2.toSpec(); if (b && (b.x || b.y || b.ox || b.oy || !b.logx || !b.logy)) s.axes2 = b;
+    if (spec.filter) s.filter = spec.filter;
+    const tries = [s, (({ y, ...r }) => r)(s), (({ y, axes, axes2, ...r }) => r)(s), (({ y, axes, axes2, filter, ...r }) => r)(s), { dataset: s.dataset, x: s.x }];
+    return tries.find((t) => JSON.stringify(t).length <= 480) || { dataset: s.dataset };
+  }
+  function numbers() { const c = last?.counts; return { n_significant_fdr: c ? c.significant_fdr : 0, n_tested: c ? c.tested : 0, n_selected: selNames.size }; }
+  function noteText() {
+    const sc = last; if (!sc) return 'Response Screening: no result.';
+    const c = sc.counts, t = sc.table; const p = [];
+    p.push(`Response Screening of ${sc.n_columns} columns by ${sc.x}${sc.levels ? ` (${sc.levels.join(', ')})` : ''}, n ${sc.n_rows}: ${sc.test_label}; FDR ${sc.fdr_method}, alpha ${sc.alpha}, effect threshold ${sc.fc_threshold}.`);
+    p.push(`Tested ${c.tested}; significant by raw p ${c.significant_raw}, by FDR p ${c.significant_fdr}, by FDR p and effect ${c.significant_both}.`);
+    const top = sortedIdx('rank', false).slice(0, 5); if (top.length) p.push(`Top by p: ${top.map((j) => `${nameOf(j)} (${effectShort(sc)} ${sg(t.effect[j])}, FDR p ${sg(t.fdr_p[j], 3)})`).join('; ')}.`);
+    if (selNames.size) { const nm = [...selNames]; p.push(`Selected columns (${nm.length}): ${nm.slice(0, 30).join(', ')}${nm.length > 30 ? ', ...' : ''}.`); } else p.push('No columns selected.');
+    if (focusName) p.push(`Column in the dot plot: ${focusName}.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) p.push(`Data Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return p.join(' ');
+  }
+  function pushNow(changed) { clearTimeout(pushTimer); if (!last) return; pendingChanged = false; const ps = pushSpec(), nums = numbers(), note = noteText(); window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note }; ctx?.pushContext(ps, nums, changed, note); }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 300); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch = {}, { keepView = true } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === null) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling response_screening on the server…');
+    try {
+      const r = await callTool({ ...serverArgs(next), ...(last?._filename ? { filename: last._filename } : {}) });
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { ax = K.axes.state(); ax2 = K.axes.state({ logx: true, logy: true }); delete next.axes; delete next.axes2; }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  const setView = (k, v) => { spec = { ...spec, [k]: v }; draw(true, true); };
+
+  // ---------- options menu ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'rs-menu' + (sub ? ' rs-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'rs-sep' })); continue; }
+      const row = h('div', { class: 'rs-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem' }, h('span', { class: 'rs-ck', text: it.checked ? '✓' : '' }), h('span', { text: it.label }), it.sub ? h('span', { class: 'rs-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'rs-has-menu');
+    const btn = h('button', { class: 'rs-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+  function askNumber(title, value, onOk, { min = 0, max = Infinity } = {}) { // a small dialog (prompt() is not available in every host)
+    const input = h('input', { type: 'number', step: 'any', value: String(value) });
+    const err = h('div', { class: 'sl-muted' });
+    const ok = h('button', { class: 'sl-btn primary', type: 'button', text: 'OK' }), cancel = h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' });
+    const back = h('div', { class: 'sl-dialog-backdrop' }, h('div', { class: 'sl-dialog' }, h('div', { class: 'sl-dialog-title', text: title }), h('div', { class: 'sl-dialog-row' }, h('span', { text: 'Value' }), input), err, h('div', { class: 'sl-dialog-actions' }, cancel, ok)));
+    const done = () => back.remove();
+    const go = () => { const v = Number(input.value); if (!(v >= min && v <= max) || input.value === '') { err.textContent = `Enter a number from ${min} to ${max === Infinity ? 'any' : max}.`; return; } done(); onOk(v); };
+    ok.addEventListener('click', go); cancel.addEventListener('click', done); input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') go(); if (ev.key === 'Escape') done(); });
+    document.body.append(back); input.focus(); input.select();
+  }
+  function testItems(sc, curTest) {
+    if (sc.x_type === 'continuous') return TESTS_CONT.map(([id, label]) => mi(label, curTest === id, () => rerun({ test: id })));
+    if (sc.paired_by) return [mi('Paired t test', sc.test_used === 'paired_t', () => rerun({ test: 'welch' })), mi('Signed rank test', sc.test_used === 'signed_rank', () => rerun({ test: 'wilcoxon' }))];
+    return TESTS_NOMINAL.map(([id, label]) => mi(label, curTest === id, () => rerun({ test: id })));
+  }
+  function menuItems() {
+    const sc = last; const cont = sc.x_type === 'continuous';
+    const curTest = spec.test || sc.test;
+    const preset = (key, list, cur, label) => [...list.map((v) => mi(String(v), Math.abs(cur - v) < 1e-12, () => rerun({ [key]: v }))), mi('Other…', !list.some((v) => Math.abs(cur - v) < 1e-12), () => askNumber(label, cur, (v) => rerun({ [key]: v }), key === 'alpha' ? { min: 1e-12, max: 0.999 } : { min: 0 }))];
+    return [
+      mi('Test', false, () => {}, { sub: testItems(sc, curTest) }),
+      mi('FDR Method', false, () => {}, { sub: FDR_METHODS.map(([id, label]) => mi(label, sc.fdr_method === id, () => rerun({ fdr_method: id }))) }),
+      mi('Significance Level (alpha)', false, () => {}, { sub: preset('alpha', [0.001, 0.01, 0.05, 0.1, 0.2], sc.alpha, 'Significance level (alpha)') }),
+      mi(cont ? 'Effect Threshold (|r|)' : 'Effect Threshold (log2 FC)', false, () => {}, { sub: preset('fc_threshold', cont ? [0, 0.2, 0.3, 0.5, 0.7] : [0, 0.5, 1, 1.5, 2], sc.fc_threshold, 'Effect threshold') }),
+      mi('Data are already log2 (effect = difference of means)', !!spec.log2_data, () => rerun({ log2_data: !spec.log2_data })),
+      SEP,
+      mi('Volcano Y Axis: −log10 FDR p', !!spec.yfdr, () => setView('yfdr', !spec.yfdr)),
+      mi('Label the Top Hits on the Volcano Plot', !!spec.labels, () => setView('labels', !spec.labels)),
+      SEP,
+      mi('Select Significant Columns (FDR and effect)', false, () => selectWhere((j) => T().class[j] >= 2 && T().significant[j])),
+      mi('Select FDR-Significant Columns', false, () => selectWhere((j) => T().significant[j])),
+      mi('Clear Column Selection', false, () => setSel([])),
+      SEP,
+      mi('Reset Axes', false, () => { ax = K.axes.state(); ax2 = K.axes.state({ logx: true, logy: true }); delete spec.axes; delete spec.axes2; draw(true, true); }),
+    ];
+  }
+
+  // ---------- selection of columns (the volcano and FDR plots, the table) ----------
+  function setSel(names, focus) { selNames = new Set(names); if (focus) focusName = focus; applySel(); schedulePush(true); }
+  function selectWhere(f) { const out = []; for (let j = 0; j < T().column.length; j++) if (T().p[j] != null && f(j)) out.push(nameOf(j)); setSel(out, out[0] || null); if (out.length) drawFocus(); }
+  function toggleSel(name, add) { const s = new Set(add ? selNames : []); if (add && s.has(name)) s.delete(name); else s.add(name); selNames = s; focusName = name; applySel(); drawFocus(); schedulePush(true); }
+  function applySel() {
+    root.querySelectorAll('[data-c]').forEach((el) => { const on = selNames.has(nameOf(+el.getAttribute('data-c'))); el.classList.toggle('rs-sel', on); });
+    root.querySelectorAll('svg.rs-plot').forEach((s) => s.classList.toggle('rs-dimmed', selNames.size > 0));
+    if (selCount) selCount.textContent = selNames.size ? plural(selNames.size, 'column') + ' selected' : '';
+    if (fitBtnWrap) { const b = fitBtnWrap.querySelector('button'); if (b) b.disabled = selNames.size === 0; }
+    drawSelBox();
+  }
+  // Box and lasso go through K.select, whose selection is shared with the Rows panel (data rows). The volcano and FDR plots
+  // hold columns, so their gestures are caught here: what K.select reports is read as column indexes and moved into
+  // selNames, and the shared row selection is left untouched.
+  let gesture = null;
+  K.select.on(() => {
+    if (!gesture) return;
+    const sh = K.select.get(); const ids = [...sh]; sh.clear();
+    const names = ids.map((j) => nameOf(j)).filter(Boolean);
+    const next = gesture.additive ? new Set([...selNames, ...names]) : new Set(names);
+    selNames = next; if (names.length) focusName = names[0];
+    gesture.fired = true; K.select.apply(root); applySel(); if (names.length) drawFocus(); schedulePush(true);
+  });
+  function bindColumnSelect(svg, opts) {
+    svg.addEventListener('pointerdown', (ev) => { if (ev.button === 0 && K.select.mode() !== 'arrow') gesture = { additive: ev.shiftKey, fired: false }; }, true);
+    svg.addEventListener('pointerup', () => setTimeout(() => { gesture = null; }, 0));
+    svg.addEventListener('pointercancel', () => { gesture = null; });
+    K.select.bind(svg, opts);
+    svg.addEventListener('click', (ev) => {
+      if (K.select.mode() !== 'arrow') return;
+      const el = ev.target.closest && ev.target.closest('[data-c]');
+      if (el) { toggleSel(nameOf(+el.getAttribute('data-c')), ev.shiftKey || ev.ctrlKey || ev.metaKey); return; }
+      if (!ev.shiftKey && selNames.size) { selNames = new Set(); applySel(); schedulePush(true); }
+    });
+  }
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && selNames.size && !pop) { selNames = new Set(); applySel(); schedulePush(true); } });
+
+  // ---------- scales and interactive plots ----------
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1]));
+    const step = span > 14 ? 3 : span > 7 ? 2 : 1; const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k += (span >= 2.5 ? step : 1)) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] * 0.9999 && v <= dom[1] * 1.0001) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function makeScale(state, axis, auto, range) {
+    let log = state.isLog(axis); const dom = state.get(axis, auto.slice());
+    if (log && !(dom[0] > 0)) dom[0] = Math.min(auto[0] > 0 ? auto[0] : 1e-300, dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else { const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]); f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0); f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range; }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(state, axis, dom));
+    f.isLog = log;
+    return f;
+  }
+  const fmtTick = (v) => (v >= 0.01 || v === 0 ? String(+v.toPrecision(6)) : v.toExponential(0).replace('e-', 'e−').replace('+', ''));
+  /** One svg per plot; repaint() redraws it in place (an axis drag keeps pointer capture on the element). */
+  function interactivePlot(W, H, M, state, paint, onChangeSpec) {
+    const svg = S.create(W, H, 'rs-plot'); svg.style.width = W + 'px'; svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const opts = { plot: [M.l, M.t, W - M.r, H - M.b], state, labels: {}, points: () => [] };
+    const repaint = () => { paint(svg, opts); svg.classList.toggle('rs-dimmed', selNames.size > 0); applySelClassesIn(svg); onChangeSpec(); schedulePush(true); };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => { // a click that ends an axis drag must not clear the selection
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    bindColumnSelect(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    installTip(svg);
+    paint(svg, opts); applySelClassesIn(svg); svg.classList.toggle('rs-dimmed', selNames.size > 0);
+    plotsRepaint.push(repaint);
+    return svg;
+  }
+  function applySelClassesIn(svg) { svg.querySelectorAll('[data-c]').forEach((el) => el.classList.toggle('rs-sel', selNames.has(nameOf(+el.getAttribute('data-c'))))); }
+  function frame(svg, M, W, H) { svg.append(S.el('rect', { class: 'rs-frame', x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b })); }
+  function clipTo(svg, id, W, H, M) { const defs = S.el('defs'), cp = S.el('clipPath', { id }); cp.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b })); defs.append(cp); svg.append(defs); }
+  // hover label: the column name, effect and p (also in the point's <title> for hosts without hover)
+  function installTip(svg) {
+    let tip = null;
+    const hide = () => { if (tip) { tip.remove(); tip = null; } };
+    svg.addEventListener('pointerover', (ev) => {
+      const el = ev.target.closest && ev.target.closest('[data-c]'); if (!el) return; hide();
+      const j = +el.getAttribute('data-c'), t = T(); const vb = svg.viewBox.baseVal;
+      const lines = [nameOf(j), `${effectShort(last)} ${sg(t.effect[j])}, p ${K.fmt.p(t.p[j])}`, `FDR p ${K.fmt.p(t.fdr_p[j])}`];
+      const cx = +el.getAttribute('cx'), cy = +el.getAttribute('cy'); const w = Math.max(...lines.map((l) => l.length)) * 6.2 + 10, hh = lines.length * 13 + 6;
+      const x = cx + 10 + w > vb.width ? cx - 10 - w : cx + 10, y = Math.max(2, Math.min(vb.height - hh - 2, cy - hh / 2));
+      tip = S.el('g', { class: 'rs-tip', 'pointer-events': 'none' }); tip.append(S.el('rect', { x, y, width: w, height: hh })); lines.forEach((l, i) => S.text(tip, x + 5, y + 14 + i * 13, l, i === 0 ? { 'font-weight': 700 } : {})); svg.append(tip);
+    });
+    svg.addEventListener('pointerout', (ev) => { if (ev.target.closest && ev.target.closest('[data-c]')) hide(); });
+    svg.addEventListener('pointerdown', hide);
+  }
+
+  // ---------- volcano plot ----------
+  const VW = 540, VH = 400, VM = { l: 58, r: 16, t: 14, b: 46 };
+  function paintVolcano(svg, opts) {
+    const sc = last, t = T(), ex = eff(), ys = yNL(), kind = sc.effect_kind, thr = sc.fc_threshold, two = kind === 'difference' || kind === 'log2_fold_change' || kind === 'correlation';
+    svg.replaceChildren();
+    let xmax = thr, ymax = 0, xmin = two ? -thr : 0;
+    for (let j = 0; j < ex.length; j++) if (isNum(ex[j]) && isNum(ys[j])) { if (ex[j] > xmax) xmax = ex[j]; if (ex[j] < xmin) xmin = ex[j]; if (ys[j] > ymax) ymax = ys[j]; }
+    const alphaY = sc.volcano.neglog10_alpha, cutY = sc.volcano.neglog10_p_cutoff; ymax = Math.max(ymax, alphaY, !spec.yfdr && isNum(cutY) ? cutY : 0, 1);
+    let autoX; if (two) { const m = Math.max(Math.abs(xmin), Math.abs(xmax)) * 1.08 || 1; autoX = [-m, m]; if (kind === 'correlation') autoX = [Math.max(-1.02, autoX[0]), Math.min(1.02, autoX[1])]; } else autoX = [0, xmax * 1.06 || 1];
+    const sx = makeScale(ax, 'x', autoX, [VM.l, VW - VM.r]), sy = makeScale(ax, 'y', [0, ymax * 1.06], [VH - VM.b, VM.t]);
+    frame(svg, VM, VW, VH); clipTo(svg, 'rs-clip-v', VW, VH, VM);
+    const g = S.el('g', { 'clip-path': 'url(#rs-clip-v)' }); svg.append(g);
+    const hl = (y, cls, label) => { if (!isNum(y)) return; const py = sy(y); g.append(S.el('line', { class: 'rs-thr ' + cls, x1: VM.l, x2: VW - VM.r, y1: py, y2: py })); if (label) S.text(g, VW - VM.r - 3, py - 3, label, { class: 'rs-thr-label', 'text-anchor': 'end' }); };
+    const vl = (x) => { const px = sx(x); g.append(S.el('line', { class: 'rs-thr', x1: px, x2: px, y1: VM.t, y2: VH - VM.b })); };
+    if (thr > 0) { vl(thr); if (two) vl(-thr); }
+    if (spec.yfdr) hl(alphaY, 'rs-fdr', `FDR p = ${sc.alpha}`);
+    else { hl(alphaY, 'rs-alpha', `p = ${sc.alpha}`); if (isNum(cutY)) hl(cutY, 'rs-fdr', `FDR ${sc.alpha} cutoff`); }
+    const pts = []; const gp = S.el('g', { class: 'sl-pts' });
+    for (let j = 0; j < ex.length; j++) {
+      if (!isNum(ex[j]) || !isNum(ys[j])) continue;
+      const cx = sx(ex[j]), cy = sy(ys[j]); const cls = t.class[j] == null ? 0 : t.class[j];
+      const c = S.el('circle', { class: `rs-pt rs-c${cls}`, 'data-c': j, cx: cx.toFixed(1), cy: cy.toFixed(1), r: cls >= 2 ? 3 : 2.5 });
+      const ti = S.el('title'); ti.textContent = `${nameOf(j)}: ${effectShort(sc)} ${sg(ex[j])}, p ${K.fmt.p(t.p[j])}, FDR p ${K.fmt.p(t.fdr_p[j])}`; c.append(ti);
+      gp.append(c); pts.push({ i: j, x: cx, y: cy });
+    }
+    g.append(gp);
+    if (spec.labels) { // the strongest hits by name, one label per point, nudged apart a little
+      const hits = []; for (let j = 0; j < ex.length; j++) if (isNum(ex[j]) && isNum(ys[j]) && t.class[j] >= 2) hits.push(j);
+      hits.sort((a, b) => ys[b] - ys[a]); const used = [];
+      for (const j of hits.slice(0, 10)) { const x = sx(ex[j]) + 5, y = sy(ys[j]) - 4; if (used.some((u) => Math.abs(u[0] - x) < 40 && Math.abs(u[1] - y) < 9)) continue; used.push([x, y]); S.text(g, x, y, nameOf(j), { class: 'rs-hit-label' }); }
+    }
+    S.axisX(svg, sx, VH - VM.b, { ticks: sx.tickList(), label: effectLabel(sc) });
+    S.axisY(svg, sy, VM.l, { ticks: sy.tickList(), label: spec.yfdr ? '−log10 FDR p' : '−log10 p' });
+    opts.x = { scale: sx, strip: [VM.l, VH - VM.b, VW - VM.r, VH] }; opts.y = { scale: sy, strip: [0, VM.t, VM.l, VH - VM.b] };
+    K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: effectLabel(sc), y: spec.yfdr ? '−log10 FDR p' : '−log10 p' }; opts.points = () => pts;
+  }
+  function volcanoNode() {
+    const sc = last;
+    const svg = interactivePlot(VW, VH, VM, ax, paintVolcano, () => { const a = ax.toSpec(); if (a) spec = { ...spec, axes: a }; else { spec = { ...spec }; delete spec.axes; } });
+    const hitName = sc.effect_kind === 'range' || sc.effect_kind === 'log2_range' ? 'FDR p < alpha and range ≥ threshold' : `FDR p < alpha and ${sc.effect_kind === 'correlation' ? '|r|' : '|effect|'} ≥ threshold`;
+    const legend = h('div', { class: 'rs-legend' },
+      ...(sc.effect_kind === 'range' || sc.effect_kind === 'log2_range' ? [] : [h('span', { class: 'item' }, h('span', { class: 'rs-dot', style: { background: COLORS[3] } }), sc.effect_kind === 'correlation' ? 'negative' : 'lower')]),
+      h('span', { class: 'item' }, h('span', { class: 'rs-dot', style: { background: COLORS[2] } }), sc.effect_kind === 'range' || sc.effect_kind === 'log2_range' ? 'hit' : sc.effect_kind === 'correlation' ? 'positive' : 'higher'),
+      h('span', { class: 'item' }, h('span', { class: 'rs-dot', style: { background: COLORS[1] } }), 'FDR significant, small effect'),
+      h('span', { class: 'item' }, h('span', { class: 'rs-dot', style: { background: COLORS[0] } }), 'not significant'));
+    return K.node('Volcano Plot', [h('div', { class: 'rs-plot-wrap' }, svg), legend,
+      h('div', { class: 'rs-note', text: `Hits: ${hitName}. Click a point, or use Box or Lasso in the toolbar; after a click on the plot the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings.` })]);
+  }
+
+  // ---------- FDR p-value plot ----------
+  const FW = 380, FH = 400, FM = { l: 66, r: 16, t: 14, b: 46 };
+  function paintFdr(svg, opts) {
+    const sc = last, t = T(); svg.replaceChildren();
+    const rows = []; for (let j = 0; j < t.column.length; j++) if (isNum(t.p[j]) && isNum(t.fdr_p[j])) rows.push(j);
+    const floorP = (v) => Math.max(v, 1e-300);
+    let lo = 1; for (const j of rows) lo = Math.min(lo, floorP(t.p[j]), floorP(t.fdr_p[j]));
+    const autoLo = Math.min(10 ** Math.floor(Math.log10(lo)), 1e-2) / 1.3;
+    const dom = [autoLo, 1.4];
+    const sx = makeScale(ax2, 'x', dom, [FM.l, FW - FM.r]), sy = makeScale(ax2, 'y', dom, [FH - FM.b, FM.t]);
+    frame(svg, FM, FW, FH); clipTo(svg, 'rs-clip-f', FW, FH, FM);
+    const g = S.el('g', { 'clip-path': 'url(#rs-clip-f)' }); svg.append(g);
+    const clampX = (v) => sx(Math.max(v, sx.domain[0] / 10)), clampY = (v) => sy(Math.max(v, sy.domain[0] / 10));
+    g.append(S.el('line', { class: 'rs-diag', x1: clampX(sx.domain[0]), y1: clampY(sx.domain[0]), x2: clampX(1), y2: clampY(1) })); // adjusted = raw
+    const ay = sy(sc.alpha), ax_ = sx(sc.alpha);
+    g.append(S.el('line', { class: 'rs-thr rs-fdr', x1: FM.l, x2: FW - FM.r, y1: ay, y2: ay }));
+    g.append(S.el('line', { class: 'rs-thr rs-alpha', x1: ax_, x2: ax_, y1: FM.t, y2: FH - FM.b }));
+    S.text(g, FW - FM.r - 3, ay - 3, `FDR p = ${sc.alpha}`, { class: 'rs-thr-label', 'text-anchor': 'end' });
+    S.text(g, ax_ + 3, FH - FM.b - 5, `p = ${sc.alpha}`, { class: 'rs-thr-label' });
+    const pts = []; const gp = S.el('g', { class: 'sl-pts' });
+    for (const j of rows) {
+      const cx = sx(floorP(t.p[j])), cy = sy(floorP(t.fdr_p[j])); const cls = t.class[j] == null ? 0 : t.class[j];
+      if (!Number.isFinite(cx) || !Number.isFinite(cy)) continue;
+      const c = S.el('circle', { class: `rs-pt rs-c${cls}`, 'data-c': j, cx: cx.toFixed(1), cy: cy.toFixed(1), r: cls >= 2 ? 3 : 2.4 });
+      const ti = S.el('title'); ti.textContent = `${nameOf(j)}: p ${K.fmt.p(t.p[j])}, FDR p ${K.fmt.p(t.fdr_p[j])}`; c.append(ti); gp.append(c); pts.push({ i: j, x: cx, y: cy });
+    }
+    g.append(gp);
+    S.axisX(svg, sx, FH - FM.b, { ticks: sx.tickList(), format: fmtTick, label: 'p-value' });
+    S.axisY(svg, sy, FM.l, { ticks: sy.tickList(), format: fmtTick, label: `FDR p-value (${sc.fdr_method})` });
+    opts.x = { scale: sx, strip: [FM.l, FH - FM.b, FW - FM.r, FH] }; opts.y = { scale: sy, strip: [0, FM.t, FM.l, FH - FM.b] };
+    K.axes.decorate(svg, ax2, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: 'p-value', y: 'FDR p-value' }; opts.points = () => pts;
+  }
+  function fdrNode() {
+    const svg = interactivePlot(FW, FH, FM, ax2, paintFdr, () => { const b = ax2.toSpec(); if (b) spec = { ...spec, axes2: b }; else { spec = { ...spec }; delete spec.axes2; } });
+    return K.node('FDR PValue Plot', [h('div', { class: 'rs-plot-wrap' }, svg),
+      h('div', { class: 'rs-note', text: `Raw p-value against the ${fdrName(last.fdr_method)} adjusted p-value on log scales; the gray line is adjusted = raw, the red line is FDR p = ${last.alpha}. Points above the line are columns the adjustment pushed up.` })]);
+  }
+
+  // ---------- the PValues table ----------
+  function sortedIdx(key, desc) {
+    const t = T(); const list = []; for (let j = 0; j < t.column.length; j++) if (t.p[j] != null) list.push(j);
+    const val = (j) => (key === 'column' ? t.column[j] : key === 'rank' ? t.rank[j] : key === 'absEffect' ? (t.effect[j] == null ? null : Math.abs(t.effect[j])) : t[key][j]);
+    list.sort((a, b) => { const va = val(a), vb = val(b); if (va == null && vb == null) return a - b; if (va == null) return 1; if (vb == null) return -1; const c = va < vb ? -1 : va > vb ? 1 : 0; return (desc ? -c : c) || a - b; });
+    return list;
+  }
+  function barCell(j) {
+    const t = T(), W = 90, hh = 10; const v = t.neglog10_fdr[j]; const cap = Math.max(3, ...t.neglog10_fdr.filter(isNum).slice(0, 5000).map((q) => Math.min(q, 40)));
+    const svg = S.create(W, hh, 'rs-hit'); svg.style.width = W + 'px'; svg.style.height = hh + 'px'; svg.style.overflow = 'visible';
+    svg.append(S.el('rect', { x: 0, y: 1, width: W, height: hh - 2, fill: '#f0f0f0' }));
+    if (isNum(v)) svg.append(S.el('rect', { x: 0, y: 1, width: Math.max(0, Math.min(1, v / cap)) * W, height: hh - 2, fill: t.significant[j] ? '#e57406' : '#9fc3e8' }));
+    const a = Math.min(1, last.volcano.neglog10_alpha / cap) * W; svg.append(S.el('line', { x1: a, x2: a, y1: 0, y2: hh, stroke: '#c0392b', 'stroke-width': 1 }));
+    return svg;
+  }
+  function tableNode() {
+    const sc = last, t = T(); const lv = sc.levels, k = lv ? lv.length : 0;
+    const showMeans = !!lv && k <= 4 && !sc.paired_by || (sc.paired_by && k === 2);
+    const heads = [['rank', 'Rank', 'num'], ['column', 'Column', ''], ['n', 'N', 'num'], ...(showMeans ? lv.map((l, i) => [null, `Mean ${l}`, 'num', i]) : []), ['effect', effectShort(sc), 'num'], ['statistic', sc.statistic_label || 'Statistic', 'num'], ['p', 'p-Value', 'num'], ['fdr_p', 'FDR PValue', 'num'], [null, '−log10 FDR p', '']];
+    const thead = h('thead', null, h('tr', null, ...heads.map(([key, label, cls]) => {
+      const th = h('th', { class: (cls ? cls + ' ' : '') + (key ? 'rs-sort' : ''), text: label + (key && key === sortKey ? (sortDesc ? ' ▼' : ' ▲') : '') });
+      if (key) th.addEventListener('click', () => { if (sortKey === key) sortDesc = !sortDesc; else { sortKey = key; sortDesc = key === 'effect' ? true : false; } shown = 100; redrawTable(); });
+      return th;
+    })));
+    tableBody = h('tbody'); const wrap = h('div', { class: 'rs-scroll' }, h('table', { class: 'sl-table rs-tbl' }, thead, tableBody));
+    const more = h('div', { class: 'rs-selbtns' });
+    const holder = h('div', null, wrap, more);
+    holder._fill = () => {
+      const list = sortedIdx(sortKey, sortDesc); const take = list.slice(0, shown); tableBody.replaceChildren(...take.map((j) => rowEl(j, showMeans)));
+      more.replaceChildren(h('span', { class: 'sl-muted', text: `${take.length} of ${list.length} columns${list.length < sc.n_columns ? ` (${sc.n_columns - list.length} had no p-value)` : ''}` }));
+      if (take.length < list.length) { const b = h('button', { class: 'sl-btn', type: 'button', text: 'Show 200 more' }); b.addEventListener('click', () => { shown += 200; holder._fill(); }); more.append(b); }
+    };
+    holder._fill();
+    redrawTable = () => { const hd = holder.parentNode; const n = tableNode(); hd.replaceChildren(...n.querySelector('.sl-node-body').childNodes); };
+    return K.node('PValues', [holder]);
+  }
+  let redrawTable = () => {};
+  function rowEl(j, showMeans) {
+    const t = T(), sc = last, e = t.effect[j];
+    const tr = h('tr', { 'data-c': j, class: (selNames.has(nameOf(j)) ? 'rs-sel ' : '') + (nameOf(j) === focusName ? 'rs-focus' : '') },
+      h('td', { class: 'num', text: K.fmt.int(t.rank[j]) }), h('td', { class: 'rs-name', text: nameOf(j) }), h('td', { class: 'num', text: K.fmt.int(t.n[j]) }),
+      ...(showMeans ? sc.levels.map((_, i) => h('td', { class: 'num', text: sg(t.group_mean?.[i]?.[j], 5) })) : []),
+      h('td', { class: 'num ' + (e > 0 ? 'rs-pos' : e < 0 ? 'rs-neg' : ''), text: sg(e, 4) }), h('td', { class: 'num', text: sg(t.statistic[j], 4) }),
+      h('td', { class: 'num p' + (t.p[j] < sc.alpha ? ' sig' : ''), text: K.fmt.p(t.p[j]) }), h('td', { class: 'num p' + (t.significant[j] ? ' sig' : ''), text: K.fmt.p(t.fdr_p[j]) }), h('td', null, barCell(j)));
+    tr.addEventListener('click', (ev) => { toggleSelFromRow(nameOf(j), ev.shiftKey || ev.ctrlKey || ev.metaKey); });
+    return tr;
+  }
+  function toggleSelFromRow(name, add) { if (add) toggleSel(name, true); else { selNames = new Set([name]); focusName = name; applySel(); drawFocus(); schedulePush(true); } }
+
+  // ---------- selected columns ----------
+  function drawSelBox() {
+    if (!selBox) return;
+    const t = T(); const names = [...selNames].filter((n) => idx.has(n)); const sc = last;
+    if (!names.length) { selBox.replaceChildren(h('div', { class: 'sl-muted', text: 'No columns selected. Click a point on the volcano or FDR plot (Shift adds), drag a box or lasso, or click a row of the PValues table.' })); return; }
+    const rows = names.slice().sort((a, b) => (t.rank[idx.get(a)] ?? 1e9) - (t.rank[idx.get(b)] ?? 1e9));
+    const tab = K.table({ columns: [{ key: 'column', label: 'Column', align: 'text' }, { key: 'effect', label: effectShort(sc), align: 'num', fmt: (v) => sg(v, 4) }, { key: 'p', label: 'p-Value', align: 'p' }, { key: 'fdr_p', label: 'FDR PValue', align: 'p' }],
+      rows: rows.slice(0, 200).map((n) => { const j = idx.get(n); return { column: n, effect: t.effect[j], p: t.p[j], fdr_p: t.fdr_p[j] }; }) });
+    selBox.replaceChildren(h('div', { class: 'rs-scroll', style: { maxHeight: '200px' } }, tab), ...(rows.length > 200 ? [h('div', { class: 'sl-muted', text: `first 200 of ${rows.length} shown` })] : []));
+  }
+  function fitText() {
+    const nm = [...selNames]; const lead = nm.slice(0, 40).join(', ') + (nm.length > 40 ? `, and ${nm.length - 40} more` : '');
+    return `Y by X for the ${plural(nm.length, 'column')} I selected in Response Screening (${lead}): each as Y against X = ${last.x}${last.paired_by ? ` (paired by ${last.paired_by})` : ''}, on dataset ${last.dataset || spec.dataset}${spec.filter ? ' with the same Data Filter' : ''}. Please run fit_y_by_x for them.`;
+  }
+  function selectedNode() {
+    selBox = h('div'); selCount = null;
+    const wrap = K.chat && K.chat.button ? K.chat.button(() => (selNames.size ? fitText() : 'No columns are selected in Response Screening.'), () => pushSpec(), () => numbers(), 'Fit selected in Y by X') : h('span');
+    fitBtnWrap = wrap;
+    const clear = h('button', { class: 'sl-btn', type: 'button', text: 'Clear Selection' }); clear.addEventListener('click', () => setSel([]));
+    const node = K.node('Selected Columns', [h('div', { class: 'rs-selbtns' }, wrap, clear), selBox]);
+    return node;
+  }
+
+  // ---------- dot plot for the focused column (data-i = the row's position in the table, shared with the Rows panel) ----------
+  let focusHolder = null;
+  const DW = 420, DH = 300, DM = { l: 56, r: 14, t: 14, b: 54 };
+  const jitter = (i) => (((Math.imul(i + 1, 2654435761) >>> 0) % 1000) / 1000 - 0.5);
+  function focusPlot() {
+    const sc = last, j = focusName != null ? idx.get(focusName) : undefined; if (j == null) return h('div', { class: 'sl-muted', text: 'Click a column to see its values.' });
+    const t = T(); const di = sc.detail ? sc.detail.columns.indexOf(focusName) : -1; const vals = di >= 0 ? sc.detail.values[di] : null;
+    const cont = sc.x_type === 'continuous'; const k = cont ? 0 : sc.levels.length;
+    const W = cont ? DW : Math.max(DW, 46 * k + DM.l + DM.r), svg = S.create(W, DH, 'rs-plot'); svg.style.width = W + 'px'; svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const plotRect = [DM.l, DM.t, W - DM.r, DH - DM.b];
+    let ylo = Infinity, yhi = -Infinity; const grow = (v) => { if (isNum(v)) { if (v < ylo) ylo = v; if (v > yhi) yhi = v; } };
+    if (vals) vals.forEach(grow); else if (!cont) for (let i = 0; i < k; i++) { const m = t.group_mean[i]?.[j], s = t.group_sd[i]?.[j]; grow(m); if (isNum(s)) { grow(m - s); grow(m + s); } }
+    if (!(yhi >= ylo)) { ylo = 0; yhi = 1; }
+    const sy = S.linear(S.pad([ylo, yhi], 0.06), [DH - DM.b, DM.t]);
+    svg.append(S.el('rect', { class: 'rs-frame', x: DM.l, y: DM.t, width: W - DM.l - DM.r, height: DH - DM.t - DM.b }));
+    const pts = [];
+    if (!cont) {
+      const sx = (g) => DM.l + ((g + 0.5) / k) * (W - DM.l - DM.r); const half = (W - DM.l - DM.r) / k * 0.36;
+      for (let g = 0; g < k; g++) {
+        const x = sx(g); S.text(svg, x, DH - DM.b + 14, String(sc.levels[g]).slice(0, 14), { 'text-anchor': 'middle' });
+        S.text(svg, x, DH - DM.b + 27, `n=${t.group_n[g][j]}`, { 'text-anchor': 'middle', class: 'rs-thr-label' });
+        const m = t.group_mean[g][j], s = t.group_sd[g][j];
+        if (isNum(m)) { svg.append(S.el('line', { class: 'rs-mean', x1: x - half, x2: x + half, y1: sy(m), y2: sy(m) })); if (isNum(s)) svg.append(S.el('line', { class: 'rs-sd', x1: x, x2: x, y1: sy(m - s), y2: sy(m + s) })); }
+      }
+      if (vals) for (let i = 0; i < vals.length; i++) {
+        const gi = sc.row_group[i], v = vals[i]; if (gi == null || !isNum(v)) continue;
+        const cx = sx(gi - 1) + jitter(i) * half * 1.5, cy = sy(v);
+        const c = S.el('circle', { class: 'sl-pt rs-dp', 'data-i': i, cx: cx.toFixed(1), cy: cy.toFixed(1), r: 3 }); c.style.fill = GROUP_COLORS[(gi - 1) % GROUP_COLORS.length]; const ti = S.el('title'); ti.textContent = `row ${i + 1}: ${sg(v, 6)} (${sc.levels[gi - 1]})`; c.append(ti); svg.append(c); pts.push({ i, x: cx, y: cy });
+      }
+    } else {
+      const xs = (vals ? sc.row_x.filter((_, i) => isNum(vals[i]) && isNum(sc.row_x[i])) : sc.row_x.filter(isNum));
+      if (!xs.length) xs.push(0, 1);
+      const sx = S.linear(S.pad([Math.min(...xs), Math.max(...xs)], 0.06), [DM.l, W - DM.r]);
+      if (vals) {
+        let n = 0, mx = 0, my = 0; const pairs = []; for (let i = 0; i < vals.length; i++) if (isNum(vals[i]) && isNum(sc.row_x[i])) { pairs.push([sc.row_x[i], vals[i], i]); mx += sc.row_x[i]; my += vals[i]; n++; }
+        mx /= n; my /= n; let sxy = 0, sxx = 0; for (const [a, b] of pairs) { sxy += (a - mx) * (b - my); sxx += (a - mx) ** 2; }
+        if (sxx > 0) { const b1 = sxy / sxx, b0 = my - b1 * mx, x0 = sx.domain[0], x1 = sx.domain[1]; svg.append(S.el('line', { class: 'rs-mean', x1: sx(x0), x2: sx(x1), y1: sy(b0 + b1 * x0), y2: sy(b0 + b1 * x1) })); }
+        for (const [a, b, i] of pairs) { const cx = sx(a), cy = sy(b); const c = S.el('circle', { class: 'sl-pt rs-dp', 'data-i': i, cx: cx.toFixed(1), cy: cy.toFixed(1), r: 3 }); c.style.fill = '#2f6189'; const ti = S.el('title'); ti.textContent = `row ${i + 1}: ${sc.x} ${sg(a, 5)}, ${sg(b, 6)}`; c.append(ti); svg.append(c); pts.push({ i, x: cx, y: cy }); }
+      }
+      S.axisX(svg, sx, DH - DM.b, { label: sc.x });
+    }
+    S.axisY(svg, sy, DM.l, { label: focusName.length > 26 ? focusName.slice(0, 25) + '…' : focusName });
+    K.select.bind(svg, { points: () => pts, plot: plotRect });
+    const info = [`${focusName}: ${effectShort(sc)} ${sg(t.effect[j])}, ${sc.statistic_label} ${sg(t.statistic[j])}, p ${K.fmt.p(t.p[j])}, FDR p ${K.fmt.p(t.fdr_p[j])}.`];
+    if (!vals) info.push(`The values are kept for the top ${sc.detail ? sc.detail.columns.length : 0} columns by p; for this one the group means and standard deviations are shown. Select it in the table after narrowing with the filter to see its points.`);
+    else if (!cont) info.push('Red bar = group mean, line = ±1 SD. Select points with Box or Lasso to highlight the rows in the Rows panel.');
+    return h('div', null, h('div', { class: 'rs-plot-wrap' }, svg), h('div', { class: 'rs-note', text: info.join(' ') }));
+  }
+  function drawFocus() { if (!focusHolder) return; focusHolder.replaceChildren(focusPlot()); K.select.apply(focusHolder); if (tableBody) tableBody.querySelectorAll('tr').forEach((tr) => tr.classList.toggle('rs-focus', nameOf(+tr.getAttribute('data-c')) === focusName)); }
+  function focusNode() { focusHolder = h('div'); const node = K.node('Values by Group', [focusHolder]); focusHolder.replaceChildren(focusPlot()); return node; }
+
+  // ---------- summary ----------
+  function summaryNode() {
+    const sc = last, c = sc.counts; const rows = [];
+    rows.push(['X', `${sc.x}${sc.levels ? ` (${sc.levels.join(', ')})` : ' (continuous)'}${sc.paired_by ? `, paired by ${sc.paired_by}` : ''}`]);
+    rows.push(['Test', sc.test_label]); rows.push(['Effect', effectLabel(sc) + (sc.effect_kind === 'log2_fold_change' ? ' of the group means' : '')]);
+    rows.push(['Columns tested', `${c.tested} of ${sc.n_columns}`]); rows.push(['Rows used', String(sc.n_rows)]);
+    rows.push([`Significant, raw p < ${sc.alpha}`, String(c.significant_raw)]); rows.push([`Significant, FDR p < ${sc.alpha} (${sc.fdr_method})`, String(c.significant_fdr)]);
+    rows.push([`FDR and effect ≥ ${sc.fc_threshold}`, `${c.significant_both}` + (sc.x_type !== 'continuous' && sc.levels.length === 2 ? ` (${c.up} higher in ${sc.levels[1]}, ${c.down} lower)` : sc.x_type === 'continuous' ? ` (${c.up} positive, ${c.down} negative)` : '')]);
+    const body = [K.kv(rows)];
+    if (sc.note) body.push(h('div', { class: 'rs-note', text: sc.note + '.' }));
+    if (sc.n_unpaired_dropped) body.push(h('div', { class: 'rs-note', text: `${sc.n_unpaired_dropped} rows whose pair id is missing from the other level were left out.` }));
+    if (sc.robust_requested) body.push(h('div', { class: 'rs-note', text: 'Robust Fit is out of scope in this tile; the standard test was used.' }));
+    if (sc.log2_data === false && sc.effect_kind !== 'correlation') body.push(h('div', { class: 'rs-note', text: 'The effect is the log2 of the ratio of the group means (values are treated as not log-transformed); choose "Data are already log2" in the menu for log data.' }));
+    return K.node('Summary', body);
+  }
+
+  // ---------- controls ----------
+  function launchBox() {
+    if (!launchOpen || !last) return null;
+    const sc = last;
+    const panel = K.launch({
+      columns: sc.available || [], roles: [{ key: 'x', label: 'X, Factor' }, { key: 'y', label: 'Y, Responses', multiple: true }, { key: 'pair', label: 'Pair By' }],
+      values: { x: spec.x ? [spec.x] : [], y: Array.isArray(spec.y) ? spec.y : [], pair: spec.paired_by ? [spec.paired_by] : [] },
+      onOk: (v) => { if (!v.x.length) { notice = 'Choose a column for X, Factor.'; draw(false, false); return; } launchOpen = false; notice = ''; selNames = new Set(); rerun({ x: v.x[0], y: v.y.length ? v.y : undefined, paired_by: v.pair[0] || undefined, test: undefined, x_nominal: undefined }, { keepView: false }); },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    });
+    const input = h('input', { type: 'text', value: spec.y_pattern || '', placeholder: '^gene_', 'aria-label': 'Y name pattern' });
+    const apply = h('button', { class: 'sl-btn', type: 'button', text: 'Apply Pattern' });
+    apply.addEventListener('click', () => { launchOpen = false; selNames = new Set(); rerun({ y_pattern: input.value.trim() || undefined }, { keepView: false }); });
+    return h('div', { class: 'rs-launch' }, panel, h('div', { class: 'rs-pattern' }, 'Y columns by name (regular expression):', input, apply));
+  }
+  function bar(sc) {
+    const nY = sc.n_columns;
+    const roles = h('span', null, 'Y, Responses: ', h('b', null, `${nY} column${nY === 1 ? '' : 's'}`), spec.y_pattern ? ` (pattern ${spec.y_pattern})` : '', '  X, Factor: ', h('b', null, sc.x), sc.paired_by ? [' paired by ', h('b', null, sc.paired_by)] : '');
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' }); btn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const line1 = h('div', { class: 'rs-bar' }, roles, btn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const xm = (sc.available || []).find((c) => c.name === sc.x); if (xm && xm.type === 'continuous') line1.append(chk('X as nominal', !!spec.x_nominal, (v) => rerun({ x_nominal: v || undefined, test: undefined })));
+    selCount = h('span', { class: 'rs-selcount' });
+    const reset = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes' }); reset.addEventListener('click', () => { ax = K.axes.state(); ax2 = K.axes.state({ logx: true, logy: true }); delete spec.axes; delete spec.axes2; draw(true, true); });
+    const ask = K.chat && K.chat.button ? K.chat.button(() => `${noteText()} Which of these hits look real, and what should I check next?`, () => pushSpec(), () => numbers()) : null;
+    return [line1, h('div', { class: 'rs-bar' }, selToolbar, selCount, reset, ask)];
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.length}`;
+    if (!fpanel || fpanelKey !== key) { fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key; if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed'); }
+    // The Rows panel lists the data rows (the plots here hold columns): its rows carry data-i with the dot plot's points, and
+    // Keep/Exclude selected becomes a row subset in the Data Filter.
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'rs-side' }, fpanel, rowsPanel);
+  }
+
+  // ---------- render ----------
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu(); plotsRepaint = []; idx = new Map(sc.table.column.map((n, j) => [n, j]));
+    if (focusName == null || !idx.has(focusName)) { const top = sortedIdx('rank', false)[0]; focusName = top != null ? nameOf(top) : null; }
+    selNames = new Set([...selNames].filter((n) => idx.has(n)));
+    const main = K.node('Response Screening', [summaryNode(), K.row(volcanoNode(), fdrNode()), selectedNode(), focusNode(), tableNode()]);
+    withMenu(main, menuItems);
+    root.replaceChildren(...[...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'rs-notice', text: notice })] : []),
+      h('div', { class: 'rs-layout' }, sidePanel(), h('div', { class: 'rs-report' }, main))].filter(Boolean));
+    applySel(); K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Response Screening · ${sc.n_columns} columns by ${sc.x}${rows} · ${sc.counts.significant_fdr} significant by FDR (${sc.fdr_method}, α ${sc.alpha}) · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) { notice = sc.error; if (sc._spec) spec = { ...sc._spec }; if (!last) { root.replaceChildren(h('div', { class: 'rs-notice', text: sc.error })); ctx?.status('Response Screening: ' + sc.error); } else draw(false, false); return; }
+    last = sc; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter and view
+      if (sc._spec) spec = { ...sc._spec };
+      ax = K.axes.state(spec.axes); ax2 = K.axes.state({ logx: true, logy: true, ...(spec.axes2 || {}) });
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear(); selNames = new Set(); focusName = null;
+    } else { K.select.clear(); }
+    shown = 100; notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = {
+    render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    selected: () => [...selNames], select: (names) => setSel(names, names[0]), state: () => ({ sortKey, sortDesc, shown, focus: focusName, selected: [...selNames], spec, shownRows: tableBody ? tableBody.children.length : 0 }),
+    openMenu: () => root.querySelector('.rs-rt')?.click(),
+  };
+  ctx = await K.connect({
+    toolName: 'response_screening',
+    onInput: () => ctx?.status('Running response_screening…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

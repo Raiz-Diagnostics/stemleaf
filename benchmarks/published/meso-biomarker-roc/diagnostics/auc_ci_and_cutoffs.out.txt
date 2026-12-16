@@ -1,0 +1,8 @@
+men mesothelin_nmol_l n_cases=90 n_controls=179 auc=0.89472 se_delong=0.02444 lo_delong=0.84682 hi_delong=0.94263 se_hanley=0.023385 lo_hanley=0.84889 hi_hanley=0.94056 
+men calretinin_ng_ml n_cases=89 n_controls=179 auc=0.9318 se_delong=0.020505 lo_delong=0.89161 hi_delong=0.97199 se_hanley=0.019207 lo_hanley=0.89416 hi_hanley=0.96944 
+men mir103a3p n_cases=90 n_controls=179 auc=0.42691 se_delong=0.036419 lo_delong=0.35553 hi_delong=0.49829 se_hanley=0.036282 lo_hanley=0.3558 hi_hanley=0.49802 
+women mesothelin_nmol_l n_cases=18 n_controls=39 auc=0.94729 se_delong=0.039994 lo_delong=0.86891 hi_delong=1.0257 se_hanley=0.038032 lo_hanley=0.87275 hi_hanley=1.0218 
+women calretinin_ng_ml n_cases=18 n_controls=39 auc=0.82977 se_delong=0.062323 lo_delong=0.70762 hi_delong=0.95192 se_hanley=0.064546 lo_hanley=0.70326 hi_hanley=0.95628 
+women mir103a3p n_cases=18 n_controls=39 auc=0.43732 se_delong=0.077075 lo_delong=0.28626 hi_delong=0.58839 se_hanley=0.080926 lo_hanley=0.27871 hi_hanley=0.59593 
+men controls with mesothelin in [1.30, 1.45]: 1.311075 1.335409 1.365287 1.375573 1.395545 
+men cases with mesothelin in [1.30, 1.45]: 1.314125 1.370394 1.379017 1.394601 

@@ -1,0 +1,76 @@
+{
+  "id": "spleen-ct-correlation",
+  "section": "published",
+  "title": "Pearson correlation of CT spleen diameter with spleen FDG uptake",
+  "citation": {
+    "authors": "Berzaczy D, Haug AR, Raderer M, Kiesewetter B, Berzaczy G, Weber M, Mayerhoefer ME",
+    "title": "Is there a reliable size cut-off for splenic involvement in lymphoma? A [18F]FDG-PET controlled study",
+    "journal": "PLoS One",
+    "year": 2019,
+    "volume_pages": "14(3): e0213551",
+    "doi": "10.1371/journal.pone.0213551",
+    "pmid": "30849131",
+    "pmcid": "PMC6407760",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC6407760"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC6407760), linking http://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Dataset (XLSX), sheet Tabelle1: one row per patient (93) with age, sex, histology code, liver and spleen SUVmean and SUVmax, and SpleenCC (cranio-caudal diameter, mm)",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0213551.s001",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0213551.s001.xlsx",
+    "sha256": "91941e6ad82efc43dedf0d32e42799356b0fadb10fd0318c486c3707e0f10539",
+    "bytes": 40890,
+    "committed": true,
+    "human_data": "Retrospective imaging measurements deposited by the authors; patient numbers 1 to 93, age, sex, histology code; no names or dates"
+  },
+  "analysis": {
+    "method_in_paper": "Pearson correlation coefficients between the splenic diameter and SUVmean / SUVmax; SPSS 22",
+    "tool": "fit_y_by_x (bivariate, linear fit; r = sign(slope) * sqrt(R-square) and the slope t test p-value equals the Pearson test)",
+    "curation_decisions": [
+      "The paper prints one overall r (.320, p = .002) for the diameter and \"the corresponding SUVmean and SUVmax values\", while Fig 2 plots the spleen-to-liver ratio. Primary reading decided before running: SpleenCC with SpleenSUVmean. Readings named in advance and reported but not used for the verdict: SpleenSUVmax, spleen/liver SUVmean ratio, spleen/liver SUVmax ratio.",
+      "All 93 patients; the subgroup correlations by FDG avidity are not analyzed (histology codes are not labeled in the deposit)."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "bf7b618f7318cf19c0c5637017ac389ab722e87a0b09622bcb8815bca5130f6c"
+  },
+  "published_values": [
+    {
+      "key": "r",
+      "run": "SUVmean",
+      "label": "Pearson r, diameter vs SUV (overall)",
+      "printed": ".320",
+      "value": 0.32,
+      "reading_runs": [
+        "reading: SUVmax",
+        "reading: SUVmean ratio",
+        "reading: SUVmax ratio"
+      ],
+      "location": "Results, paragraph before Fig 2",
+      "quote": "Overall, we found a weak ( r = . 320) but statistically significant ( p = .002)"
+    },
+    {
+      "key": "p",
+      "run": "SUVmean",
+      "label": "two-sided p",
+      "printed": ".002",
+      "value": 0.002,
+      "reading_runs": [
+        "reading: SUVmax",
+        "reading: SUVmean ratio",
+        "reading: SUVmax ratio"
+      ],
+      "location": "Results, paragraph before Fig 2",
+      "quote": "Overall, we found a weak ( r = . 320) but statistically significant ( p = .002)"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "Not reproduced under the primary reading (diameter with spleen SUVmean: r = 0.382). The reading named in advance with the spleen-to-liver SUVmean ratio gives r = .320, p = .002, both as printed (the SUVmax ratio gives .319, p .002). Fig 2 of the paper plots the spleen-to-liver ratio, which the primary reading did not follow."
+}

@@ -1,0 +1,214 @@
+{
+  "id": "arl-survival",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 8,
+    "matched": 2,
+    "matched_only_with_stated_convention": 5,
+    "not_matched": 1
+  },
+  "convention": "Tied event times in the Cox model: Stata 16 (the paper's software) uses the Breslow approximation by default. Stemleaf fits Efron by default and, since 2026-11-12, has a ties option (efron or breslow), so under rule 10 the runs \"Cox stage, Breslow ties\" and \"Cox cycles, Breslow ties\" (alt_run) count as the stated convention. The primary runs stay at the default (Efron), so the first-run numbers remain in this file.",
+  "note": "Not reproduced, 7 of 8 values match (2 in the primary runs, 5 only with Breslow ties). Log-rank p for IPI reproduced (0.002). The hazard ratios differ in the second decimal under the default Efron ties (Stemleaf 2.08 (1.19, 3.64) and 0.12 (0.07, 0.21)) and match the printed values with ties set to Breslow: 2.05 (1.17, 3.59) and 0.13 (0.07, 0.23) (the lower limit for cycles, 0.07, matched in both). R coxph with ties = \"breslow\" gives the same numbers (diagnostics/ties.R, ties.out.txt). The aaIPI log-rank p is 0.116 in Stemleaf and in R survdiff against 0.030 printed; no reading named in advance (deaths only: 0.133; censoring at 48 months: 0.116) reproduces it, cause unknown (possibly a different aaIPI classification than the deposited column). That one value keeps the case at \"not reproduced\".",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 2,
+    "published_values": 8,
+    "note": "First run, before the Cox tie option existed (Efron only): 2 of 8 matched (IPI log-rank p and the lower limit for cycles); the four other hazard-ratio values and the interval limits differed in the second decimal, the aaIPI log-rank p did not match."
+  },
+  "values": [
+    {
+      "key": "logrank_p_ipi",
+      "label": "OS log-rank p, IPI low vs high",
+      "printed": "0.002",
+      "location": "Fig 2 legend (right panel) and Abstract",
+      "stemleaf": 0.00228803367210299,
+      "stemleaf_at_printed_precision": 0.002,
+      "match": true,
+      "other_readings": {
+        "reading: deaths only log-rank IPI": {
+          "stemleaf": 0.0287395168700967,
+          "at_printed_precision": 0.029,
+          "match": false
+        },
+        "reading: censored at 48 months log-rank IPI": {
+          "stemleaf": 0.00228803367210299,
+          "at_printed_precision": 0.002,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "logrank_p_aaipi",
+      "label": "OS log-rank p, aaIPI low vs high",
+      "printed": "0.030",
+      "location": "Fig 3 legend (right panel) and Abstract",
+      "stemleaf": 0.116316650150103,
+      "stemleaf_at_printed_precision": 0.116,
+      "match": false,
+      "other_readings": {
+        "reading: deaths only log-rank aaIPI": {
+          "stemleaf": 0.133402806058346,
+          "at_printed_precision": 0.133,
+          "match": false
+        },
+        "reading: censored at 48 months log-rank aaIPI": {
+          "stemleaf": 0.116316650150103,
+          "at_printed_precision": 0.116,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "hr_stage",
+      "label": "OS unadjusted HR, Ann Arbor late vs early",
+      "printed": "2.05",
+      "location": "Table 4, OS unadjusted HR column",
+      "stemleaf": 2.07946913287627,
+      "stemleaf_at_printed_precision": 2.08,
+      "match": false,
+      "alt_run": "Cox stage, Breslow ties",
+      "stemleaf_alt": 2.0523049018248,
+      "stemleaf_alt_at_printed_precision": 2.05,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox stage": {
+          "stemleaf": 2.56658986927579,
+          "at_printed_precision": 2.57,
+          "match": false
+        },
+        "reading: censored at 48 months Cox stage": {
+          "stemleaf": 2.07946913287627,
+          "at_printed_precision": 2.08,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "hr_stage_lo",
+      "label": "lower 95% limit",
+      "printed": "1.17",
+      "location": "Table 4",
+      "stemleaf": 1.18861500933097,
+      "stemleaf_at_printed_precision": 1.19,
+      "match": false,
+      "alt_run": "Cox stage, Breslow ties",
+      "stemleaf_alt": 1.17293939590396,
+      "stemleaf_alt_at_printed_precision": 1.17,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox stage": {
+          "stemleaf": 1.02231262868268,
+          "at_printed_precision": 1.02,
+          "match": false
+        },
+        "reading: censored at 48 months Cox stage": {
+          "stemleaf": 1.18861500933097,
+          "at_printed_precision": 1.19,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "hr_stage_hi",
+      "label": "upper 95% limit",
+      "printed": "3.59",
+      "location": "Table 4",
+      "stemleaf": 3.63800880910892,
+      "stemleaf_at_printed_precision": 3.64,
+      "match": false,
+      "alt_run": "Cox stage, Breslow ties",
+      "stemleaf_alt": 3.59094035443156,
+      "stemleaf_alt_at_printed_precision": 3.59,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox stage": {
+          "stemleaf": 6.44360968675247,
+          "at_printed_precision": 6.44,
+          "match": false
+        },
+        "reading: censored at 48 months Cox stage": {
+          "stemleaf": 3.63800880910892,
+          "at_printed_precision": 3.64,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "hr_cycles",
+      "label": "OS unadjusted HR, 6-8 vs <6 cycles",
+      "printed": "0.13",
+      "location": "Table 3, OS unadjusted HR column",
+      "stemleaf": 0.118288036135813,
+      "stemleaf_at_printed_precision": 0.12,
+      "match": false,
+      "alt_run": "Cox cycles, Breslow ties",
+      "stemleaf_alt": 0.126757042564354,
+      "stemleaf_alt_at_printed_precision": 0.13,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox cycles": {
+          "stemleaf": 0.07649414695679,
+          "at_printed_precision": 0.08,
+          "match": false
+        },
+        "reading: censored at 48 months Cox cycles": {
+          "stemleaf": 0.118288036135813,
+          "at_printed_precision": 0.12,
+          "match": false
+        }
+      }
+    },
+    {
+      "key": "hr_cycles_lo",
+      "label": "lower 95% limit",
+      "printed": "0.07",
+      "location": "Table 3",
+      "stemleaf": 0.0658966325819172,
+      "stemleaf_at_printed_precision": 0.07,
+      "match": true,
+      "alt_run": "Cox cycles, Breslow ties",
+      "stemleaf_alt": 0.0704140206836593,
+      "stemleaf_alt_at_printed_precision": 0.07,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox cycles": {
+          "stemleaf": 0.0280973350153069,
+          "at_printed_precision": 0.03,
+          "match": false
+        },
+        "reading: censored at 48 months Cox cycles": {
+          "stemleaf": 0.0658966325819172,
+          "at_printed_precision": 0.07,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "hr_cycles_hi",
+      "label": "upper 95% limit",
+      "printed": "0.23",
+      "location": "Table 3",
+      "stemleaf": 0.212333452327379,
+      "stemleaf_at_printed_precision": 0.21,
+      "match": false,
+      "alt_run": "Cox cycles, Breslow ties",
+      "stemleaf_alt": 0.228183928195853,
+      "stemleaf_alt_at_printed_precision": 0.23,
+      "match_alt": true,
+      "other_readings": {
+        "reading: deaths only Cox cycles": {
+          "stemleaf": 0.208253007463494,
+          "at_printed_precision": 0.21,
+          "match": false
+        },
+        "reading: censored at 48 months Cox cycles": {
+          "stemleaf": 0.212333452327379,
+          "at_printed_precision": 0.21,
+          "match": false
+        }
+      }
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

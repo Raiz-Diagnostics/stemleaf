@@ -1,0 +1,160 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "men mesothelin",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "status",
+        "positive": "case",
+        "score": "mesothelin_nmol_l",
+        "direction": "higher",
+        "cutoff": 1.379,
+        "filter": [
+          {
+            "column": "sex",
+            "in": [
+              "men"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "n_pos": "curves.0.n_pos",
+        "n_neg": "curves.0.n_neg",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn"
+      }
+    },
+    {
+      "label": "men calretinin",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "status",
+        "positive": "case",
+        "score": "calretinin_ng_ml",
+        "direction": "higher",
+        "cutoff": 0.369,
+        "filter": [
+          {
+            "column": "sex",
+            "in": [
+              "men"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "n_pos": "curves.0.n_pos",
+        "n_neg": "curves.0.n_neg",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn"
+      }
+    },
+    {
+      "label": "men miR-103a-3p",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "status",
+        "positive": "case",
+        "score": "mir103a3p",
+        "direction": "higher",
+        "cutoff": 1782,
+        "filter": [
+          {
+            "column": "sex",
+            "in": [
+              "men"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "n_pos": "curves.0.n_pos",
+        "n_neg": "curves.0.n_neg",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn"
+      }
+    },
+    {
+      "label": "women mesothelin",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "status",
+        "positive": "case",
+        "score": "mesothelin_nmol_l",
+        "direction": "higher",
+        "cutoff": 1.275,
+        "filter": [
+          {
+            "column": "sex",
+            "in": [
+              "women"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "n_pos": "curves.0.n_pos",
+        "n_neg": "curves.0.n_neg",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn"
+      }
+    },
+    {
+      "label": "women calretinin",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "status",
+        "positive": "case",
+        "score": "calretinin_ng_ml",
+        "direction": "higher",
+        "cutoff": 0.726,
+        "filter": [
+          {
+            "column": "sex",
+            "in": [
+              "women"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "n_pos": "curves.0.n_pos",
+        "n_neg": "curves.0.n_neg",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn"
+      }
+    }
+  ]
+}

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench</title>
+<style id="wb-kitcss">
+/*__KIT_CSS__*/
+</style>
+<style>
+/* tile-local */
+body { margin: 0; }
+.wb-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 4px; }
+.wb-top .wb-name { font-weight: 600; }
+.wb-stack { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.wb-card { border: 1px solid #bbb; background: #fff; }
+.wb-head { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: #f0f0f0; border-bottom: 1px solid #d6d6d6; }
+.wb-card.collapsed .wb-head { border-bottom: 0; }
+.wb-head .wb-title { font-weight: 600; flex: 0 0 auto; }
+.wb-head .wb-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #555; }
+.wb-head .wb-grip { cursor: grab; color: #888; user-select: none; padding: 0 2px; }
+.wb-head .sl-btn { padding: 0 6px; min-width: 24px; }
+.wb-card.collapsed .wb-body { display: none; }
+.wb-body { position: relative; }
+.wb-frame { display: block; width: 100%; border: 0; background: #fff; color-scheme: light; }
+.wb-card.max { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; border: 0; }
+.wb-card.max .wb-body { flex: 1 1 auto; min-height: 0; }
+.wb-card.max .wb-frame { height: 100% !important; }
+.wb-card.drop { outline: 2px solid #2f6189; }
+body.wb-dragging .wb-frame { pointer-events: none; }
+.wb-loading { padding: 10px; color: #666; }
+.wb-filter { margin: 4px 0; }
+.wb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; }
+.wb-note { margin: 6px 0; }
+.wb-note ul { margin: 4px 0 0 18px; padding: 0; }
+.wb-note code { user-select: all; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script id="wb-engine">
+/*__ENGINE_JS__*/
+</script>
+<script type="application/json" id="wb-bundle">/*__WB_BUNDLE__*/</script>
+<script id="wb-kit">
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  // The window. It holds the kit, the engine, every tile's template and every tool's source once (from the result's
+  // bundle), keeps the one table, the one selection, the row states and the Data Filter, and assembles each report
+  // as an iframe from srcdoc. The reports compute for themselves; ui/kit-x-link.js is their side of the conversation
+  // (the message protocol is described at the top of that file).
+  const K = window.StemleafKit; const P = window.StemleafPlatforms; const h = K.h;
+  const SA = window.__STEMLEAF_STANDALONE;
+  const root = document.getElementById('root');
+  const MAX_REPORTS = 12, MAX_TABLE = 3 * 1024 * 1024, PART_BYTES = 400000;
+  const SANDBOX = 'allow-scripts allow-same-origin allow-downloads allow-modals allow-popups';
+  const W = { sc: null, data: null, bundle: null, reports: [], nextId: 0, booted: false, ctx: null, queue: [], starting: false, filterState: { items: [] }, reqs: {}, seq: 0, blockedShown: false };
+  const kitText = document.getElementById('wb-kit').textContent;
+  const cssText = document.getElementById('wb-kitcss').textContent;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const ser = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(new RegExp(String.fromCharCode(0x2028), 'g'), '\\u2028').replace(new RegExp(String.fromCharCode(0x2029), 'g'), '\\u2029');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const windowFilter = () => K.filter.toToolArg(W.filterState) || [];
+  // The journal tool's document shell and style sheet (plain/journal.mjs), copied so a window can write the same document with no server.
+  const JR_SHELL = String.raw`
+(function () {
+  var D = JSON.parse(document.getElementById('jr-data').textContent);
+  var PH = /\/\*__(EXT_APPS_BUNDLE|KIT_CSS|KIT_JS)__\*\//g;
+  function ser(o) { return JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); }
+  function resizer(i) {
+    return '<script>(function(){var n=0,last=0;function send(){var h=Math.ceil(document.documentElement.getBoundingClientRect().height);if(Math.abs(h-last)<2||n>60)return;last=h;n++;try{parent.postMessage({stemleafJournalFrame:' + i + ',h:h},"*");}catch(e){}}' +
+      'function go(){send();if(window.ResizeObserver){var r=new ResizeObserver(send);r.observe(document.documentElement);if(document.body)r.observe(document.body);}}' +
+      'if(document.readyState==="complete")go();else addEventListener("load",go);})();<\/script>';
+  }
+  function assemble(f) {
+    var t = D.templates[f.file];
+    var table = f.table ? D.tables[f.table] : null;
+    var sa = 'window.__STEMLEAF_STANDALONE = ' + ser(table ? Object.assign({}, f.payload, { data: table }) : f.payload) + ';' + (table ? '\n' + D.engine + '\n' + (D.tools[f.tool] || '') + '\n' : '');
+    var map = { EXT_APPS_BUNDLE: sa, KIT_CSS: D.css, KIT_JS: D.kit };
+    var html = t.replace(PH, function (m, k) { return map[k]; });
+    var at = html.lastIndexOf('</body>');
+    var add = resizer(f.i);
+    return at < 0 ? html + add : html.slice(0, at) + add + html.slice(at);
+  }
+  var frames = {};
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d.stemleafJournalFrame !== 'number' || typeof d.h !== 'number') return;
+    var fr = frames[d.stemleafJournalFrame];
+    if (!fr || e.source !== fr.contentWindow) return;
+    fr.style.height = Math.max(120, Math.min(d.h + 4, 20000)) + 'px';
+  });
+  var queue = D.frames.slice();
+  function next() {
+    var f = queue.shift();
+    if (!f) return;
+    var slot = document.getElementById('frame-' + f.i);
+    if (!slot) { next(); return; }
+    var fr = document.createElement('iframe');
+    fr.className = 'jr-frame';
+    fr.title = f.title;
+    fr.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads allow-modals allow-popups');
+    fr.style.height = '640px';
+    frames[f.i] = fr;
+    var done = false;
+    function fin() { if (done) return; done = true; next(); }
+    fr.addEventListener('load', fin);
+    setTimeout(fin, 4000);
+    slot.textContent = '';
+    slot.appendChild(fr);
+    try { fr.srcdoc = assemble(f); } catch (err) { slot.textContent = 'This section could not be drawn: ' + (err && err.message); fin(); }
+  }
+  next();
+  var pb = document.getElementById('jr-print');
+  if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) { alert('Printing is blocked here. Use the browser menu.'); } });
+})();
+`;
+  const JR_CSS = String.raw`
+:root { --bg: #fff; --fg: #1c1c1c; --muted: #5d5d5d; --rule: #d6d6d6; --soft: #f5f5f5; --accent: #1a4f8f; --err-bg: #fdeef0; --err-fg: #8a0013; --err-rule: #d0021b; }
+@media (prefers-color-scheme: dark) { :root { --bg: #17181a; --fg: #e8e8e8; --muted: #a0a0a0; --rule: #3a3c40; --soft: #202225; --accent: #7fb2ee; --err-bg: #3a1a1e; --err-fg: #ffb3bc; --err-rule: #d0021b; } }
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+header h1 { margin: 0 0 4px; font-size: 28px; line-height: 1.2; }
+.jr-by { color: var(--muted); margin: 0 0 20px; }
+h2 { font-size: 20px; margin: 0 0 8px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 8px; }
+.jr-prov table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.jr-prov th, .jr-prov td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.jr-prov code { font: 11.5px ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+.jr-note { margin: 8px 0; padding: 6px 10px; background: var(--soft); border-left: 3px solid var(--accent); font-size: 13px; }
+nav ol { margin: 0; padding-left: 22px; }
+nav a { color: var(--accent); text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+.jr-sec { margin-top: 36px; padding-top: 18px; border-top: 2px solid var(--rule); }
+.jr-narr p, .jr-narr ul, .jr-narr ol { margin: 0 0 10px; max-width: 78ch; }
+.jr-narr code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 0 4px; border-radius: 3px; }
+.jr-frame { display: block; width: 100%; border: 1px solid var(--rule); border-radius: 4px; background: #fff; color-scheme: light; }
+.jr-err { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--err-rule); background: var(--err-bg); color: var(--err-fg); font-size: 13px; }
+.jr-foot { margin-top: 40px; color: var(--muted); font-size: 12px; }
+.jr-actions { margin: 0 0 12px; }
+.jr-actions button { font: inherit; font-size: 13px; padding: 3px 10px; cursor: pointer; }
+@media print {
+  .jr-actions { display: none; }
+  .jr-sec { break-before: page; page-break-before: always; border-top: 0; margin-top: 0; padding-top: 0; }
+  .jr-frame { break-inside: avoid; border: 0; }
+  main { max-width: none; padding: 0; }
+}
+`;
+
+  // ---------------------------------------------------------------- messages
+  function post(r, msg) { try { r.frame.contentWindow.postMessage(Object.assign({ wb: 'x' }, msg), '*'); } catch (e) { /* frame gone */ } }
+  function sendAll(msg, except) { for (const r of W.reports) if (r !== except && r.started) post(r, msg); }
+  function initFrame(r) {
+    r.started = true;
+    post(r, { wb: 'init', data: W.data, filter: windowFilter(), selection: [...K.select.get()] });
+  }
+  const byId = (i) => W.reports.find((r) => r.id === i);
+  function ask(r, kind) { // a request to one report; resolves with its reply
+    return new Promise((res, rej) => {
+      const id = ++W.seq; W.reqs[id] = { res, rej };
+      post(r, { wb: kind, id });
+      setTimeout(() => { if (W.reqs[id]) { delete W.reqs[id]; rej(new Error('the report did not answer')); } }, 15000);
+    });
+  }
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || typeof d.wb !== 'string' || typeof d.i !== 'number') return;
+    const r = byId(d.i);
+    if (!r || !r.frame || e.source !== r.frame.contentWindow) return;
+    onFrameMessage(r, d);
+  });
+  let selOrigin = null, quietSel = false;
+  const validRows = (rows) => (Array.isArray(rows) ? rows.filter((x) => Number.isInteger(x) && x >= 0 && x < W.data.nrow) : []);
+  function onFrameMessage(r, d) {
+    switch (d.wb) {
+      case 'hello': r.helloAt = Date.now(); clearTimeout(r.helloTimer); if (!r.started) initFrame(r); break;
+      case 'height': if (typeof d.h === 'number') { r.h = Math.max(120, Math.min(Math.ceil(d.h) + 2, 20000)); if (!r.card.classList.contains('max')) r.frame.style.height = r.h + 'px'; } break;
+      case 'ran': r.rows = d.rows; r.total = d.total; r.spec = d.spec; r.text = d.text; r.ran = true; r.error = null; r.loading && r.loading.remove(); r.loading = null; updateCard(r); pumpDone(r); noteSoon(); break;
+      case 'error': r.error = String(d.message || 'failed'); r.loading && r.loading.remove(); r.loading = null; updateCard(r); pumpDone(r); break;
+      case 'select': selOrigin = r; try { K.select.replace(validRows(d.rows)); } finally { selOrigin = null; } break;
+      case 'rowstates': {
+        try { const res = applyStates(d.args, r); post(r, { wb: 'reply', id: d.id, ok: true, result: res }); }
+        catch (err) { post(r, { wb: 'reply', id: d.id, ok: false, error: String(err && err.message || err) }); }
+        break;
+      }
+      case 'reply': { const q = W.reqs[d.id]; if (q) { delete W.reqs[d.id]; if (d.ok) q.res(d.result); else q.rej(new Error(d.error || 'failed')); } break; }
+    }
+  }
+  K.select.on(() => { if (quietSel) return; sendAll({ wb: 'selection', rows: [...K.select.get()] }, selOrigin); noteSoon(); });
+
+  // ---------------------------------------------------------------- row states: applied once, here, then told to every report
+  function applyStates(args, source) {
+    const a = Object.assign({}, args); delete a.dataset;
+    const res = window.StemleafR.data.updateStates(W.data, a); // throws on a bad request; the table here is the window's one copy
+    if (!W.ctx.standalone && W.ctx.callTool) W.ctx.callTool('row_states', Object.assign({ dataset: W.data.id }, a)).catch(() => status('The server copy of the row states was not updated.'));
+    sendAll({ wb: 'states', states: res.states, subsets: res.subsets }, source);
+    refreshBar(); noteSoon();
+    return res;
+  }
+  function refreshBar() {
+    K.rows.setStates(window.StemleafR.data.rowStatesOf(W.data, null), null);
+    quietSel = true; try { K.select.toggle([], true); } finally { quietSel = false; } // wakes the toolbar's counts
+  }
+  // The window's own ctx for the Rows toolbar: row states here, the export from the one table, everything else from the host.
+  function makeCtx(ctx) {
+    return {
+      toolName: 'workbench', standalone: ctx.standalone, app: ctx.app, status,
+      async callTool(name, args) {
+        const R = window.StemleafR;
+        try {
+          if (name === 'row_states') { const res = applyStates(args, null); return { content: [{ type: 'text', text: 'row states updated in this window' }], structuredContent: { id: W.data.id, ...res } }; }
+          if (name === 'export_table') {
+            const fmt = (args && args.format) || 'both'; const stem = String(W.data.name || 'table').replace(/[^\w.-]+/g, '_').slice(0, 60) || 'table'; const files = [];
+            const views = [...(args && args.views || []), ...W.reports.filter((r) => r.ran).map((r) => ({ tool: r.tool, spec: r.spec || r.args }))];
+            if (fmt !== 'json') files.push({ name: stem + '.csv', type: 'text/csv', text: R.data.exportCsv(W.data) });
+            if (fmt !== 'csv') files.push({ name: stem + '.stemleaf.json', type: 'application/json', text: JSON.stringify(R.data.exportWorkspace(W.data, views)) });
+            return { content: [{ type: 'text', text: 'export built in this window' }], structuredContent: { id: W.data.id, saved_to: null, files: files.map((f) => ({ ...f, bytes: f.text.length, path: null })) } };
+          }
+          return await ctx.callTool(name, args);
+        } catch (e) { return { isError: true, content: [{ type: 'text', text: `${name} failed: ${e && e.message}` }], structuredContent: { error: String(e && e.message) } }; }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- notes for Claude
+  let noteTimer = null;
+  const wbSpec = () => ({ dataset: W.data.id, open: W.reports.map((r) => ({ tool: r.tool, arguments: r.spec ? stripFilter(r.spec) : r.args })), ...(windowFilter().length ? { filter: windowFilter() } : {}) });
+  function stripFilter(s) { const o = Object.assign({}, s); delete o.dataset; delete o.filter; return o; }
+  function noteText() {
+    const c = (window.StemleafR.data.rowStatesOf(W.data, null).counts) || {};
+    const flt = windowFilter();
+    return `Workbench on ${W.data.id} "${W.data.name}": ${W.reports.length} report${W.reports.length === 1 ? '' : 's'} open${W.reports.length ? ' (' + W.reports.map((r, i) => `${i + 1}. ${r.label} ${brief(r.spec ? stripFilter(r.spec) : r.args)}${r.rows != null ? `, ${r.rows} of ${r.total} rows` : ''}`).join('; ') + ')' : ''}. ` +
+      `Window filter: ${flt.length ? JSON.stringify(flt) : 'none'}. ${K.select.size()} row${K.select.size() === 1 ? '' : 's'} selected. Row states: ${c.excluded || 0} excluded, ${c.hidden || 0} hidden, ${c.colored || 0} colored, ${c.labeled || 0} labeled.`;
+  }
+  function noteSoon() {
+    if (!W.booted || !W.data) return;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { try { if (K.chat) K.chat.pushNote(noteText(), wbSpec(), { n_reports: W.reports.length, n_selected: K.select.size() }, true); } catch (e) { /* no host */ } }, 700);
+  }
+
+  // ---------------------------------------------------------------- frames
+  const PH = /\/\*__(EXT_APPS_BUNDLE|KIT_CSS|KIT_JS)__\*\//g; // one pass over the template: inserted text is not rescanned
+  function frameHtml(r) {
+    const t = W.bundle.templates[r.tool];
+    const sa = { tool: r.tool, title: r.label, arguments: Object.assign({}, r.args, { dataset: W.data.id }), served_at: new Date().toISOString(), engine: true };
+    const script = 'window.__STEMLEAF_STANDALONE = ' + ser(sa) + ';\n' + W.bundle.engine + '\n' + W.bundle.tools[r.tool] + '\n';
+    const map = { EXT_APPS_BUNDLE: script, KIT_CSS: cssText, KIT_JS: kitText };
+    const html = t.replace(PH, (m, k) => map[k]);
+    const mark = '<script>window.__STEMLEAF_WB = { i: ' + r.id + ' };<' + '/script>'; // before the kit, which reads it
+    const at = html.indexOf('<head>');
+    return at < 0 ? mark + html : html.slice(0, at + 6) + mark + html.slice(at + 6);
+  }
+  function startFrame(r) {
+    r.loading = h('div', { class: 'wb-loading', text: `Opening ${r.label}…` });
+    r.helloTimer = setTimeout(() => { if (!r.helloAt) frameBlocked(r); }, window.__STEMLEAF_WB_HELLO_MS || 12000);
+    r.startTimer = setTimeout(() => pumpDone(r), 9000);
+    try {
+      const fr = document.createElement('iframe');
+      fr.className = 'wb-frame'; fr.title = r.label; fr.setAttribute('sandbox', SANDBOX); fr.style.height = (r.h || 420) + 'px';
+      r.frame = fr; r.slot.textContent = ''; r.slot.append(fr, r.loading);
+      fr.srcdoc = frameHtml(r);
+    } catch (err) { frameBlocked(r, 'could not be started: ' + (err && err.message)); }
+  }
+  function frameBlocked(r, why) {
+    clearTimeout(r.helloTimer);
+    r.error = why || 'this report did not start: the host may block frames inside this tile';
+    r.loading && r.loading.remove(); r.loading = null; updateCard(r); pumpDone(r); blockedNotice();
+  }
+  // Fallback (a host that blocks nested frames): say so once, with the request that opens each report as its own tile.
+  function blockedNotice() {
+    if (W.blockedShown) return; W.blockedShown = true;
+    const items = W.reports.map((r) => { const req = P.request(r.tool, W.data.id, r.args); const li = h('li', null, h('span', { text: r.label + ': ' }), h('code', { text: req }), ' ');
+      const b = h('button', { class: 'sl-btn', type: 'button', text: W.ctx.standalone ? 'Copy' : 'Ask Claude' });
+      b.onclick = async () => { if (!W.ctx.standalone && K.chat) { const x = await K.chat.ask(req, null, {}); b.textContent = x.ok ? 'Sent' : 'Copy the text'; } else { try { await navigator.clipboard.writeText(req); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Select and copy'; } } };
+      li.append(b); return li; });
+    const box = h('div', { class: 'sl-notice wb-note', role: 'alert' }, h('div', null, h('div', { text: 'This host does not let the Workbench show reports inside it (nested frames are blocked). Ask Claude to open the reports as separate tiles instead:' }), h('ul', null, ...items)));
+    root.prepend(box);
+  }
+  // Reports start one after another: each frame parses the kit and the engine, and several at once would stall a phone.
+  function enqueue(r) { W.queue.push(r); pump(); }
+  function pump() {
+    if (W.starting) return;
+    const r = W.queue.shift(); if (!r) return;
+    if (!byId(r.id)) { pump(); return; }
+    W.starting = r; startFrame(r);
+  }
+  function pumpDone(r) { if (W.starting === r) { clearTimeout(r.startTimer); W.starting = false; pump(); } }
+
+  // ---------------------------------------------------------------- reports
+  const brief = (a) => { const s = JSON.stringify(a || {}); return s.length > 140 ? s.slice(0, 137) + '...' : s; };
+  function updateCard(r) {
+    r.sub.textContent = r.error ? r.error : (r.rows != null ? `${r.rows} of ${r.total} rows` : 'starting…') + '   ' + brief(r.spec ? stripFilter(r.spec) : r.args);
+    r.sub.title = r.sub.textContent;
+    if (r.error && !r.errBox) { r.errBox = h('div', { class: 'sl-notice', role: 'alert', text: r.error }); r.slot.prepend(r.errBox); }
+    else if (!r.error && r.errBox) { r.errBox.remove(); r.errBox = null; }
+  }
+  function reorder() { W.reports.forEach((r, k) => { r.card.style.order = String(k); }); }
+  function move(r, by) { const k = W.reports.indexOf(r), to = k + by; if (to < 0 || to >= W.reports.length) return; W.reports.splice(k, 1); W.reports.splice(to, 0, r); reorder(); noteSoon(); }
+  function setMax(r, on) {
+    for (const o of W.reports) o.card.classList.remove('max');
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (on) r.card.classList.add('max'); else if (r.frame) r.frame.style.height = (r.h || 420) + 'px';
+    r.maxBtn.textContent = on ? '⤡' : '⤢'; r.maxBtn.title = on ? 'Restore (Esc)' : 'Maximize';
+  }
+  function closeReport(r) {
+    const k = W.reports.indexOf(r); if (k < 0) return;
+    if (r.card.classList.contains('max')) setMax(r, false);
+    clearTimeout(r.helloTimer); clearTimeout(r.startTimer);
+    W.reports.splice(k, 1); r.card.remove(); r.frame = null; pumpDone(r); reorder();
+    placeholderUpdate(); noteSoon();
+  }
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = W.reports.find((r) => r.card.classList.contains('max')); if (m) setMax(m, false); } });
+  let dragging = null;
+  function addReport(tool, args, label) {
+    if (!W.bundle.tools[tool]) { status(`${label || tool} cannot run inside the window; open it as its own tile.`); return null; }
+    if (W.reports.length >= MAX_REPORTS) { status(`The window holds at most ${MAX_REPORTS} reports: close one first.`); return null; }
+    const p = P && P.byTool ? P.byTool[tool] : null;
+    const r = { id: W.nextId++, tool, args: clone(args || {}), label: label || (p ? p.label : tool), started: false, ran: false, rows: null, total: null, spec: null, error: null, h: 0 };
+    const btn = (text, title, fn) => { const b = h('button', { class: 'sl-btn', type: 'button', text, title }); b.addEventListener('click', fn); return b; };
+    r.slot = h('div', { class: 'wb-body' });
+    r.sub = h('span', { class: 'wb-sub' });
+    r.maxBtn = btn('⤢', 'Maximize', () => setMax(r, !r.card.classList.contains('max')));
+    const fold = btn('▾', 'Collapse or expand', () => { r.card.classList.toggle('collapsed'); fold.textContent = r.card.classList.contains('collapsed') ? '▸' : '▾'; });
+    const head = h('div', { class: 'wb-head', draggable: 'true' }, h('span', { class: 'wb-grip', title: 'Drag to reorder', text: '⋮⋮' }), fold, h('span', { class: 'wb-title', text: r.label }), r.sub,
+      btn('▲', 'Move up', () => move(r, -1)), btn('▼', 'Move down', () => move(r, 1)), r.maxBtn, btn('×', 'Close this report', () => closeReport(r)));
+    head.addEventListener('dragstart', (e) => { dragging = r; document.body.classList.add('wb-dragging'); try { e.dataTransfer.setData('text/plain', String(r.id)); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* ok */ } });
+    head.addEventListener('dragend', () => { dragging = null; document.body.classList.remove('wb-dragging'); W.reports.forEach((o) => o.card.classList.remove('drop')); });
+    r.card = h('div', { class: 'wb-card' }, head, r.slot);
+    r.card.addEventListener('dragover', (e) => { if (dragging && dragging !== r) { e.preventDefault(); r.card.classList.add('drop'); } });
+    r.card.addEventListener('dragleave', () => r.card.classList.remove('drop'));
+    r.card.addEventListener('drop', (e) => { e.preventDefault(); r.card.classList.remove('drop'); if (dragging && dragging !== r) { const from = W.reports.indexOf(dragging), to = W.reports.indexOf(r); W.reports.splice(from, 1); W.reports.splice(to, 0, dragging); reorder(); noteSoon(); } });
+    W.reports.push(r);
+    stack.append(r.card); reorder(); placeholderUpdate();
+    updateCard(r);
+    enqueue(r);
+    return r;
+  }
+  function placeholderUpdate() { status(`Workbench · ${W.reports.length} report${W.reports.length === 1 ? '' : 's'} · ${W.data.nrow} rows`); }
+
+  // ---------------------------------------------------------------- the table
+  async function loadData(sc, ctx) {
+    if (SA && SA.data) return SA.data;
+    if (SA) throw new Error(SA.data_omitted || 'the table is not embedded in this document');
+    // A table too large for one tool result (hosts cap it; Claude: 1 MB) is read in parts of rows.
+    const per = Math.max(1, Math.floor(PART_BYTES / (Math.max(1, sc.ncol || 1) * 12)));
+    if ((sc.rows || 0) > per) return await loadParts(sc, ctx, per);
+    const r = await ctx.callTool('export_table', { dataset: sc.dataset, format: 'json', save: false });
+    const f = r && r.structuredContent && r.structuredContent.files && r.structuredContent.files.find((x) => x.type === 'application/json');
+    if (!f || !f.text) throw new Error('the table could not be read from the server' + (r && r.content && r.content[0] ? ': ' + r.content[0].text : ''));
+    if (f.text.length > MAX_TABLE) throw new Error(`the table is larger than ${MAX_TABLE / 1024 / 1024} MB; narrow it (subset_table) or open the reports as separate tiles`);
+    const ws = JSON.parse(f.text);
+    const names = ws.columns.map((c) => c.name); const columns = {};
+    names.forEach((n, j) => { columns[n] = ws.rows.map((row) => row[j]); });
+    return { id: sc.dataset, name: ws.name || sc.name, names, columns, meta: ws.columns.map((c) => (c.formula ? { name: c.name, type: c.type, formula: c.formula } : { name: c.name, type: c.type })), nrow: ws.rows.length, states: ws.states, subsets: ws.subsets || {} };
+  }
+  async function loadParts(sc, ctx, per) {
+    let head = null, nrow = null, bytes = 0; const rows = [];
+    for (let start = 0; nrow === null || start < nrow; start += per) {
+      status(nrow ? `Reading the table: ${Math.min(start, nrow)} of ${nrow} rows…` : 'Reading the table…');
+      const r = await ctx.callTool('export_table', { dataset: sc.dataset, rows: { start, count: per } });
+      const p = r && r.structuredContent;
+      if (!p || !p.part || !Array.isArray(p.rows)) throw new Error('the table could not be read from the server' + (r && r.content && r.content[0] ? ': ' + r.content[0].text : ''));
+      if (start === 0) head = p;
+      nrow = p.part.nrow; for (const row of p.rows) rows.push(row);
+      bytes += JSON.stringify(p.rows).length;
+      if (bytes > MAX_TABLE) throw new Error(`the table is larger than ${MAX_TABLE / 1024 / 1024} MB; narrow it (subset_table) or open the reports as separate tiles`);
+      if (!p.rows.length) break;
+    }
+    const names = head.columns.map((c) => c.name); const columns = {};
+    names.forEach((n, j) => { columns[n] = rows.map((row) => row[j]); });
+    return { id: sc.dataset, name: head.name || sc.name, names, columns, meta: head.columns.map((c) => (c.formula ? { name: c.name, type: c.type, formula: c.formula } : { name: c.name, type: c.type })), nrow: rows.length, states: head.states, subsets: head.subsets || {} };
+  }
+  function ensureEngine() {
+    if (window.StemleafR) return;
+    const s = document.createElement('script'); s.textContent = W.bundle.engine; document.head.append(s); // only where the wb-engine script was empty
+    if (!window.StemleafR) throw new Error('the host blocks scripts created in the page');
+  }
+
+  // ---------------------------------------------------------------- Save as journal
+  function downloadText(name, text, type) {
+    const a = h('a', { download: name, href: URL.createObjectURL(new Blob([text], { type })) }); document.body.append(a); a.click(); a.remove();
+  }
+  async function sha256(data) {
+    try { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([data.names, data.names.map((n) => data.columns[n])]))); return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return null; }
+  }
+  /** The open reports as one journal document (the format of the journal tool, built here from the window's own parts). */
+  async function buildJournal(title, author) {
+    const snaps = [];
+    for (const r of W.reports) { let s = null; try { s = r.ran ? await ask(r, 'snapshot') : null; } catch (e) { s = null; } snaps.push(s); }
+    const frames = [], tools = {}, templates = {}, sections = [];
+    W.reports.forEach((r, k) => {
+      const s = snaps[k];
+      if (!s) { sections.push({ heading: r.label, error: `${r.label} had no result to save (${r.error || 'it was not drawn yet'}).` }); return; }
+      const idx = sections.length; sections.push({ heading: r.label, frame: true });
+      tools[r.tool] = W.bundle.tools[r.tool];
+      templates[r.tool + '.html'] = W.bundle.templates[r.tool];
+      frames.push({ i: idx, file: r.tool + '.html', tool: r.tool, title: r.label, payload: { tool: r.tool, title: r.label, arguments: s.spec, served_at: new Date().toISOString(), result: { content: s.content, structuredContent: s.structuredContent } }, table: W.data.id });
+    });
+    const date = new Date().toISOString().slice(0, 10);
+    const hash = await sha256(W.data);
+    const D = { css: cssText, kit: kitText, engine: W.bundle.engine, tools, templates, tables: { [W.data.id]: W.data }, frames };
+    const body = sections.map((s, i) => `<article class="jr-sec" id="sec-${i + 1}"><h2>${esc(s.heading)}</h2>${s.error ? `<div class="jr-err" role="alert">${esc(s.error)}</div>` : ''}${s.frame ? `<div class="jr-slot" id="frame-${i}"><div class="jr-note">Loading ${esc(s.heading)}...</div></div>` : ''}</article>`).join('\n');
+    const ver = (window.__STEMLEAF_STANDALONE && window.__STEMLEAF_STANDALONE.result && window.__STEMLEAF_STANDALONE.result.structuredContent && window.__STEMLEAF_STANDALONE.result.structuredContent._provenance) || {};
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title>
+<style>${JR_CSS}</style>
+</head>
+<body>
+<main>
+<header>
+<h1>${esc(title)}</h1>
+<p class="jr-by">${author ? `${esc(author)} &middot; ` : ''}${esc(date)}</p>
+</header>
+<p class="jr-actions"><button type="button" id="jr-print">Print or save as PDF</button></p>
+<h3>Provenance</h3>
+<div class="jr-prov"><table><thead><tr><th>Table</th><th>Shape</th><th>SHA-256 of the table</th><th>Data in this document</th></tr></thead><tbody><tr><td>${esc(W.data.name)} <span style="color:var(--muted)">(${esc(W.data.id)})</span></td><td>${W.data.nrow} rows, ${W.data.names.length} columns</td><td><code>${esc(hash || 'not computed in this browser')}</code></td><td>live (embedded, with its row states)</td></tr></tbody></table>
+<p class="jr-by" style="margin:6px 0 0">Stemleaf${ver.server ? ' ' + esc(ver.server) : ''}${ver.r ? ', ' + esc(ver.r) : ''}. Saved from a Workbench: each analysis below is a live view of the table, with the row states and Data Filter the window had.</p></div>
+<h3>Contents</h3>
+<nav><ol>${sections.map((s, i) => `<li><a href="#sec-${i + 1}">${esc(s.heading)}</a></li>`).join('')}</ol></nav>
+${body}
+<p class="jr-foot">Saved from a Stemleaf Workbench on ${esc(date)}. Frames recompute in the page.</p>
+</main>
+<script type="application/json" id="jr-data">${ser(D)}<\/script>
+<script>${JR_SHELL}<\/script>
+</body>
+</html>
+`;
+  }
+  function journalDialog() {
+    document.querySelectorAll('.sl-modal').forEach((e) => e.remove());
+    const title = h('input', { type: 'text', maxlength: '200', value: `${W.data.name}: workbench`, style: { width: '100%' } });
+    const msg = h('div', { class: 'sl-muted' });
+    const go = h('button', { class: 'sl-btn primary', type: 'button', text: 'Save' });
+    const cancel = h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' });
+    const overlay = h('div', { class: 'sl-modal' }, h('div', { class: 'sl-modal-box' }, h('div', { class: 'sl-modal-head' }, h('span', { class: 'sl-title', text: 'Save as journal' })),
+      h('div', { class: 'sl-muted', text: 'The open reports become one document with a table of contents and the table behind them.' }), title, h('div', { class: 'sl-launch-actions-row' }, go, cancel, msg)));
+    cancel.onclick = () => overlay.remove();
+    go.onclick = async () => {
+      go.disabled = true; msg.textContent = 'Building…';
+      try {
+        const html = await buildJournal(title.value.trim() || 'Workbench', '');
+        const name = (title.value.trim() || 'workbench').replace(/[^\w.-]+/g, '_').slice(0, 60) + '.html';
+        try { downloadText(name, html, 'text/html'); status(`Journal ${name} saved (${(html.length / 1024 / 1024).toFixed(1)} MB).`); overlay.remove(); }
+        catch (e) { msg.textContent = 'This host blocks downloads. Ask Claude to build the journal: ' + K.standaloneRequest('journal', { sections: W.reports.map((r) => ({ tool: r.tool, arguments: r.args })) }); go.disabled = false; }
+      } catch (e) { msg.textContent = 'Could not build the journal: ' + (e && e.message); go.disabled = false; }
+    };
+    document.body.append(overlay); title.focus(); title.select();
+  }
+
+  // ---------------------------------------------------------------- boot
+  let stack = null, filterHost = null;
+  function renderFilter() {
+    const cols = (W.sc && W.sc._filter_columns) || [];
+    filterHost.replaceChildren(K.filter.panel({ columns: cols, state: W.filterState, onChange: (st) => { W.filterState = st; filterChanged(); } }));
+  }
+  function filterChanged() { sendAll({ wb: 'filter', items: windowFilter() }); noteSoon(); }
+  async function boot(sc, ctx) {
+    if (W.booted) return; W.booted = true;
+    W.sc = sc; W.ctx = ctx; W.bundle = sc.bundle;
+    // A live tile: the tool sources and frame templates are in this document (wb-bundle), not in the result, which a host caps in size.
+    if (!W.bundle || !W.bundle.tools) { try { const own = JSON.parse((document.getElementById('wb-bundle') || {}).textContent || 'null'); if (own && own.tools) W.bundle = own; } catch (e) { /* reported below */ } }
+    // A saved document holds the engine once, in the wb-engine script (lib/ui.mjs drops the copy from the bundle); the frames and the journal need its text.
+    if (W.bundle && !W.bundle.engine) { const eng = (document.getElementById('wb-engine') || {}).textContent; if (eng && eng.trim()) W.bundle = Object.assign({}, W.bundle, { engine: eng }); }
+    root.replaceChildren();
+    try {
+      if (!W.bundle || !W.bundle.tools) throw new Error('this window has no report bundle');
+      W.data = await loadData(sc, ctx);
+      ensureEngine();
+    } catch (e) { root.append(h('div', { class: 'sl-notice', role: 'alert', text: 'The workbench cannot open: ' + (e && e.message) })); status('Workbench: not opened'); return; }
+    // this window's Analyze menu: only what can run in a page, and not another workbench
+    for (let k = P.PLATFORMS.length - 1; k >= 0; k--) if (!W.bundle.tools[P.PLATFORMS[k].tool]) P.PLATFORMS.splice(k, 1);
+    const cols = (sc._filter_columns || []).map((c) => ({ name: c.name, type: c.type, n_levels: c.n_levels }));
+    K.analyze._columns = cols; K.analyze._dataset = W.data.id; K.analyze._nrow = W.data.nrow;
+    K.analyze.send = (c, tool, dataset, args, label) => { const r = addReport(tool, args, label); if (r) { status(`Opening ${r.label}…`); setTimeout(() => r.card.scrollIntoView({ block: 'nearest' }), 50); } };
+    W.filterState = K.filter.fromToolArg(sc._spec && sc._spec.filter);
+    K.rows.setStates(window.StemleafR.data.rowStatesOf(W.data, null), null);
+    const sctx = makeCtx(ctx); W.sctx = sctx;
+    const bars = K.rows.toolbar({ ctx: sctx, dataset: W.data.id, ids: null, rerun: async () => { refreshBar(); }, spec: wbSpec,
+      onSubset: (item) => { W.filterState.items.push(item); renderFilter(); filterChanged(); } });
+    const clear = h('button', { class: 'sl-btn', type: 'button', text: 'Clear selection', title: 'Clear the selection in every report (Esc in a report)' }); clear.onclick = () => K.select.clear();
+    const jr = h('button', { class: 'sl-btn', type: 'button', text: 'Save as journal…', title: 'The open reports as one document' }); jr.onclick = () => journalDialog();
+    filterHost = h('div', { class: 'wb-filter' });
+    stack = h('div', { class: 'wb-stack' });
+    root.append(h('div', { class: 'wb-top' }, K.brand ? K.brand.mark(22, 'Stemleaf') : null, h('span', { class: 'wb-name', text: `Workbench: ${W.data.name} (${W.data.id})` }), h('span', { class: 'sl-muted', text: `${W.data.nrow} rows, ${W.data.names.length} columns` })),
+      bars, h('div', { class: 'wb-bar' }, clear, jr), filterHost, stack);
+    renderFilter();
+    for (const o of sc.open || []) addReport(o.tool, o.arguments, o.label);
+    placeholderUpdate();
+    noteSoon();
+  }
+
+  window.__wb = { W, addReport, closeReport, move, setMax, buildJournal, K, get select() { return K.select; } };
+  const ctx = await K.connect({
+    toolName: 'workbench',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent && !r.structuredContent.error) boot(r.structuredContent, ctx); else status('Error: ' + ((r.structuredContent && r.structuredContent.error) || 'no result')); },
+  });
+  K.chat && K.chat.init(ctx);
+</script>
+</body>
+</html>

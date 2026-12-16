@@ -1,0 +1,84 @@
+{
+  "id": "nist-norris",
+  "min_lre": 12.5,
+  "note": "LRE = -log10(relative error), capped at the printed significant digits",
+  "values": [
+    {
+      "key": "B0_estimate",
+      "certified": "-0.262323073774029",
+      "stemleaf": -0.262323073774117,
+      "lre": 12.5,
+      "digits_printed": 15
+    },
+    {
+      "key": "B0_se",
+      "certified": "0.232818234301152",
+      "stemleaf": 0.232818234301154,
+      "lre": 14.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_estimate",
+      "certified": "1.00211681802045",
+      "stemleaf": 1.00211681802045,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_se",
+      "certified": "0.429796848199937E-03",
+      "stemleaf": 0.00042979684819994,
+      "lre": 14.2,
+      "digits_printed": 15
+    },
+    {
+      "key": "residual_sd",
+      "certified": "0.884796396144373",
+      "stemleaf": 0.884796396144379,
+      "lre": 14.2,
+      "digits_printed": 15
+    },
+    {
+      "key": "rsquare",
+      "certified": "0.999993745883712",
+      "stemleaf": 0.999993745883712,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_model",
+      "certified": "4255954.13232369",
+      "stemleaf": 4255954.13232369,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_model",
+      "certified": "4255954.13232369",
+      "stemleaf": 4255954.13232369,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "f_ratio",
+      "certified": "5436385.54079785",
+      "stemleaf": 5436385.54079776,
+      "lre": 13.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_error",
+      "certified": "26.6173985294224",
+      "stemleaf": 26.6173985294228,
+      "lre": 13.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_error",
+      "certified": "0.782864662630069",
+      "stemleaf": 0.782864662630082,
+      "lre": 13.8,
+      "digits_printed": 15
+    }
+  ]
+}

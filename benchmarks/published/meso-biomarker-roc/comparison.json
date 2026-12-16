@@ -1,0 +1,294 @@
+{
+  "id": "meso-biomarker-roc",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 31,
+    "matched": 11,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 20
+  },
+  "convention": null,
+  "note": "Women: AUC 0.947 and all eight confusion counts reproduced; the CI upper limit is printed 1.024 (a Wald interval not truncated) while Stemleaf caps the DeLong limit at 1, and the lower limit differs by 0.001. Men: AUCs differ by 0.001 in the third decimal in every case; Stemleaf (and a direct computation in R, diagnostics/auc_ci_and_cutoffs.R) gives 0.89472, 0.93180 and 0.42691, so the printed 0.894, 0.931 and 0.426 look truncated, not rounded (women's calretinin 0.82977 is printed 0.829 too). The AUC intervals match neither DeLong nor Hanley-McNeil; the method is not stated beyond Stata 14. The men's confusion counts printed in Table 3 (62/174/5/28 and 70/173/6/19) do not match Stemleaf at the printed cut-offs (65/171/8/25 and 72/171/8/17). Observation made after the run, not part of the verdict: the paper's own sensitivity and specificity columns (72.2% and 95.5%; 80.9% and 95.5%) equal Stemleaf's counts (65/90, 171/179; 72/89, 171/179) and not the printed counts, so the printed counts look inconsistent with the printed percentages.",
+  "values": [
+    {
+      "key": "auc",
+      "label": "AUC, mesothelin, men",
+      "printed": "0.894",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.894723774053383,
+      "stemleaf_at_printed_precision": 0.895,
+      "match": false
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.847",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.84682200727132,
+      "stemleaf_at_printed_precision": 0.847,
+      "match": true
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.941",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.942625540835446,
+      "stemleaf_at_printed_precision": 0.943,
+      "match": false
+    },
+    {
+      "key": "tp",
+      "label": "TP at 1.379 nmol/L",
+      "printed": "62",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 65,
+      "stemleaf_at_printed_precision": 65,
+      "match": false
+    },
+    {
+      "key": "tn",
+      "label": "TN",
+      "printed": "174",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 171,
+      "stemleaf_at_printed_precision": 171,
+      "match": false
+    },
+    {
+      "key": "fp",
+      "label": "FP",
+      "printed": "5",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 8,
+      "stemleaf_at_printed_precision": 8,
+      "match": false
+    },
+    {
+      "key": "fn",
+      "label": "FN",
+      "printed": "28",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 25,
+      "stemleaf_at_printed_precision": 25,
+      "match": false
+    },
+    {
+      "key": "auc",
+      "label": "AUC, calretinin, men",
+      "printed": "0.931",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.931799635929948,
+      "stemleaf_at_printed_precision": 0.932,
+      "match": false
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.889",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.891611108551543,
+      "stemleaf_at_printed_precision": 0.892,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.972",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.971988163308353,
+      "stemleaf_at_printed_precision": 0.972,
+      "match": true
+    },
+    {
+      "key": "tp",
+      "label": "TP at 0.369 ng/ml",
+      "printed": "70",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 72,
+      "stemleaf_at_printed_precision": 72,
+      "match": false
+    },
+    {
+      "key": "tn",
+      "label": "TN",
+      "printed": "173",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 171,
+      "stemleaf_at_printed_precision": 171,
+      "match": false
+    },
+    {
+      "key": "fp",
+      "label": "FP",
+      "printed": "6",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 8,
+      "stemleaf_at_printed_precision": 8,
+      "match": false
+    },
+    {
+      "key": "fn",
+      "label": "FN",
+      "printed": "19",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 17,
+      "stemleaf_at_printed_precision": 17,
+      "match": false
+    },
+    {
+      "key": "auc",
+      "label": "AUC, miR-103a-3p, men",
+      "printed": "0.426",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.426908752327747,
+      "stemleaf_at_printed_precision": 0.427,
+      "match": false
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.355",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.355529680156286,
+      "stemleaf_at_printed_precision": 0.356,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.497",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.498287824499207,
+      "stemleaf_at_printed_precision": 0.498,
+      "match": false
+    },
+    {
+      "key": "auc",
+      "label": "AUC, mesothelin, women",
+      "printed": "0.947",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.947293447293447,
+      "stemleaf_at_printed_precision": 0.947,
+      "match": true
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.870",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.868907064653686,
+      "stemleaf_at_printed_precision": 0.869,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95% (printed above 1)",
+      "printed": "1.024",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": false
+    },
+    {
+      "key": "tp",
+      "label": "TP at 1.275 nmol/L",
+      "printed": "16",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 16,
+      "stemleaf_at_printed_precision": 16,
+      "match": true
+    },
+    {
+      "key": "tn",
+      "label": "TN",
+      "printed": "38",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 38,
+      "stemleaf_at_printed_precision": 38,
+      "match": true
+    },
+    {
+      "key": "fp",
+      "label": "FP",
+      "printed": "1",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": true
+    },
+    {
+      "key": "fn",
+      "label": "FN",
+      "printed": "2",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 2,
+      "stemleaf_at_printed_precision": 2,
+      "match": true
+    },
+    {
+      "key": "auc",
+      "label": "AUC, calretinin, women",
+      "printed": "0.829",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.82977207977208,
+      "stemleaf_at_printed_precision": 0.83,
+      "match": false
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.706",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.707620480903068,
+      "stemleaf_at_printed_precision": 0.708,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.951",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 0.951923678641092,
+      "stemleaf_at_printed_precision": 0.952,
+      "match": false
+    },
+    {
+      "key": "tp",
+      "label": "TP at 0.726 ng/ml",
+      "printed": "11",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 11,
+      "stemleaf_at_printed_precision": 11,
+      "match": true
+    },
+    {
+      "key": "tn",
+      "label": "TN",
+      "printed": "38",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 38,
+      "stemleaf_at_printed_precision": 38,
+      "match": true
+    },
+    {
+      "key": "fp",
+      "label": "FP",
+      "printed": "1",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": true
+    },
+    {
+      "key": "fn",
+      "label": "FN",
+      "printed": "7",
+      "location": "Table 3 (Men / Women sections)",
+      "stemleaf": 7,
+      "stemleaf_at_printed_precision": 7,
+      "match": true
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stability</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.sb .sl-pt) { fill-opacity: .85; }
+:where(.sb .sl-axis line) { stroke: #444; }
+:where(.sb .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.sb .sl-axis-label) { font-size: 12px; }
+:where(.sb .sb-frame) { fill: none; stroke: #b9b9b9; }
+:where(.sb .sb-zero) { stroke: #777; stroke-width: 1; }
+:where(.sb .sb-fit) { fill: none; stroke-width: 2; }
+:where(.sb .sb-bound) { fill: none; stroke-width: 1.4; stroke-dasharray: 6 4; }
+:where(.sb .sb-limit) { stroke: #b3261e; stroke-width: 1.4; stroke-dasharray: 2 3; fill: none; }
+:where(.sb .sb-limit-text) { fill: #8a0013; font-size: 11px; }
+:where(.sb .sb-shelf) { stroke-width: 1.2; stroke-dasharray: 4 3; fill: none; }
+:where(.sb .sb-shelf-pt) { stroke: #fff; stroke-width: 1.2; }
+:where(.sb .sb-band) { fill: rgba(60, 140, 60, .14); stroke: none; }
+:where(.sb .sb-band-edge) { fill: none; stroke: #2f7d2f; stroke-width: 1.2; stroke-dasharray: 6 3; }
+:where(.sb .sb-mean) { fill: none; stroke-width: 1.6; }
+:where(.sb .sb-meanpt) { stroke: #222; stroke-width: 1; }
+.sb-plot { max-width: 100%; height: auto; display: block; }
+.sb-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.sb-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.sb-bar .sl-toolbar { margin: 0; }
+.sb-params input[type=number] { width: 74px; font-size: 12px; }
+.sb-seg { display: inline-flex; gap: 0; }
+.sb-seg button { padding: 1px 8px; }
+.sb-seg button.on { background: #cdebfa; font-weight: 600; }
+.sb-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.sb-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.sb-verdict { margin: 4px 0 8px; padding: 5px 9px; border: 1px solid #2f7d2f; background: #eef7ee; font-size: 12.5px; }
+.sb-verdict.warn { border-color: #a86b00; background: #fff6e5; }
+.sb-verdict.info { border-color: #6b7a8a; background: #f1f4f7; }
+.sb-verdict b { font-weight: 600; }
+.sb-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.sb-legend .item { display: inline-flex; gap: 6px; align-items: center; }
+.sb-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #444; }
+.sb-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.sb-side { flex: 0 0 220px; max-width: 280px; }
+.sb-report { flex: 1 1 520px; min-width: 0; }
+.sb-launch { display: none; margin: 4px 0 8px; }
+.sb-launch.open { display: block; }
+.sb-sub { font-weight: 600; margin: 8px 0 2px; font-size: 12px; }
+.sl-table td.sb-ok { color: #1d6b1d; }
+.sl-table td.sb-bad { color: #8a0013; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="sl-report sb">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  const axStates = new Map(); // one interactive axes state per plot
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar();
+  const applySel = () => K.select.apply(root);
+  K.select.on(() => { applySel(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'time', 'y', 'lot', 'lower', 'upper', 'log', 'confidence', 'pool_alpha', 'drift_pct', 'model'];
+  const VIEW_KEYS = ['nobounds'];
+  const COLORS = window.StemleafKit.palette.slice(0, 8);
+  const POOL_COLOR = '#222222';
+  const MODELS = [['auto', 'Auto'], ['separate', 'Separate lines'], ['common_slope', 'Common slope'], ['pooled', 'Pooled']];
+  const MODEL_NAME = { separate: 'separate lines per lot', common_slope: 'common slope, separate intercepts', pooled: 'one pooled line' };
+  let lotIdx = new Map();
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const view = (k) => !!(spec.view && spec.view[k]);
+  const lotColor = (name) => COLORS[(lotIdx.get(name) ?? 0) % COLORS.length];
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function setView(k, v) { spec = { ...spec, view: { ...(spec.view || {}), [k]: v } }; draw(true, true); }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false) a[k] = s[k];
+    if (a.model === 'auto') delete a.model;
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, time: spec.time, y: spec.y };
+    for (const k of ['lot', 'lower', 'upper', 'confidence', 'pool_alpha', 'drift_pct']) if (spec[k] != null) s[k] = spec[k];
+    if (spec.model && spec.model !== 'auto') s.model = spec.model;
+    if (spec.log) s.log = true;
+    const v = {}; for (const k of VIEW_KEYS) if (view(k)) v[k] = true; if (Object.keys(v).length) s.view = v;
+    const a = {}; for (const [k, st] of axStates) { const t = st.toSpec(); if (t) { for (const q of ['x', 'y']) if (t[q]) t[q] = t[q].map((n) => +n.toPrecision(7)); a[k] = t; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const usedLines = (sc) => sc.models[sc.model_used].lines;
+  function numbersFor(sc) {
+    const n = { n: sc.n, n_lots: sc.n_lots };
+    if (sc.shelf_time != null) n.shelf_time = sc.shelf_time;
+    const g = sc.lots.find((l) => !l.message); if (g) n.slope = g.slope;
+    if (sc.poolability) n.slopes_prob_f = sc.poolability.slopes.prob_f;
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const parts = [`Stability of ${sc.y} against ${sc.time}${sc.lot ? ` by ${sc.lot}` : ''}, ${sc.n} rows in ${sc.n_lots} lot(s), ${MODEL_NAME[sc.model_used]}${sc.log ? ', log scale' : ''}.`];
+    if (sc.poolability) parts.push(`Poolability: slopes Prob > F ${pTxt(sc.poolability.slopes.prob_f)}${sc.poolability.slopes.pooled ? `, intercepts ${pTxt(sc.poolability.intercepts.prob_f)}` : ''}.`);
+    if (sc.shelf_time != null) { const q = usedLines(sc).find((l) => l.lot === sc.limiting); parts.push(`Shelf life ${sg(sc.shelf_time, 4)} (${sc.limiting}${q && q.shelf_extrapolated ? ', extrapolated' : ''}).`); }
+    else if (sc.lower != null || sc.upper != null) parts.push('The bound does not cross the limit within the horizon.');
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling stability on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function numField(label, key, dflt, { min = 0, max, step = 'any', blankOk = false, unit = '' } = {}) {
+    const inp = h('input', { type: 'number', min: String(min), step: String(step), 'aria-label': label });
+    if (max != null) inp.max = String(max);
+    inp.value = spec[key] != null ? String(spec[key]) : (dflt != null ? String(dflt) : '');
+    const apply = () => {
+      const t = inp.value.trim();
+      if (t === '') { if (blankOk) { if (spec[key] != null) rerun({ [key]: undefined }, { keepView: true }); } else inp.value = String(dflt); return; }
+      const v = Number(t); if (!Number.isFinite(v) || v < min || (max != null && v > max)) { inp.value = spec[key] != null ? String(spec[key]) : String(dflt ?? ''); return; }
+      if (v !== (spec[key] ?? dflt)) rerun({ [key]: v }, { keepView: true });
+    };
+    inp.addEventListener('change', apply);
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(); });
+    return h('label', null, label, ' ', inp, unit ? ` ${unit}` : '');
+  }
+  function paramBar(sc) {
+    const cur = spec.model || 'auto';
+    const seg = h('span', { class: 'sb-seg' }, ...MODELS.map(([k, lab]) => {
+      const avail = k === 'auto' || !!sc.models[k];
+      const b = h('button', { class: 'sl-btn' + (cur === k ? ' on' : ''), type: 'button', text: lab, title: avail ? `Shelf life from the ${k === 'auto' ? 'model the poolability tests choose' : MODEL_NAME[k]}` : 'Needs two or more usable lots' });
+      b.disabled = !avail;
+      b.addEventListener('click', () => { if (cur !== k) rerun({ model: k }, { keepView: true }); });
+      return b;
+    }));
+    return h('div', { class: 'sb-bar sb-params' }, numField('Lower limit', 'lower', null, { min: -1e15, blankOk: true }), numField('Upper limit', 'upper', null, { min: -1e15, blankOk: true }),
+      numField('Confidence', 'confidence', 0.95, { min: 0.5001, max: 0.9999, step: 0.01 }), numField('Pooling level', 'pool_alpha', 0.25, { min: 0.0001, max: 0.9999, step: 0.05 }),
+      numField('Allowable drift', 'drift_pct', null, { min: 0.0001, blankOk: true, unit: '%' }), chk('Log scale', spec.log, (v) => rerun({ log: v || undefined }, { keepView: true })),
+      h('span', null, 'Model ', seg));
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', null, 'Time: ', h('b', null, spec.time || ''), ' Y, Measured: ', h('b', null, spec.y || ''), spec.lot ? [' Lot: ', h('b', null, spec.lot)] : null);
+    const line1 = h('div', { class: 'sb-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'sb-bar' }, selToolbar, resetAxes(), chk('Hide confidence bounds', view('nobounds'), (v) => setView('nobounds', v)));
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Which lot limits the shelf life, and is that estimate supported by the observed times or an extrapolation?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2, paramBar(sc)];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'sb-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'time', label: 'Time' }, { key: 'y', label: 'Y, Measured' }, { key: 'lot', label: 'Lot' }], values: { time: spec.time ? [spec.time] : [], y: spec.y ? [spec.y] : [], lot: spec.lot ? [spec.lot] : [] },
+      onOk: (v) => {
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        if (!v.time[0] || !v.y[0] || !cont.has(v.time[0]) || !cont.has(v.y[0]) || v.time[0] === v.y[0]) { notice = 'Choose two different continuous columns: Time and Y, Measured.'; draw(false, false); return; }
+        launchOpen = false; rerun({ time: v.time[0], y: v.y[0], lot: v.lot[0] || undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 560, PH = 340; const M = { l: 62, r: 16, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key) => { if (!axStates.has(key)) axStates.set(key, K.axes.state(spec.axes && spec.axes[key])); return axStates.get(key); };
+  const finite = (a) => a.filter((v) => Number.isFinite(v));
+  function makeScale(ax, axis, values, range) {
+    const all = finite(values); const auto = S.pad([Math.min(...all), Math.max(...all)]);
+    const dom = ax.get(axis, auto);
+    const f = S.linear(dom, range); f.tickList = () => K.axes.ticks(ax, axis, dom); return f;
+  }
+  function xyPlot(cfg) {
+    const ax = axFor(cfg.key); const svg = S.create(PW, PH); svg.setAttribute('class', 'sl-svg sb-plot'); svg.removeAttribute('height');
+    const opts = { plot: PRECT(), state: ax, labels: { x: cfg.xlab, y: cfg.ylab }, points: () => [] };
+    const paint = () => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const sx = makeScale(ax, 'x', cfg.xvals, [M.l, PW - M.r]), sy = makeScale(ax, 'y', cfg.yvals, [PH - M.b, M.t]);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'sb-frame' }));
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: 'sb-clip-' + cfg.key }); cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+      const g = S.el('g', { 'clip-path': `url(#sb-clip-${cfg.key})` }); svg.append(g);
+      cfg.draw(g, sx, sy);
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: cfg.xlab }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: cfg.ylab });
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.points = () => (cfg.points || []).filter((p) => Number.isFinite(p.y)).map((p) => ({ i: p.i, x: sx(p.x), y: sy(p.y) }));
+    };
+    const repaint = () => {
+      paint(); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    paint();
+    if (cfg.points) K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    return svg;
+  }
+  const tipEl = (el, text) => { const t = S.el('title'); t.textContent = text; el.append(t); return el; };
+  function dot(g, cx, cy, i, tip, color) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r: 3, class: 'sl-pt', 'data-i': i }); if (color) c.style.fill = color;
+    g.append(tipEl(c, tip));
+  }
+  const pathOf = (g, xs, ys, sx, sy, cls, color) => {
+    const d = xs.map((x, k) => `${k ? 'L' : 'M'}${sx(x).toFixed(2)},${sy(ys[k]).toFixed(2)}`).join('');
+    const p = S.el('path', { d, class: cls }); if (color) p.style.stroke = color; g.append(p); return p;
+  };
+  function hline(g, sy, v, x0, x1, cls) { if (Number.isFinite(v)) g.append(S.el('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), class: cls })); }
+  const item = (text, color, dashed) => { const sw = h('span', { class: 'sb-swatch' }); sw.style.borderTopColor = color; if (dashed) sw.style.borderTopStyle = 'dashed'; return h('span', { class: 'item' }, sw, text); };
+  const curveColor = (c) => (c.lot === 'All lots' && !lotIdx.has('All lots') ? POOL_COLOR : lotColor(c.lot));
+
+  // ---------- plots ----------
+  function fitPlot(r) {
+    const P = r.points; const neither = r.lower == null && r.upper == null;
+    const showLo = !view('nobounds') && (r.lower != null || neither), showUp = !view('nobounds') && (r.upper != null || neither);
+    const yv = P.y.slice(); for (const v of [r.lower, r.upper]) if (v != null) yv.push(v);
+    for (const c of r.curves) yv.push(...c.fit);
+    const lines = usedLines(r);
+    return xyPlot({ key: 'fit', xlab: r.time, ylab: r.y, xvals: P.time.concat(r.grid), yvals: yv, points: P.time.map((x, k) => ({ i: P.row[k], x, y: P.y[k] })),
+      draw: (g, sx, sy) => {
+        for (const [v, name] of [[r.lower, 'lower'], [r.upper, 'upper']]) if (v != null) {
+          hline(g, sy, v, M.l, PW - M.r, 'sb-limit');
+          const t = S.el('text', { x: PW - M.r - 4, y: sy(v) + (name === 'lower' ? 12 : -4), 'text-anchor': 'end', class: 'sb-limit-text' }); t.textContent = `${name} limit ${sg(v, 5)}`; g.append(t);
+        }
+        r.curves.forEach((c) => {
+          const col = curveColor(c);
+          if (showLo) pathOf(g, r.grid, c.lower_bound, sx, sy, 'sb-bound', col);
+          if (showUp) pathOf(g, r.grid, c.upper_bound, sx, sy, 'sb-bound', col);
+          pathOf(g, r.grid, c.fit, sx, sy, 'sb-fit', col);
+        });
+        lines.forEach((q) => {
+          const col = curveColor({ lot: q.lot });
+          for (const c of [q.lower, q.upper]) if (c && c.status !== 'none' && Number.isFinite(c.time)) {
+            const x = sx(c.time), y = sy(c.limit);
+            const v = S.el('line', { x1: x, x2: x, y1: PH - M.b, y2: y, class: 'sb-shelf' }); v.style.stroke = col; g.append(v);
+            const m = S.el('path', { d: `M${x},${y - 6}L${x + 6},${y}L${x},${y + 6}L${x - 6},${y}Z`, class: 'sb-shelf-pt' }); m.style.fill = col;
+            g.append(tipEl(m, `${q.lot}: shelf life ${sg(c.time, 6)} (${c === q.lower ? 'lower' : 'upper'} limit ${sg(c.limit, 6)})${c.extrapolated ? ', extrapolated' : ''}`));
+          }
+        });
+        P.time.forEach((x, k) => dot(g, sx(x), sy(P.y[k]), P.row[k], `Row ${P.row[k] + 1}: ${P.lot[k]}, ${r.time} ${sg(x, 6)}, ${r.y} ${sg(P.y[k], 6)}`, lotColor(P.lot[k])));
+      } });
+  }
+  function fitLegend(r) {
+    const out = [];
+    const lots = r.lots.filter((l) => !l.message);
+    const model = r.model_used;
+    if (model === 'pooled') out.push(item('Pooled line', POOL_COLOR));
+    else for (const l of lots) out.push(item(l.lot, lotColor(l.lot)));
+    if (!view('nobounds')) out.push(item('One-sided confidence bound', '#666', true));
+    if (r.lower != null || r.upper != null) out.push(item('Acceptance limit', '#b3261e', true), h('span', { class: 'item' }, h('span', { text: '◆' }), 'Shelf life'));
+    return h('div', { class: 'sb-legend' }, ...out);
+  }
+  function pctPlot(r) {
+    const P = r.points; const band = r.drift_pct;
+    const yv = finite(P.change_pct).concat(band != null ? [band, -band] : [], [0]);
+    return xyPlot({ key: 'pct', xlab: r.time, ylab: `Change from time zero (%)`, xvals: P.time, yvals: yv, points: P.time.map((x, k) => ({ i: P.row[k], x, y: P.change_pct[k] })),
+      draw: (g, sx, sy) => {
+        if (band != null) {
+          const x0 = M.l, x1 = PW - M.r;
+          g.append(S.el('rect', { x: x0, y: sy(band), width: x1 - x0, height: Math.max(0, sy(-band) - sy(band)), class: 'sb-band' }));
+          hline(g, sy, band, x0, x1, 'sb-band-edge'); hline(g, sy, -band, x0, x1, 'sb-band-edge');
+        }
+        hline(g, sy, 0, M.l, PW - M.r, 'sb-zero');
+        for (const l of r.lots.filter((q) => !q.message)) {
+          const ch = r.changes.filter((c) => c.lot === l.lot && c.change_pct != null); if (!ch.length) continue;
+          pathOf(g, ch.map((c) => c.time), ch.map((c) => c.change_pct), sx, sy, 'sb-mean', lotColor(l.lot));
+          ch.forEach((c) => { const m = S.el('circle', { cx: sx(c.time), cy: sy(c.change_pct), r: 4, class: 'sb-meanpt' }); m.style.fill = c.outside ? '#d0021b' : '#fff'; g.append(tipEl(m, `${l.lot}, ${r.time} ${sg(c.time, 6)}: mean ${sg(c.mean, 6)}, ${sg(c.change_pct, 4)}% from time zero${c.outside ? ', outside the drift band' : ''}`)); });
+        }
+        P.time.forEach((x, k) => dot(g, sx(x), sy(P.change_pct[k]), P.row[k], `Row ${P.row[k] + 1}: ${P.lot[k]}, ${r.time} ${sg(x, 6)}, ${sg(P.change_pct[k], 4)}% from time zero`, lotColor(P.lot[k])));
+      } });
+  }
+
+  // ---------- tables ----------
+  const num = (f = (v) => sg(v, 5)) => (v) => (v == null ? '' : f(v));
+  function summaryBlock(r) {
+    const mu = r.models[r.model_used]; const parts = [];
+    let cls = 'sb-verdict info'; let head;
+    if (r.lower == null && r.upper == null) head = [h('b', { text: 'No acceptance limit. ' }), `Enter a lower or upper limit above to get a shelf life. Fitted ${MODEL_NAME[r.model_used]}.`];
+    else if (r.shelf_time == null) { cls = 'sb-verdict warn'; head = [h('b', { text: 'No shelf life within the horizon. ' }), `The one-sided ${sg(100 * r.confidence, 3)}% bound does not reach a limit within four spans of the observed times (${MODEL_NAME[r.model_used]}).`]; }
+    else {
+      const q = mu.lines.find((l) => l.lot === r.limiting); const ex = q && q.shelf_extrapolated;
+      const first = q && q.shelf_time === q.first_time && [q.lower, q.upper].some((c) => c && c.status === 'at_start');
+      cls = 'sb-verdict' + (ex || first ? ' warn' : '');
+      head = [h('b', { text: `Shelf life ${sg(r.shelf_time, 5)} (${r.time}). ` }), `${r.limiting} limits it, ${MODEL_NAME[r.model_used]}; the one-sided ${sg(100 * r.confidence, 3)}% confidence bound for the mean is beyond the ${q && q.shelf_side} limit from there on.`,
+        ex ? ` This is beyond the longest observed time (${sg(q.last_time, 5)}): an extrapolation of the fitted line.` : '', first ? ' The bound is already beyond the limit at the first time.' : ''];
+    }
+    parts.push(h('div', { class: cls }, ...head));
+    if (r.poolability) {
+      const p = r.poolability; const txt = `Poolability at ${sg(p.alpha, 3)}: slopes Prob > F ${pTxt(p.slopes.prob_f)}${p.slopes.pooled ? `, intercepts Prob > F ${pTxt(p.intercepts.prob_f)}` : ''}; the tests point to ${MODEL_NAME[r.decision]}.${r.model_used !== r.decision ? ` Model in use: ${MODEL_NAME[r.model_used]} (chosen).` : ''}`;
+      parts.push(h('div', { class: 'sb-note', text: txt }));
+    }
+    for (const n of r.notes || []) parts.push(h('div', { class: 'sb-note', text: `Note: ${n}.` }));
+    return parts;
+  }
+  function shelfNode(r) {
+    const rows = [];
+    for (const q of usedLines(r)) for (const [side, c] of [['Lower', q.lower], ['Upper', q.upper]]) if (c) rows.push({ line: q.lot, side, limit: c.limit, shelf: c.time, mean: c.mean_time, status: c.status === 'crossed' ? (c.extrapolated ? 'extrapolated' : 'within the data') : c.status === 'at_start' ? 'beyond at the first time' : 'not reached', last: q.last_time, _c: c });
+    if (!rows.length) return K.node('Shelf Life', h('div', { class: 'sb-note', text: 'No acceptance limit is set. Enter a lower or upper limit in the controls above.' }));
+    const t = K.table({ columns: [{ key: 'line', label: r.model_used === 'pooled' ? 'Line' : 'Lot', align: 'text' }, { key: 'side', label: 'Limit', align: 'text' }, { key: 'limit', label: 'Limit value', align: 'num', fmt: num() }, { key: 'shelf', label: `Shelf life (${r.time})`, align: 'num', fmt: num() },
+      { key: 'mean', label: 'Fitted line reaches limit', align: 'num', fmt: num() }, { key: 'last', label: 'Longest observed time', align: 'num', fmt: num() }, { key: 'status', label: 'Basis', align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { const c = rows[k]._c; tr.children[6].classList.add(c.status === 'crossed' && !c.extrapolated ? 'sb-ok' : 'sb-bad'); });
+    return K.node('Shelf Life', [t, h('div', { class: 'sb-note', text: `Shelf life is the first ${r.time} (from the lot's first observed time) at which the one-sided ${sg(100 * r.confidence, 3)}% confidence bound for the mean (fit minus t times the standard error of the mean, for a lower limit; plus for an upper limit) is beyond the limit. The search scans 400 equal steps to four spans past the first time, then bisects. "Fitted line reaches limit" is where the fit itself, without the bound, meets the limit.` })]);
+  }
+  function lotsNode(r) {
+    const lots = r.lots; const lg = r.log;
+    const rows = lots.map((l) => (l.message ? { lot: l.lot, n: l.n, msg: l.message } : { lot: l.lot, n: l.n, times: l.n_times, base: l.baseline, int: l.intercept, slope: l.slope, se: l.slope_se, lo: l.slope_lower, hi: l.slope_upper, t: l.t_ratio, p: l.prob_t, pct: l.slope_pct, rmse: l.rmse, r2: l.r2, df: l.df }));
+    const t = K.table({ columns: [{ key: 'lot', label: 'Lot', align: 'text' }, { key: 'n', label: 'N', align: 'num', fmt: num(fmt.int) }, { key: 'times', label: 'Times', align: 'num', fmt: num(fmt.int) }, { key: 'base', label: 'Baseline', align: 'num', fmt: num() }, { key: 'int', label: lg ? 'Intercept (ln)' : 'Intercept', align: 'num', fmt: num() },
+      { key: 'slope', label: lg ? 'Slope (ln per unit)' : 'Slope', align: 'num', fmt: num() }, { key: 'se', label: 'Std Error', align: 'num', fmt: num() }, { key: 'lo', label: `Lower ${sg(100 * r.confidence, 3)}%`, align: 'num', fmt: num() }, { key: 'hi', label: `Upper ${sg(100 * r.confidence, 3)}%`, align: 'num', fmt: num() },
+      { key: 't', label: 't Ratio', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'p', label: 'Prob > |t|', align: 'p' }, { key: 'pct', label: '% of baseline per unit', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'rmse', label: 'RMSE', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'r2', label: 'R Square', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'df', label: 'DF', align: 'num', fmt: num(fmt.int) },
+      { key: 'msg', label: '', align: 'text' }], rows });
+    return K.node('Regression per Lot', [t, h('div', { class: 'sb-note', text: `Least squares of ${lg ? 'ln ' : ''}${r.y} on ${r.time}, one line per lot (separate fits, whatever model the shelf life uses). The interval on the slope is two-sided at ${sg(100 * r.confidence, 3)}%. ${lg ? 'On the log scale 100 (exp(slope) - 1) is the percent change per unit of time.' : 'The slope as a percent of the lot\'s baseline mean is shown for comparison across lots.'}` })]);
+  }
+  function poolNode(r) {
+    const p = r.poolability;
+    if (!p) return K.node('Poolability of Lots', h('div', { class: 'sb-note', text: r.n_lots < 2 ? 'There is one lot, so there is nothing to pool.' : 'Too few rows to test the poolability of lots.' }));
+    const rows = [{ test: 'Slopes: separate lines against a common slope', ss: p.slopes.ss, df: p.slopes.df, den: `${sg(p.slopes.den_ss, 5)} on ${p.slopes.den_df} DF`, f: p.slopes.f_ratio, p: p.slopes.prob_f, res: p.slopes.pooled ? 'pool slopes' : 'separate slopes' },
+      { test: 'Intercepts: common slope against one line', ss: p.intercepts.ss, df: p.intercepts.df, den: `${sg(p.intercepts.den_ss, 5)} on ${p.intercepts.den_df} DF`, f: p.intercepts.f_ratio, p: p.intercepts.prob_f, res: p.slopes.pooled ? (p.intercepts.pooled ? 'pool intercepts' : 'separate intercepts') : 'not tested (slopes differ)' }];
+    const t = K.table({ columns: [{ key: 'test', label: 'Test', align: 'text' }, { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: num() }, { key: 'df', label: 'DF', align: 'num', fmt: num(fmt.int) }, { key: 'den', label: 'Error SS on DF', align: 'text' }, { key: 'f', label: 'F Ratio', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'p', label: 'Prob > F', align: 'p' }, { key: 'res', label: `At level ${sg(p.alpha, 3)}`, align: 'text' }], rows });
+    return K.node('Poolability of Lots', [t, h('div', { class: 'sb-note', text: `Analysis of covariance, ${p.k} lots, ${p.n} rows. Slopes are tested first against the error of the separate-lines model; if they pool, intercepts are tested against the error of the common-slope model. A test at or above ${sg(p.alpha, 3)} means the term is pooled (a test that fails to reject is not proof of equality). Result: ${MODEL_NAME[r.decision]}.` })]);
+  }
+  function modelsNode(r) {
+    const rows = Object.entries(r.models).map(([k, m]) => ({ name: MODEL_NAME[k] + (k === r.model_used ? ' (in use)' : ''), rmse: m.rmse, df: m.df, shelf: m.shelf_time, who: m.limiting, ex: m.extrapolated == null ? '' : m.extrapolated ? 'yes' : 'no' }));
+    return K.node('Models Compared', [K.table({ columns: [{ key: 'name', label: 'Model', align: 'text' }, { key: 'rmse', label: 'Root MSE', align: 'num', fmt: num((v) => sg(v, 5)) }, { key: 'df', label: 'Error DF', align: 'num', fmt: num(fmt.int) }, { key: 'shelf', label: `Shortest shelf life (${r.time})`, align: 'num', fmt: num() }, { key: 'who', label: 'Limited by', align: 'text' }, { key: 'ex', label: 'Extrapolated', align: 'text' }], rows }),
+      h('div', { class: 'sb-note', text: 'Each model\'s shortest shelf life across its lines, for comparison. Root MSE of the separate-lines row pools the lots\' residual variation.' })]);
+  }
+  function changeNode(r) {
+    const rows = r.changes.map((c) => ({ lot: c.lot, time: c.time, n: c.n, mean: c.mean, pct: c.change_pct, out: c.outside == null ? '' : c.outside ? 'outside' : 'within', _c: c }));
+    const t = K.table({ columns: [{ key: 'lot', label: 'Lot', align: 'text' }, { key: 'time', label: r.time, align: 'num', fmt: num() }, { key: 'n', label: 'N', align: 'num', fmt: num(fmt.int) }, { key: 'mean', label: 'Mean', align: 'num', fmt: num() }, { key: 'pct', label: 'Change from time zero %', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'out', label: r.drift_pct == null ? '' : `Within +/-${sg(r.drift_pct, 3)}%`, align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { if (rows[k]._c.outside === true) tr.children[5].classList.add('sb-bad'); });
+    return K.node('Percent Change from Time Zero', [pctPlot(r), t, h('div', { class: 'sb-note', text: 'Change = 100 (mean - baseline) / |baseline|, where the baseline is the lot\'s mean at its first observed time. Dots are single results; circles are time means, red when outside the allowable drift (set Allowable drift above to draw the band).' })]);
+  }
+
+  // ---------- render ----------
+  function reportNode(sc) {
+    const title = `Stability: ${sc.y} against ${sc.time}${sc.lot ? ` by ${sc.lot}` : ''}`;
+    const kids = [
+      ...summaryBlock(sc),
+      K.node('Measured by Time', [fitPlot(sc), fitLegend(sc)]),
+      shelfNode(sc), lotsNode(sc), poolNode(sc), modelsNode(sc), changeNode(sc),
+    ];
+    return K.node(title, kids);
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'sb-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    lotIdx = new Map(sc.lots.filter((l) => !l.message).map((l, i) => [l.lot, i]));
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'sb-notice', text: notice })] : []),
+      h('div', { class: 'sb-layout' }, sidePanel(), h('div', { class: 'sb-report' }, reportNode(sc))));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Stability · ${sc.n_lots} lot${sc.n_lots === 1 ? '' : 's'}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'sb-notice', text: sc.error })); ctx?.status('Stability: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'stability',
+    onInput: () => ctx?.status('Running stability…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "y",
+        "x": "x",
+        "assumptions": false
+      },
+      "extract": {
+        "B0_estimate": "fit.parameter_estimates.0.estimate",
+        "B0_se": "fit.parameter_estimates.0.std_error",
+        "B1_estimate": "fit.parameter_estimates.1.estimate",
+        "B1_se": "fit.parameter_estimates.1.std_error",
+        "residual_sd": "fit.summary_of_fit.rmse",
+        "rsquare": "fit.summary_of_fit.rsquare",
+        "ss_model": "fit.anova[source=Model].ss",
+        "ms_model": "fit.anova[source=Model].ms",
+        "f_ratio": "fit.anova[source=Model].f_ratio",
+        "ss_error": "fit.anova[source=Error].ss",
+        "ms_error": "fit.anova[source=Error].ms"
+      }
+    }
+  ]
+}

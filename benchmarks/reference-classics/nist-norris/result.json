@@ -1,0 +1,34 @@
+{
+  "id": "nist-norris",
+  "runs": {
+    "primary": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "B0_estimate": -0.262323073774117,
+        "B0_se": 0.232818234301154,
+        "B1_estimate": 1.00211681802045,
+        "B1_se": 0.00042979684819994,
+        "residual_sd": 0.884796396144379,
+        "rsquare": 0.999993745883712,
+        "ss_model": 4255954.13232369,
+        "ms_model": 4255954.13232369,
+        "f_ratio": 5436385.54079776,
+        "ss_error": 26.6173985294228,
+        "ms_error": 0.782864662630082
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 36,
+          "ncol": 2,
+          "rows_used": 36,
+          "sha256": "a189662ea758c86ebf4b8df4bbc146ddfd40ef1d57fa3a25e280dd5b8648923c"
+        }
+      }
+    }
+  }
+}

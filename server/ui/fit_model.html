@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fit Model</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.fm .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.fm .sl-fit) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.fm .sl-fit-ci) { fill: none; stroke: #d0021b; stroke-width: 1; stroke-dasharray: 4 3; }
+:where(.fm .sl-band) { fill: rgba(208, 2, 27, .12); stroke: none; }
+:where(.fm .sl-axis line) { stroke: #444; }
+:where(.fm .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.fm .sl-axis-label) { font-size: 12px; }
+:where(.fm .fm-frame) { fill: none; stroke: #b9b9b9; }
+:where(.fm .fm-mean) { stroke: #3b6fd4; stroke-width: 1.2; stroke-dasharray: 5 3; fill: none; }
+:where(.fm .fm-zero) { stroke: #777; stroke-width: 1; fill: none; }
+:where(.fm .fm-lbl) { font-size: 11px; fill: #222; }
+:where(.fm .fm-cur) { stroke: #d0021b; stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+:where(.fm .fm-curtxt) { fill: #d0021b; font-size: 11px; }
+:where(.fm .fm-lsm) { fill: #2f6189; }
+.fm-plot { max-width: 100%; height: auto; display: block; }
+.fm-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.fm-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.fm-bar .sl-toolbar { margin: 0; }
+.fm-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.fm-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.fm-cap { font-size: 11px; color: #333; margin: 2px 0 4px; }
+.fm-sub { font-weight: 600; }
+.fm-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.fm-side { flex: 0 0 220px; max-width: 280px; }
+.fm-report { flex: 1 1 520px; min-width: 0; }
+.fm-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.fm-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #d0021b; vertical-align: middle; margin-right: 5px; }
+.fm-maxrsq { text-align: right; margin: 2px 0; font-size: 12px; }
+.fm-eq { margin: 2px 0 6px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.fm-levgrid { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.fm-levbox { flex: 0 0 auto; }
+/* effects builder (the launch area) */
+.fm-build { display: none; margin: 4px 0 8px; border: 1px solid #b9b9b9; background: #f4f4f4; padding: 6px; }
+.fm-build.open { display: block; }
+.fm-bgrid { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: stretch; }
+.fm-bcol { flex: 1 1 180px; min-width: 150px; }
+.fm-bcol h4 { margin: 0 0 3px; font-size: 12px; font-weight: 600; }
+.fm-list { border: 1px solid #9a9a9a; background: #fff; height: 168px; overflow: auto; font-size: 12px; }
+.fm-list .sl-col { padding: 1px 4px; cursor: default; display: flex; gap: 5px; align-items: center; }
+.fm-eff { padding: 1px 6px; cursor: default; font-size: 12px; }
+.fm-eff:hover { background: #e4eef8; }
+.fm-eff.selected, .fm-list .sl-col.selected { background: #cdebfa; }
+.fm-btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; align-items: center; font-size: 12px; }
+.fm-roles { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.fm-role { display: flex; gap: 6px; align-items: flex-start; }
+.fm-role .sl-btn { flex: 0 0 74px; }
+.fm-slot { flex: 1; min-height: 20px; border: 1px solid #b9b9b9; background: #fff; padding: 1px 3px; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.fm-pers { font-size: 12px; margin: 2px 0 0; }
+.fm-btns input[type=number] { width: 46px; font: inherit; }
+/* options menus: the kit's .sl-opts button at the right end of the header */
+.fm-has-menu > .sl-node-head { position: relative; }
+.fm-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 210px; font-size: 12px; }
+.fm-menu.fm-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.fm-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.fm-mi:hover { background: #cdebfa; }
+.fm-mi.disabled { color: #999; }
+.fm-mi:hover > .fm-submenu, .fm-mi.open > .fm-submenu { display: block; }
+.fm-ck { width: 14px; text-align: center; flex: none; }
+.fm-arrow { margin-left: auto; padding-left: 18px; }
+.fm-sep { height: 1px; background: #ccc; margin: 3px 0; }
+/* prediction explorer */
+.fm-prof { overflow-x: auto; }
+.fm-pgrid { display: grid; gap: 0; align-items: stretch; }
+.fm-pcell { border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; min-width: 0; }
+.fm-pcell svg { display: block; touch-action: none; cursor: ew-resize; }
+.fm-phead { font-size: 11px; font-weight: 600; text-align: center; padding: 2px 0; background: #ececec; border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-ylab { font-size: 12px; padding: 4px 6px; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: #f7f7f7; border: 1px solid #d3d3d3; margin: -1px 0 0 -1px; }
+.fm-ylab b { font-weight: 600; }
+.fm-ylab .fm-pv { color: #d0021b; font-variant-numeric: tabular-nums; }
+.fm-goals input[type=number] { width: 62px; font: inherit; }
+.fm-goals select { font: inherit; }
+</style>
+</head>
+<body>
+<div class="sl-report fm">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];           // [{name, type}] from the last good result
+  let notice = '';
+  let builderOpen = false;
+  let bd = null;              // effects builder state
+  let axStates = {};          // interactive axes state per plot key
+  let fstate = { items: [] }; // Data Filter state; the server gets K.filter.toToolArg(fstate)
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const prof = { set: {}, panels: [], rows: [], goalsKey: '' };
+  const selToolbar = K.select.toolbar(); // built once: it registers a selection listener
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const SERVER_KEYS = ['dataset', 'y', 'effects', 'weight', 'freq', 'nominal', 'effect_tests', 'effect_details', 'parameter_estimates', 'expanded_estimates', 'prediction_profiler', 'residual_plots', 'leverage_plots', 'vif', 'save_prediction', 'confidence', 'center_polynomials'];
+  const TRUE_KEYS = ['effect_details', 'expanded_estimates', 'vif', 'save_prediction', 'goals_on'];
+  const FALSE_KEYS = ['effect_tests', 'parameter_estimates', 'prediction_profiler', 'residual_plots', 'leverage_plots', 'center_polynomials', 'v_sof', 'v_anova', 'v_lof', 'v_abp', 'v_res', 'v_qq', 'v_rowres', 'v_lev'];
+
+  // ---------- small helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const on = (k, dflt = true) => (spec[k] == null ? dflt : !!spec[k]);
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const arr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  const est6 = (v) => (v == null ? '' : (Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 1e-4) ? sg(v, 6) : fmt.f6(v)));
+  const colType = (n) => (spec.nominal || []).includes(n) ? 'nominal' : columns.find((c) => c.name === n)?.type;
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  const yNames = (s) => arr(s.y);
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '' && !(Array.isArray(s[k]) && !s[k].length && k !== 'effects')) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  // The saved spec has to stay small (the viewer keeps it in a 1024-character hex field), so view-only items go first.
+  function pushSpec() {
+    const s = { dataset: spec.dataset };
+    if (spec.y != null) s.y = spec.y;
+    if (spec.effects) s.effects = spec.effects;
+    for (const k of ['weight', 'freq']) if (spec[k]) s[k] = spec[k];
+    if (spec.nominal && spec.nominal.length) s.nominal = spec.nominal;
+    if (spec.confidence != null && spec.confidence !== 0.95) s.confidence = spec.confidence;
+    for (const k of TRUE_KEYS) if (spec[k]) s[k] = true;
+    for (const k of FALSE_KEYS) if (spec[k] === false) s[k] = false;
+    const view = {};
+    const axes = {}; for (const [k, st] of Object.entries(axStates)) { const a = st.toSpec(); if (a) { for (const q of ['x', 'y']) if (a[q]) a[q] = a[q].map((v) => +v.toPrecision(7)); axes[k] = a; } }
+    if (Object.keys(axes).length) view.axes = axes;
+    if (Object.keys(prof.set).length) { const ps = {}; for (const [k, v] of Object.entries(prof.set)) ps[k] = typeof v === 'number' ? +v.toPrecision(6) : v; view.ps = ps; }
+    if (spec.goals && Object.keys(spec.goals).length) view.goals = spec.goals;
+    if (spec.filter) s.filter = spec.filter; // filter_state is rebuilt from this on load (keeps the hex spec small)
+    const out = { ...s, ...view };
+    for (const k of ['axes', 'goals', 'ps']) { if (K.spec.encode(out).length <= 1000) break; delete out[k]; }
+    return out;
+  }
+  function numbersFor(sc) {
+    const n = { n: sc.n };
+    for (const k of ['rsquare', 'rmse']) if (typeof sc[k] === 'number' && Number.isFinite(sc[k])) n[k] = sc[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const sel = K.select.size(); const parts = [];
+    for (const r of sc.reports) {
+      if (r.kind === 'logistic') {
+        const w = r.whole_model; const sgn = r.effect_tests.filter((e) => e.prob != null && e.prob < 0.05).map((e) => e.term);
+        parts.push(`Fit Model nominal logistic: ${r.y} by ${sc.effects.join(', ')}, n ${r.observations}. Whole Model ChiSquare ${sg(w.chisq, 4)}, Prob>ChiSq ${pTxt(w.prob)}, RSquare (U) ${sg(w.rsquare_u, 4)}. Significant effects: ${sgn.join(', ') || 'none'}.`);
+      } else {
+        const s = r.summary_of_fit; const sgn = r.effect_tests.filter((e) => e.prob_f != null && e.prob_f < 0.05).map((e) => e.term);
+        parts.push(`Fit Model least squares: ${r.y} by ${sc.effects.join(', ')}, n ${r.observations}. RSquare ${sg(s.rsquare, 4)}, RMSE ${sg(s.rmse, 4)}, Prob > F ${pTxt(r.anova[0].prob_f)}. Significant effects: ${sgn.join(', ') || 'none'}.`);
+      }
+    }
+    if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling fit_model on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates = {}; delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+  const flip = (k, dflt = true) => setView(k, !on(k, dflt));
+  const serverFlip = (k, dflt = false) => rerun({ [k]: !on(k, dflt) }, { keepView: true });
+
+  // ---------- options menus ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'fm-menu' + (sub ? ' fm-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'fm-sep' })); continue; }
+      const row = h('div', { class: 'fm-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'fm-ck', text: it.checked ? '✓' : '' }), h('span', { class: 'fm-ml', text: it.label }), it.sub ? h('span', { class: 'fm-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'fm-has-menu');
+    const btn = h('button', { class: 'fm-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+
+  // ---------- tables ----------
+  const anovaCols = (extra) => [
+    { key: 'source', label: 'Source', align: 'text' },
+    { key: 'df', label: 'DF', align: 'num', fmt: fmt.int },
+    { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best },
+    { key: 'ms', label: 'Mean Square', align: 'num', fmt: fmt.best },
+    ...extra,
+  ];
+  // Prob > F is stacked under the F Ratio column: the F value on the first row, the label on the second, the p-value on the third.
+  function stackedTable(rows, pValue) {
+    const data = rows.map((r, i) => ({ ...r, fshow: i === 0 ? fmt.f4(r.f_ratio) : i === 1 ? 'Prob > F' : fmt.p(pValue) }));
+    const t = K.table({ columns: anovaCols([{ key: 'fshow', label: 'F Ratio', align: 'num', fmt: (v) => v ?? '' }]), rows: data });
+    const trs = t.querySelectorAll('tbody tr');
+    trs[1]?.lastElementChild?.classList.add('fm-sub');
+    if (pValue != null && pValue < 0.05) trs[2]?.lastElementChild?.classList.add('sig');
+    return t;
+  }
+  const sofRows = (s) => [['RSquare', fmt.best(s.rsquare)], ['RSquare Adj', fmt.best(s.rsquare_adj)], ['Root Mean Square Error', fmt.best(s.rmse)], ['Mean of Response', fmt.best(s.mean_response)], ['Observations (or Sum Wgts)', fmt.int(s.observations)]];
+  const note = (t) => h('div', { class: 'fm-note', text: t });
+
+  // ---------- plot scaffolding ----------
+  const axFor = (key) => { if (!axStates[key]) axStates[key] = K.axes.state(spec.axes && spec.axes[key]); return axStates[key]; };
+  const arrMin = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; }, arrMax = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; }; // loops, not Math.min(...a): a spread over a row-sized array overflows the stack near 100,000 rows
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = arrMin(p), hi = arrMax(p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.2, hi * 1.2]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function makeScale(ax, axis, values, range, extra = []) {
+    const all = values.concat(extra); let log = ax.isLog(axis);
+    const lo = arrMin(all), hi = arrMax(all);
+    const auto = log ? autoLog(all) : S.pad([lo, hi > lo ? hi : lo + 1]);
+    const dom = ax.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  const sized = (svg) => { svg.setAttribute('class', 'sl-svg fm-plot'); svg.removeAttribute('height'); return svg; };
+  // One svg per plot; repaint redraws its contents in place (a pan drag keeps pointer capture on the element).
+  function interactivePlot(key, W, H, M, paint) {
+    const ax = axFor(key);
+    const svg = sized(S.create(W, H));
+    const opts = { plot: [M.l, M.t, W - M.r, H - M.b], state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts, ax); K.select.apply(root);
+      const a = ax.toSpec(); const cur = { ...(spec.axes || {}) }; if (a) cur[key] = a; else delete cur[key];
+      spec = { ...spec, axes: Object.keys(cur).length ? cur : undefined }; if (!spec.axes) delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.values(axStates).some((s) => s.toSpec());
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts, ax);
+    return svg;
+  }
+  const clipTo = (svg, id, M, W, H) => { const defs = S.el('defs'); const cp = S.el('clipPath', { id }); cp.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b })); defs.append(cp); svg.append(defs); };
+  function dot(g, cx, cy, i, tip, color) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r: 2.8, class: 'sl-pt', 'data-i': i }); if (color) c.style.fill = color;
+    const t = S.el('title'); t.textContent = tip; c.append(t); g.append(c);
+  }
+  let clipId = 0;
+  // A scatter with interactive axes. spec = { x, y, xlabel, ylabel, rows, lines: [{x, y, cls, color}], band: {x, lo, hi}, hline, tip }
+  function scatterPlot(key, W, H, d) {
+    const M = { l: 58, r: 14, t: 10, b: 42 };
+    const id = `fm-clip-${++clipId}`;
+    const svg = interactivePlot(key, W, H, M, (svg, opts, ax) => {
+      svg.replaceChildren();
+      const sx = makeScale(ax, 'x', d.x, [M.l, W - M.r], d.extraX || []);
+      const sy = makeScale(ax, 'y', d.y, [H - M.b, M.t], d.extraY || []);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'fm-frame' }));
+      clipTo(svg, id, M, W, H);
+      const g = S.el('g', { 'clip-path': `url(#${id})` }); svg.append(g);
+      if (d.band) { const b = S.band(g, d.band.x, d.band.lo, d.band.hi, sx, sy, 'sl-band'); for (const k of ['lo', 'hi']) S.path(g, d.band.x, d.band[k], sx, sy, 'sl-fit-ci'); void b; }
+      for (const hl of d.hlines || []) { const yy = sy(hl.v); g.append(S.el('line', { x1: M.l, x2: W - M.r, y1: yy, y2: yy, class: hl.cls })); }
+      for (const ln of d.lines || []) S.path(g, ln.x, ln.y, sx, sy, ln.cls || 'sl-fit');
+      d.x.forEach((x, i) => dot(g, sx(x), sy(d.y[i]), d.rows[i], d.tip(i), d.color ? d.color(i) : null));
+      S.axisX(svg, sx, H - M.b, { ticks: sx.tickList(), label: d.xlabel }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: d.ylabel });
+      opts.x = { scale: sx, strip: [M.l, H - M.b, W - M.r, H] }; opts.y = { scale: sy, strip: [0, M.t, M.l, H - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: d.xlabel, y: d.ylabel }; opts.points = () => d.x.map((x, i) => ({ i: d.rows[i], x: sx(x), y: sy(d.y[i]) }));
+    });
+    return svg;
+  }
+  // A small static scatter (leverage plots): selectable, no axis interaction.
+  function staticPlot(W, H, d) {
+    const M = { l: 52, r: 10, t: 8, b: 38 }; const svg = sized(S.create(W, H));
+    const sx = S.linear(S.pad([arrMin(d.band ? d.x.concat(d.band.x) : d.x), arrMax(d.band ? d.x.concat(d.band.x) : d.x)]), [M.l, W - M.r]);
+    const ys = d.y.concat(d.band ? d.band.lo.concat(d.band.hi) : []); const sy = S.linear(S.pad([arrMin(ys), arrMax(ys)]), [H - M.b, M.t]);
+    const id = `fm-clip-${++clipId}`;
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'fm-frame' })); clipTo(svg, id, M, W, H);
+    const g = S.el('g', { 'clip-path': `url(#${id})` }); svg.append(g);
+    if (d.band) { S.band(g, d.band.x, d.band.lo, d.band.hi, sx, sy, 'sl-band'); for (const k of ['lo', 'hi']) S.path(g, d.band.x, d.band[k], sx, sy, 'sl-fit-ci'); }
+    for (const hl of d.hlines || []) { const yy = sy(hl.v); g.append(S.el('line', { x1: M.l, x2: W - M.r, y1: yy, y2: yy, class: hl.cls })); }
+    for (const ln of d.lines || []) S.path(g, ln.x, ln.y, sx, sy, ln.cls || 'sl-fit');
+    d.x.forEach((x, i) => dot(g, sx(x), sy(d.y[i]), d.rows[i], d.tip(i)));
+    S.axisX(svg, sx, H - M.b, { label: d.xlabel }); S.axisY(svg, sy, M.l, { label: d.ylabel });
+    K.select.bind(svg, { points: () => d.x.map((x, i) => ({ i: d.rows[i], x: sx(x), y: sy(d.y[i]) })), plot: [M.l, M.t, W - M.r, H - M.b] });
+    return svg;
+  }
+
+  // ---------- Standard Least Squares report ----------
+  function paramTable(rep) {
+    const expanded = on('expanded_estimates', false) && rep.expanded_estimates;
+    const rows = expanded ? rep.expanded_estimates : rep.parameter_estimates;
+    const hasVif = !expanded && rep.parameter_estimates.some((p) => p.vif != null);
+    const colsT = [
+      { key: 'term', label: 'Term', align: 'text' },
+      { key: 'estimate', label: 'Estimate', align: 'num', fmt: (v, r) => (r.biased ? '0 [Biased]' : est6(v)) },
+      { key: 'std_error', label: 'Std Error', align: 'num', fmt: (v) => est6(v) },
+      { key: 't_ratio', label: 't Ratio', align: 'num', fmt: fmt.f2 },
+      { key: 'prob_t', label: 'Prob>|t|', align: 'p' },
+    ];
+    if (hasVif) colsT.push({ key: 'vif', label: 'VIF', align: 'num', fmt: (v) => (v == null ? '.' : fmt.f4(v)) });
+    return K.table({ columns: colsT, rows });
+  }
+  function effectTable(rep) {
+    const lost = rep.effect_tests.some((e) => e.lost_dfs > 0);
+    const colsT = [{ key: 'term', label: 'Source', align: 'text' }, { key: 'nparm', label: 'Nparm', align: 'num', fmt: fmt.int }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int }];
+    if (lost) colsT.push({ key: 'lost_dfs', label: 'Lost DFs', align: 'num', fmt: fmt.int });
+    colsT.push({ key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best }, { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: fmt.f4 }, { key: 'prob_f', label: 'Prob > F', align: 'p' });
+    return K.table({ columns: colsT, rows: rep.effect_tests });
+  }
+  function abpPlot(rep, yi) {
+    const wc = rep.whole_curve; const rows = rep.rows;
+    return scatterPlot(`abp${yi}`, 440, 310, { x: rep.predicted, y: rep.actual, rows, xlabel: `${rep.y} Predicted`, ylabel: `${rep.y} Actual`,
+      extraX: wc ? [wc.x[0], wc.x[wc.x.length - 1]] : [], extraY: wc ? wc.lower.concat(wc.upper) : [],
+      band: wc ? { x: wc.x, lo: wc.lower, hi: wc.upper } : null, hlines: [{ v: rep.summary_of_fit.mean_response, cls: 'fm-mean' }],
+      lines: wc ? [{ x: wc.x, y: wc.fit, cls: 'sl-fit' }] : [], tip: (i) => `row ${rows[i] + 1}: predicted ${sg(rep.predicted[i], 6)}, actual ${sg(rep.actual[i], 6)}` });
+  }
+  function resPlots(rep, yi) {
+    const out = []; const rows = rep.rows; const s = rep.summary_of_fit;
+    if (on('v_res')) out.push(K.node('Residual by Predicted Plot', scatterPlot(`res${yi}`, 340, 250, { x: rep.predicted, y: rep.residual, rows, xlabel: `${rep.y} Predicted`, ylabel: `${rep.y} Residual`,
+      hlines: [{ v: 0, cls: 'fm-zero' }], tip: (i) => `row ${rows[i] + 1}: predicted ${sg(rep.predicted[i], 6)}, residual ${sg(rep.residual[i], 5)}` })));
+    if (on('v_qq')) {
+      const zs = rep.qq_z; const lo = arrMin(zs), hi = arrMax(zs);
+      out.push(K.node('Residual Normal Quantile Plot', scatterPlot(`qq${yi}`, 340, 250, { x: zs, y: rep.residual, rows, xlabel: 'Normal Quantile', ylabel: `${rep.y} Residual`,
+        lines: [{ x: [lo, hi], y: [lo * s.rmse, hi * s.rmse], cls: 'sl-fit' }], tip: (i) => `row ${rows[i] + 1}: residual ${sg(rep.residual[i], 5)}, normal quantile ${sg(zs[i], 4)}` })));
+    }
+    if (on('v_rowres')) out.push(K.node('Residual by Row Plot', scatterPlot(`row${yi}`, 340, 250, { x: rows.map((r) => r + 1), y: rep.residual, rows, xlabel: 'Row', ylabel: `${rep.y} Residual`,
+      hlines: [{ v: 0, cls: 'fm-zero' }], tip: (i) => `row ${rows[i] + 1}: residual ${sg(rep.residual[i], 5)}` })));
+    return out;
+  }
+  function leveragePlots(rep) {
+    if (!rep.leverage) return null;
+    const boxes = [];
+    rep.leverage.forEach((lv) => {
+      if (!lv.df) return;
+      const c = lv.curve; const rows = rep.rows;
+      const svg = staticPlot(250, 215, { x: lv.x, y: lv.y, rows, xlabel: lv.df === 1 ? `${lv.term} Leverage` : `${lv.term} Leverage`, ylabel: `${rep.y} Leverage Residuals`,
+        band: { x: c.x, lo: c.lower, hi: c.upper }, hlines: [{ v: lv.y_mean, cls: 'fm-mean' }], lines: [{ x: c.x, y: c.fit, cls: 'sl-fit' }],
+        tip: (i) => `row ${rows[i] + 1}: ${lv.term} leverage ${sg(lv.x[i], 5)}, residual ${sg(lv.y[i], 5)}` });
+      boxes.push(h('div', { class: 'fm-levbox' }, h('div', { class: 'fm-cap', text: `${lv.term}   F Ratio ${fmt.f4(lv.f_ratio)}   P ${pTxt(lv.prob_f)}${lv.prob_f != null && lv.prob_f < 0.05 ? '*' : ''}` }), svg));
+    });
+    return K.node('Leverage Plots', [h('div', { class: 'fm-levgrid' }, ...boxes), note('Confidence curves cross the horizontal line when the effect is significant at the chosen level.')]);
+  }
+  // LS means plot: points with plus and minus one standard error. Two or more nominal factors draw one line per level of the second.
+  function lsmPlot(rep, d) {
+    const W = 380, H = 240, M = { l: 54, r: 90, t: 10, b: 46 }; const svg = sized(S.create(W, H));
+    const lsm = d.lsmeans.filter((l) => !l.nonest); if (!lsm.length) return h('div', { class: 'fm-note', text: 'Non-estimable' });
+    const f1 = d.factors[0]; const lv1 = []; const seriesNames = [];
+    for (const l of d.lsmeans) { if (!lv1.includes(l.levels[0])) lv1.push(l.levels[0]); const sname = l.levels.slice(1).join(','); if (!seriesNames.includes(sname)) seriesNames.push(sname); }
+    const ys = lsm.flatMap((l) => [l.lsmean - l.std_error, l.lsmean + l.std_error]).concat([rep.summary_of_fit.mean_response]);
+    const sy = S.linear(S.pad([arrMin(ys), arrMax(ys)], 0.08), [H - M.b, M.t]); const sx = S.linear([0.5, lv1.length + 0.5], [M.l, W - M.r]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b, class: 'fm-frame' }));
+    const my = sy(rep.summary_of_fit.mean_response); svg.append(S.el('line', { x1: M.l, x2: W - M.r, y1: my, y2: my, class: 'fm-mean' }));
+    seriesNames.forEach((sn, si) => {
+      const col = seriesNames.length > 1 ? PALETTE[si % PALETTE.length] : '#2f6189'; const pts = [];
+      for (const l of d.lsmeans) { if (l.levels.slice(1).join(',') !== sn || l.nonest) continue; pts.push([sx(lv1.indexOf(l.levels[0]) + 1), sy(l.lsmean), l]); }
+      if (pts.length > 1) svg.append(S.el('polyline', { points: pts.map((p) => `${p[0]},${p[1]}`).join(' '), fill: 'none', stroke: col, 'stroke-width': 1.4 }));
+      for (const [x, y, l] of pts) {
+        svg.append(S.el('line', { x1: x, x2: x, y1: sy(l.lsmean - l.std_error), y2: sy(l.lsmean + l.std_error), stroke: col, 'stroke-width': 1.2 }));
+        const c = S.el('circle', { cx: x, cy: y, r: 4, fill: col }); const t = S.el('title'); t.textContent = `${l.level}: LS mean ${sg(l.lsmean, 6)}, SE ${sg(l.std_error, 4)}`; c.append(t); svg.append(c);
+      }
+    });
+    const ax = S.el('g', { class: 'sl-axis' }); ax.append(S.el('line', { x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b }));
+    lv1.forEach((l, i) => { const t = S.el('text', { x: sx(i + 1), y: H - M.b + 14, 'text-anchor': 'middle' }); t.textContent = trunc(l, 10); ax.append(t); });
+    const xt = S.el('text', { x: (M.l + W - M.r) / 2, y: H - 6, 'text-anchor': 'middle', class: 'sl-axis-label' }); xt.textContent = f1; ax.append(xt); svg.append(ax);
+    S.axisY(svg, sy, M.l, { label: `${rep.y} LS Means` });
+    if (seriesNames.length > 1) seriesNames.forEach((sn, si) => { const t = S.el('text', { x: W - M.r + 8, y: M.t + 14 + si * 14, class: 'fm-lbl' }); t.style.fill = PALETTE[si % PALETTE.length]; t.style.fontWeight = '600'; t.textContent = trunc(`${d.factors.slice(1).join('*')}=${sn}`, 14); svg.append(t); });
+    return svg;
+  }
+  function detailsNode(rep, conf) {
+    if (!rep.effect_details) return null;
+    const kids = [];
+    for (const d of rep.effect_details) {
+      const inner = [];
+      inner.push(K.node('Least Squares Means Table', K.table({ columns: [{ key: 'level', label: 'Level', align: 'text' },
+        { key: 'lsmean', label: 'Least Sq Mean', align: 'num', fmt: (v, r) => (r.nonest ? 'Non-est' : sg(v, 6)) }, { key: 'std_error', label: 'Std Error', align: 'num', fmt: (v, r) => (r.nonest ? '' : sg(v, 5)) },
+        { key: 'mean', label: 'Mean', align: 'num', fmt: (v) => (v == null ? '' : sg(v, 6)) }, { key: 'n', label: 'Number', align: 'num', fmt: fmt.int }], rows: d.lsmeans })));
+      inner.push(K.node('LS Means Plot', lsmPlot(rep, d)));
+      if (d.tukey) {
+        const t = d.tukey; const cl = Math.round((1 - t.alpha) * 100);
+        const letters = K.table({ columns: [{ key: 'level', label: 'Level', align: 'text' }, { key: 'letters', label: 'Connecting Letters', align: 'text' }, { key: 'lsmean', label: 'Least Sq Mean', align: 'num', fmt: (v) => sg(v, 6) }], rows: t.letters });
+        const diffs = K.table({ columns: [{ key: 'level', label: 'Level', align: 'text' }, { key: 'level2', label: '- Level', align: 'text' }, { key: 'difference', label: 'Difference', align: 'num', fmt: (v) => sg(v, 5) },
+          { key: 'std_err_dif', label: 'Std Err Dif', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'lower_cl', label: 'Lower CL', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'upper_cl', label: 'Upper CL', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'p_value', label: 'p-Value', align: 'p' }], rows: t.pairs });
+        inner.push(K.node('LSMeans Differences Tukey HSD', [note(`Confidence level ${cl}%; q* = ${sg(t.quantile * Math.SQRT2, 5)} (Tukey-Kramer on the LS means).`),
+          K.node('Connecting Letters Report', [letters, note('Levels not connected by the same letter are significantly different.')]), K.node('Ordered Differences Report', diffs)]));
+      } else if (d.factors.length === 1) inner.push(note('Tukey HSD needs every level to be estimable and at least 2 error degrees of freedom.'));
+      kids.push(K.node(d.factors.join('*'), inner));
+    }
+    if (!kids.length) kids.push(note('No effect is made of nominal columns only; LS means need a nominal effect. Continuous effects are in the Parameter Estimates and the leverage plots.'));
+    return K.node('Effect Details', kids);
+  }
+  function formulaText(rep) {
+    const terms = rep.parameter_estimates.filter((p) => !p.biased);
+    const body = terms.map((p, i) => (i === 0 ? sg(p.estimate, 6) : `${p.estimate < 0 ? '-' : '+'} ${sg(Math.abs(p.estimate), 6)}*${p.term === 'Intercept' ? '1' : p.term}`)).join(' ');
+    return rep.kind === 'logistic' ? `Probability(${rep.y} = ${rep.levels[0]}) = 1 / (1 + exp(-(${body})))` : `${rep.y} = ${body}`;
+  }
+  function copyText(text, btn) {
+    const done = (okk) => { const o = btn.textContent; btn.textContent = okk ? 'Copied' : 'Select and copy'; setTimeout(() => { btn.textContent = o; }, 1500); };
+    try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch { done(false); }
+  }
+  function saveNode(sc, rep) {
+    if (!on('save_prediction', false)) return null;
+    const kids = [h('div', { class: 'fm-eq', text: formulaText(rep) }), note('Nominal effects use effect coding: Name[level] is 1 for that level, -1 for the last level and 0 for the others; centered covariates appear as (x-mean).')];
+    const b = h('button', { class: 'sl-btn', type: 'button', text: 'Copy formula' }); b.addEventListener('click', () => copyText(formulaText(rep), b));
+    const bars = [b];
+    if (rep.saved || rep.kind === 'logistic') {
+      const hdr = rep.kind === 'logistic' ? ['Row', `Prob ${rep.y}=${rep.levels[0]}`, 'Predicted'] : ['Row', `Pred Formula ${rep.y}`, `Residual ${rep.y}`];
+      const lines = rep.rows.map((r, i) => (rep.kind === 'logistic' ? [r + 1, rep.prob[i], rep.predicted[i]] : [r + 1, rep.predicted[i], rep.residual[i]]).join('\t'));
+      const b2 = h('button', { class: 'sl-btn', type: 'button', text: 'Copy predictions (tab separated)' }); b2.addEventListener('click', () => copyText([hdr.join('\t'), ...lines].join('\n'), b2)); bars.push(b2);
+    }
+    kids.push(h('div', { class: 'fm-bar' }, ...bars));
+    return K.node('Save Columns: Prediction Formula', kids);
+  }
+  function lsReport(sc, rep, yi) {
+    const kids = [];
+    if (on('v_abp')) { const p = rep.anova[0].prob_f; kids.push(K.node('Actual by Predicted Plot', [interactivePlotWrap(abpPlot(rep, yi)), h('div', { class: 'fm-cap', text: `P ${pTxt(p)}${p != null && p < 0.05 ? '*' : ''}   RSq=${fmt.f4(rep.summary_of_fit.rsquare)}   RMSE=${sg(rep.summary_of_fit.rmse, 5)}` })])); }
+    if (rep.exact_fit && rep.note) kids.push(note(rep.note));
+    if (on('v_sof')) kids.push(K.node('Summary of Fit', K.kv(sofRows(rep.summary_of_fit))));
+    if (on('v_lof') && rep.lack_of_fit) { const rows = rep.lack_of_fit.rows; kids.push(K.node('Lack Of Fit', [stackedTable(rows, rows[0].prob_f), h('div', { class: 'fm-maxrsq' }, h('b', { text: 'Max RSq ' }), fmt.f4(rep.lack_of_fit.max_rsq))], { collapsed: true })); }
+    if (on('v_anova')) kids.push(K.node('Analysis of Variance', stackedTable(rep.anova, rep.anova[0].prob_f)));
+    if (on('parameter_estimates')) {
+      const ex = on('expanded_estimates', false);
+      kids.push(withMenu(K.node(ex ? 'Expanded Estimates' : 'Parameter Estimates', [paramTable(rep), note(ex ? 'Every level of each nominal effect; the last level of an effect is minus the sum of the others.' : "Nominal effects use sum-to-zero coding (the last level is minus the sum of the others); continuous effects in crossed or quadratic terms are centered.")]),
+        () => [mi('Expanded Estimates', ex, () => flip('expanded_estimates', false)), mi('Show VIF', on('vif', false), () => serverFlip('vif'))]));
+    }
+    if (on('effect_tests')) kids.push(K.node('Effect Tests', [effectTable(rep), rep.effect_tests.some((e) => e.lost_dfs > 0) ? note('Lost DFs: columns that are linear combinations of earlier columns carry no information (Biased, estimate 0).') : null]));
+    if (on('leverage_plots') && on('v_lev')) { const n = leveragePlots(rep); if (n) kids.push(n); }
+    const dn = detailsNode(rep, sc.confidence); if (dn) kids.push(dn);
+    if (on('residual_plots')) { const rp = resPlots(rep, yi); if (rp.length) kids.push(K.row(...rp)); }
+    const sn = saveNode(sc, rep); if (sn) kids.push(sn);
+    return withMenu(K.node(`Response ${rep.y}`, kids), () => modelMenu(sc));
+  }
+  const interactivePlotWrap = (svg) => svg;
+
+  // ---------- Nominal Logistic report ----------
+  function logisticReport(sc, rep, yi) {
+    const kids = []; const w = rep.whole_model; const rows = rep.rows;
+    const li = new Map(rep.levels.map((l, j) => [l, j]));
+    if (on('v_abp')) {
+      const rnd = ((seed) => () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(99);
+      const jit = rep.actual.map(() => (rnd() - 0.5) * 0.7);
+      kids.push(K.node('Fitted Probabilities', [scatterPlot(`lg${yi}`, 440, 300, { x: rep.actual.map((a, i) => li.get(a) + jit[i]), y: rep.prob, rows, xlabel: `${rep.y} (actual level)`, ylabel: `Probability(${rep.y} = ${rep.levels[0]})`,
+        extraX: [-0.5, rep.levels.length - 0.5], extraY: [0, 1], hlines: [{ v: 0.5, cls: 'fm-mean' }], color: (i) => PALETTE[li.get(rep.actual[i]) % PALETTE.length],
+        tip: (i) => `row ${rows[i] + 1}: ${rep.y} = ${rep.actual[i]}, P(${rep.levels[0]}) = ${sg(rep.prob[i], 5)}` }),
+        h('div', { class: 'fm-legend' }, ...rep.levels.map((lv, j) => h('span', null, h('span', { class: 'fm-swatch', style: { borderTopColor: PALETTE[j % PALETTE.length] } }), `${j} = ${lv} (n=${rep.counts[j]})`))),
+        note('The dashed line is probability 0.5, the cutoff for the classification below.')]));
+    }
+    if (on('v_sof')) {
+      const wm = K.table({ columns: [{ key: 'm', label: 'Model', align: 'text' }, { key: 'nll', label: '-LogLikelihood', align: 'num', fmt: fmt.f6 }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int },
+        { key: 'chisq', label: 'ChiSquare', align: 'num', fmt: fmt.f6 }, { key: 'prob', label: 'Prob>ChiSq', align: 'p' }],
+        rows: [{ m: 'Difference', nll: w.neg_loglik_difference, df: w.df, chisq: w.chisq, prob: w.prob }, { m: 'Full', nll: w.neg_loglik_full }, { m: 'Reduced', nll: w.neg_loglik_reduced }] });
+      kids.push(K.node('Whole Model Test', [wm, K.kv([['RSquare (U)', fmt.f4(w.rsquare_u)], ['AICc', fmt.f4(w.aicc)], ['BIC', fmt.f4(w.bic)], ['Observations (or Sum Wgts)', fmt.int(w.observations)]])]));
+    }
+    if (on('parameter_estimates')) kids.push(K.node('Parameter Estimates', [note(`For log odds of ${rep.log_odds}`), K.table({ columns: [{ key: 'term', label: 'Term', align: 'text' },
+      { key: 'estimate', label: 'Estimate', align: 'num', fmt: (v, r) => (r.biased ? '0 [Biased]' : est6(v)) }, { key: 'std_error', label: 'Std Error', align: 'num', fmt: (v) => est6(v) },
+      { key: 'chisq', label: 'ChiSquare', align: 'num', fmt: fmt.f4 }, { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], rows: rep.parameter_estimates })]));
+    if (on('effect_tests')) {
+      const lost = rep.effect_tests.some((e) => e.lost_dfs > 0);
+      kids.push(K.node('Effect Likelihood Ratio Tests', K.table({ columns: [{ key: 'term', label: 'Source', align: 'text' }, { key: 'nparm', label: 'Nparm', align: 'num', fmt: fmt.int }, { key: 'df', label: 'DF', align: 'num', fmt: fmt.int },
+        ...(lost ? [{ key: 'lost_dfs', label: 'Lost DFs', align: 'num', fmt: fmt.int }] : []), { key: 'chisq', label: 'L-R ChiSquare', align: 'num', fmt: fmt.f6 }, { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], rows: rep.effect_tests })));
+    }
+    const c = rep.confusion; const wrong = c[0][1] + c[1][0]; const tot = wrong + c[0][0] + c[1][1];
+    kids.push(K.node('Classification at Probability 0.5', [K.table({ columns: [{ key: 'a', label: `Actual \\ Predicted`, align: 'text' }, { key: 'p0', label: rep.levels[0], align: 'num', fmt: fmt.int }, { key: 'p1', label: rep.levels[1], align: 'num', fmt: fmt.int }],
+      rows: [{ a: rep.levels[0], p0: c[0][0], p1: c[0][1] }, { a: rep.levels[1], p0: c[1][0], p1: c[1][1] }] }), note(`${wrong} of ${sg(tot, 8)} observations misclassified (${fmt.fixed(100 * wrong / tot, 1)}%).`)], { collapsed: true }));
+    const sn = saveNode(sc, rep); if (sn) kids.push(sn);
+    return withMenu(K.node(`Nominal Logistic Fit for ${rep.y}`, kids), () => modelMenu(sc));
+  }
+
+  // ---------- the menu on each Response node ----------
+  function modelMenu(sc) {
+    const ls = sc.personality === 'ls'; const cf = sc.confidence ?? 0.95;
+    const items = [
+      { label: 'Regression Reports', sub: [mi('Summary of Fit', on('v_sof'), () => flip('v_sof')), mi('Analysis of Variance', on('v_anova'), () => flip('v_anova')), mi('Parameter Estimates', on('parameter_estimates'), () => flip('parameter_estimates')),
+        mi('Effect Tests', on('effect_tests'), () => flip('effect_tests')), mi('Effect Details', on('effect_details', false), () => serverFlip('effect_details'), { disabled: !ls }), mi('Lack of Fit', on('v_lof'), () => flip('v_lof'), { disabled: !ls })] },
+      { label: 'Estimates', sub: [mi('Expanded Estimates', on('expanded_estimates', false), () => flip('expanded_estimates', false), { disabled: !ls }), mi('Show VIF', on('vif', false), () => serverFlip('vif'), { disabled: !ls }),
+        mi('Center Polynomials', on('center_polynomials'), () => rerun({ center_polynomials: !on('center_polynomials') }, { keepView: true })), SEP,
+        ...[0.9, 0.95, 0.99].map((q) => mi(`Confidence Level ${q}`, Math.abs(cf - q) < 1e-9, () => rerun({ confidence: q }, { keepView: true })))] },
+      { label: 'Row Diagnostics', sub: [mi(ls ? 'Plot Actual by Predicted' : 'Plot Fitted Probabilities', on('v_abp'), () => flip('v_abp')), mi('Plot Residual by Predicted', on('v_res'), () => flip('v_res'), { disabled: !ls }),
+        mi('Plot Residual Normal Quantile', on('v_qq'), () => flip('v_qq'), { disabled: !ls }), mi('Plot Residual by Row', on('v_rowres'), () => flip('v_rowres'), { disabled: !ls }),
+        mi('Effect Leverage Plots', on('leverage_plots') && on('v_lev'), () => { if (!on('leverage_plots')) rerun({ leverage_plots: true, v_lev: true }, { keepView: true }); else flip('v_lev'); }, { disabled: !ls })] },
+      { label: 'Save Columns', sub: [mi('Prediction Formula and Predictions', on('save_prediction', false), () => serverFlip('save_prediction'))] },
+      { label: 'Factor Exploration', sub: [mi('Prediction Explorer', on('prediction_profiler'), () => flip('prediction_profiler')), mi('Desirability Functions', on('goals_on', false), () => flip('goals_on', false)),
+        mi('Maximize Desirability', false, () => maximizeDesirability()), mi('Reset Factor Settings', false, () => { prof.set = {}; if (spec.ps) { spec = { ...spec }; delete spec.ps; } draw(true, true); })] },
+    ];
+    return items;
+  }
+
+  // ---------- Prediction Explorer ----------
+  const profFactors = (sc) => sc.reports[0].profiler.factors;
+  function initSettings(sc) {
+    const fs = profFactors(sc); const keep = {};
+    for (const f of fs) {
+      let v = prof.set[f.name]; if (v == null && spec.ps) v = spec.ps[f.name];
+      if (f.kind === 'continuous') keep[f.name] = typeof v === 'number' && v >= f.min && v <= f.max ? v : f.mean;
+      else keep[f.name] = Number.isInteger(v) && v >= 1 && v <= f.levels.length ? v : 1;
+    }
+    prof.set = keep;
+  }
+  function evalRep(rep, set) {
+    const cols = rep.columns, est = rep.parameter_estimates, cov = rep.profiler.covb; const p = cols.length;
+    const x = new Array(p);
+    for (let j = 0; j < p; j++) {
+      let v = 1;
+      for (const pt of cols[j].parts) { const s = set[pt.f]; if (pt.kind === 'c') v *= s - pt.center; else v *= s === pt.lev ? 1 : s === pt.nlev ? -1 : 0; }
+      x[j] = v;
+    }
+    let fit = 0; for (let j = 0; j < p; j++) fit += x[j] * (est[j].estimate || 0);
+    let varr = 0; for (let a = 0; a < p; a++) { if (x[a] === 0) continue; let t = 0; const row = cov[a]; for (let b = 0; b < p; b++) t += row[b] * x[b]; varr += x[a] * t; }
+    const se = Math.sqrt(Math.max(varr, 0)); const crit = rep.crit;
+    if (rep.kind === 'logistic') { const lg = (e) => 1 / (1 + Math.exp(-e)); return { fit: lg(fit), lo: lg(fit - crit * se), hi: lg(fit + crit * se), eta: fit, se }; }
+    return { fit, lo: fit - crit * se, hi: fit + crit * se, se };
+  }
+  const goalOf = (rep) => { const g = (spec.goals && spec.goals[rep.y]) || {}; const yr = rep.profiler.y_range; const lo = g.lo ?? yr[0], hi = g.hi ?? yr[1]; return { g: g.g || 'none', lo, hi, t: g.t ?? (lo + hi) / 2, imp: g.imp ?? 1 }; };
+  function dval(gl, y) {
+    const { g, lo, hi, t } = gl; if (g === 'none') return null;
+    if (g === 'max') return y <= lo ? 0 : y >= hi ? 1 : (y - lo) / (hi - lo);
+    if (g === 'min') return y <= lo ? 1 : y >= hi ? 0 : (hi - y) / (hi - lo);
+    return y <= lo || y >= hi ? 0 : y <= t ? (y - lo) / (t - lo) : (hi - y) / (hi - t);
+  }
+  function overallD(sc, set) {
+    let sw = 0, lp = 0, any = false;
+    for (const rep of sc.reports) { const gl = goalOf(rep); if (gl.g === 'none') continue; any = true; const d = dval(gl, evalRep(rep, set).fit); sw += gl.imp; if (d <= 0) return 0; lp += gl.imp * Math.log(d); }
+    return any ? Math.exp(lp / sw) : null;
+  }
+  const gridOf = (f, n = 41) => (f.kind === 'continuous' ? Array.from({ length: n }, (_, i) => f.min + (f.max - f.min) * i / (n - 1)) : f.levels.map((_, i) => i + 1));
+  function maximizeDesirability() {
+    const sc = last; if (!sc) return;
+    if (!sc.reports.some((r) => goalOf(r).g !== 'none')) { notice = 'Set a goal (Maximize, Minimize or Match Target) for at least one response in Desirability Functions first.'; spec = { ...spec, goals_on: true }; draw(false, false); return; }
+    const fs = profFactors(sc); const grids = fs.map((f) => gridOf(f)); notice = '';
+    const lcg = ((s) => () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; })(7);
+    const starts = [{ ...prof.set }, Object.fromEntries(fs.map((f) => [f.name, f.kind === 'continuous' ? f.mean : 1]))];
+    for (let k = 0; k < 8; k++) starts.push(Object.fromEntries(fs.map((f, i) => [f.name, grids[i][Math.floor(lcg() * grids[i].length)]])));
+    let best = null, bestD = -1;
+    for (const st of starts) {
+      const set = { ...st }; let cur = overallD(sc, set) ?? 0;
+      for (let pass = 0; pass < 30; pass++) {
+        let improved = false;
+        fs.forEach((f, i) => { let bv = set[f.name], bd2 = cur; for (const v of grids[i]) { const s2 = { ...set, [f.name]: v }; const d = overallD(sc, s2) ?? 0; if (d > bd2 + 1e-12) { bd2 = d; bv = v; } } if (bv !== set[f.name]) { set[f.name] = bv; cur = bd2; improved = true; } });
+        if (!improved) break;
+      }
+      if (cur > bestD) { bestD = cur; best = set; }
+    }
+    prof.set = best; draw(true, true);
+  }
+  function profilerNode(sc) {
+    initSettings(sc);
+    const reps = sc.reports; const fs = profFactors(sc); const nF = fs.length;
+    const anyGoal = reps.some((r) => goalOf(r).g !== 'none');
+    const PW = 168, PH = 122, m = { l: 40, r: 8, t: 10, b: 28 };
+    const wrap = h('div', { class: 'fm-prof' });
+    const grid = h('div', { class: 'fm-pgrid', style: { gridTemplateColumns: `128px repeat(${nF}, ${PW}px) ${anyGoal ? '110px' : ''}` } });
+    prof.panels = []; prof.rows = [];
+    grid.append(h('div', { class: 'fm-phead', text: '' }));
+    for (const f of fs) grid.append(h('div', { class: 'fm-phead', text: f.name, title: f.name }));
+    if (anyGoal) grid.append(h('div', { class: 'fm-phead', text: 'Desirability' }));
+    const ylimOf = (rep) => {
+      if (rep.kind === 'logistic') return [0, 1];
+      let lo = rep.profiler.y_range[0], hi = rep.profiler.y_range[1];
+      for (const f of fs) for (const v of gridOf(f, 21)) { const e = evalRep(rep, { ...prof.set, [f.name]: v }); lo = Math.min(lo, e.lo); hi = Math.max(hi, e.hi); }
+      const pad = (hi - lo) * 0.05 || 1; return [lo - pad, hi + pad];
+    };
+    const fmtVal = (f, v) => (f.kind === 'continuous' ? sg(v, 4) : f.levels[v - 1]);
+    const setFrom = (f, svg, ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const px = (ev.clientX - r.left) * vb.width / r.width;
+      if (f.kind === 'continuous') { const t = (px - m.l) / (PW - m.l - m.r); prof.set[f.name] = Math.min(f.max, Math.max(f.min, f.min + t * (f.max - f.min))); }
+      else { const L = f.levels.length; const t = (px - m.l) / (PW - m.l - m.r) * L + 0.5; prof.set[f.name] = Math.min(L, Math.max(1, Math.round(t))); }
+    };
+    function addPanel(cell, paint, f) {
+      const svg = sized(S.create(PW, PH)); svg.style.maxWidth = 'none'; svg.setAttribute('width', PW);
+      cell.append(svg); const entry = { svg, paint, f }; prof.panels.push(entry);
+      let drag = false;
+      svg.addEventListener('pointerdown', (ev) => { drag = true; svg.setPointerCapture(ev.pointerId); setFrom(f, svg, ev); repaintProfiler(false); });
+      svg.addEventListener('pointermove', (ev) => { if (drag) { setFrom(f, svg, ev); repaintProfiler(false); } });
+      const end = () => { if (!drag) return; drag = false; repaintProfiler(true); schedulePush(true); };
+      svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+      paint(svg);
+    }
+    function respPanel(rep, f, row) {
+      return (svg) => {
+        svg.replaceChildren();
+        const sy = S.linear(row.ylim, [PH - m.b, m.t]);
+        svg.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b, class: 'fm-frame' }));
+        const cur = evalRep(rep, prof.set);
+        if (f.kind === 'continuous') {
+          const xs = gridOf(f); const ev = xs.map((v) => evalRep(rep, { ...prof.set, [f.name]: v })); const sx = S.linear([f.min, f.max], [m.l, PW - m.r]);
+          const cid = `fm-pclip-${++clipId}`; const defs = S.el('defs'); const cp = S.el('clipPath', { id: cid }); cp.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b })); defs.append(cp); svg.append(defs);
+          const cg = S.el('g', { 'clip-path': `url(#${cid})` }); svg.append(cg);
+          S.band(cg, xs, ev.map((e) => e.lo), ev.map((e) => e.hi), sx, sy, 'sl-band'); for (const k of ['lo', 'hi']) S.path(cg, xs, ev.map((e) => e[k]), sx, sy, 'sl-fit-ci');
+          S.path(cg, xs, ev.map((e) => e.fit), sx, sy, 'sl-fit');
+          const cx = sx(prof.set[f.name]); svg.append(S.el('line', { x1: cx, x2: cx, y1: m.t, y2: PH - m.b, class: 'fm-cur' })); const cy = sy(cur.fit);
+          svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'fm-cur' }));
+          S.axisX(svg, sx, PH - m.b, { ticks: S.niceTicks(f.min, f.max, 3), format: (v) => sg(v, 4) });
+          const t = S.el('text', { x: cx, y: PH - 3, 'text-anchor': 'middle', class: 'fm-curtxt' }); t.textContent = fmtVal(f, prof.set[f.name]); svg.append(t);
+        } else {
+          const L = f.levels.length; const sx = S.linear([0.5, L + 0.5], [m.l, PW - m.r]); const ev = f.levels.map((_, i) => evalRep(rep, { ...prof.set, [f.name]: i + 1 }));
+          svg.append(S.el('polyline', { points: ev.map((e, i) => `${sx(i + 1)},${sy(e.fit)}`).join(' '), fill: 'none', stroke: '#d0021b', 'stroke-width': 1.5 }));
+          ev.forEach((e, i) => {
+            const x = sx(i + 1), sel = prof.set[f.name] === i + 1;
+            svg.append(S.el('line', { x1: x, x2: x, y1: sy(e.lo), y2: sy(e.hi), stroke: '#d0021b', 'stroke-width': 1 }), S.el('circle', { cx: x, cy: sy(e.fit), r: sel ? 4.5 : 3, fill: sel ? '#d0021b' : '#fff', stroke: '#d0021b' }));
+            const t = S.el('text', { x, y: PH - m.b + 12, 'text-anchor': 'middle', class: 'fm-lbl', 'font-weight': sel ? 700 : 400 }); t.textContent = trunc(f.levels[i], Math.max(3, Math.floor((PW - m.l - m.r) / L / 6))); svg.append(t);
+          });
+          const cy = sy(cur.fit); svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'fm-cur' }));
+        }
+        S.axisY(svg, sy, m.l, { ticks: S.niceTicks(row.ylim[0], row.ylim[1], 3), format: (v) => sg(v, 3) });
+      };
+    }
+    reps.forEach((rep, ri) => {
+      const row = { rep, ylim: ylimOf(rep), lab: null }; prof.rows.push(row);
+      const lab = h('div', { class: 'fm-ylab' }, h('b', { text: rep.y }), h('span', { class: 'fm-pv', text: '' })); row.lab = lab; grid.append(lab);
+      for (const f of fs) { const cell = h('div', { class: 'fm-pcell' }); grid.append(cell); addPanel(cell, respPanel(rep, f, row), f); }
+      if (anyGoal) {
+        const cell = h('div', { class: 'fm-pcell' }); grid.append(cell); const gl = goalOf(rep);
+        const svg = sized(S.create(110, PH)); svg.style.cursor = 'default'; cell.append(svg);
+        row.dpaint = () => {
+          svg.replaceChildren(); const g2 = goalOf(rep); if (g2.g === 'none') { const t = S.el('text', { x: 55, y: 60, 'text-anchor': 'middle', class: 'fm-lbl' }); t.textContent = 'no goal'; svg.append(t); return; }
+          const mm = { l: 28, r: 6, t: 10, b: 22 }; const span = g2.hi - g2.lo; const dom = [g2.lo - 0.15 * span, g2.hi + 0.15 * span];
+          const sx = S.linear(dom, [mm.l, 110 - mm.r]), sy = S.linear([0, 1], [PH - mm.b, mm.t]);
+          svg.append(S.el('rect', { x: mm.l, y: mm.t, width: 110 - mm.l - mm.r, height: PH - mm.t - mm.b, class: 'fm-frame' }));
+          const xs = Array.from({ length: 61 }, (_, i) => dom[0] + (dom[1] - dom[0]) * i / 60); S.path(svg, xs, xs.map((v) => dval(g2, v)), sx, sy, 'sl-fit');
+          const yc = evalRep(rep, prof.set).fit; const cx = sx(Math.min(dom[1], Math.max(dom[0], yc))); svg.append(S.el('line', { x1: cx, x2: cx, y1: mm.t, y2: PH - mm.b, class: 'fm-cur' }));
+          const cy = sy(dval(g2, yc)); svg.append(S.el('line', { x1: mm.l, x2: 110 - mm.r, y1: cy, y2: cy, class: 'fm-cur' }));
+          S.axisX(svg, sx, PH - mm.b, { ticks: [g2.lo, g2.hi], format: (v) => sg(v, 3) }); S.axisY(svg, sy, mm.l, { ticks: [0, 1], format: (v) => String(v) });
+        };
+        row.dpaint(); void gl;
+      }
+    });
+    if (anyGoal) {
+      const lab = h('div', { class: 'fm-ylab' }, h('b', { text: 'Desirability' }), h('span', { class: 'fm-pv', text: '' })); prof.dlab = lab; grid.append(lab);
+      for (const f of fs) {
+        const cell = h('div', { class: 'fm-pcell' }); grid.append(cell);
+        addPanel(cell, (svg) => {
+          svg.replaceChildren(); const sy = S.linear([0, 1], [PH - m.b, m.t]);
+          svg.append(S.el('rect', { x: m.l, y: m.t, width: PW - m.l - m.r, height: PH - m.t - m.b, class: 'fm-frame' }));
+          const cur = overallD(sc, prof.set) ?? 0;
+          if (f.kind === 'continuous') {
+            const xs = gridOf(f); const sx = S.linear([f.min, f.max], [m.l, PW - m.r]); S.path(svg, xs, xs.map((v) => overallD(sc, { ...prof.set, [f.name]: v }) ?? 0), sx, sy, 'sl-fit');
+            const cx = sx(prof.set[f.name]); svg.append(S.el('line', { x1: cx, x2: cx, y1: m.t, y2: PH - m.b, class: 'fm-cur' }));
+            S.axisX(svg, sx, PH - m.b, { ticks: S.niceTicks(f.min, f.max, 3), format: (v) => sg(v, 4) });
+            const t = S.el('text', { x: cx, y: PH - 3, 'text-anchor': 'middle', class: 'fm-curtxt' }); t.textContent = fmtVal(f, prof.set[f.name]); svg.append(t);
+          } else {
+            const L = f.levels.length; const sx = S.linear([0.5, L + 0.5], [m.l, PW - m.r]);
+            f.levels.forEach((lv, i) => { const d = overallD(sc, { ...prof.set, [f.name]: i + 1 }) ?? 0; const x = sx(i + 1), sel = prof.set[f.name] === i + 1;
+              svg.append(S.el('rect', { x: x - 9, y: sy(d), width: 18, height: Math.max(0, sy(0) - sy(d)), fill: sel ? '#d0021b' : '#e8a0a8' }));
+              const t = S.el('text', { x, y: PH - m.b + 12, 'text-anchor': 'middle', class: 'fm-lbl' }); t.textContent = trunc(lv, Math.max(3, Math.floor((PW - m.l - m.r) / L / 6))); svg.append(t); });
+          }
+          const cy = sy(cur); svg.append(S.el('line', { x1: m.l, x2: PW - m.r, y1: cy, y2: cy, class: 'fm-cur' }));
+          S.axisY(svg, sy, m.l, { ticks: [0, 0.5, 1], format: (v) => String(v) });
+        }, f);
+      }
+      grid.append(h('div', { class: 'fm-pcell' }));
+    }
+    wrap.append(grid);
+    wrap.append(h('div', { class: 'fm-bar' }, (() => { const b = h('button', { class: 'sl-btn', type: 'button', text: 'Maximize Desirability' }); b.addEventListener('click', maximizeDesirability); return b; })(),
+      (() => { const b = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Factor Settings' }); b.addEventListener('click', () => { prof.set = {}; if (spec.ps) { spec = { ...spec }; delete spec.ps; } draw(true, true); }); return b; })(),
+      h('span', { class: 'sl-muted', text: 'Drag a red line (or click a level) to change a setting; bands are confidence limits for the mean.' })));
+    const kids = [wrap];
+    if (on('goals_on', false) || anyGoal) kids.push(goalsNode(sc));
+    repaintProfiler(true);
+    return withMenu(K.node('Prediction Explorer', kids), () => modelMenu(sc));
+  }
+  function repaintProfiler(refit) {
+    if (!last) return;
+    if (refit) { const fs = profFactors(last); for (const row of prof.rows) { const rep = row.rep; if (rep.kind === 'logistic') { row.ylim = [0, 1]; continue; } let lo = rep.profiler.y_range[0], hi = rep.profiler.y_range[1]; for (const f of fs) for (const v of gridOf(f, 21)) { const e = evalRep(rep, { ...prof.set, [f.name]: v }); lo = Math.min(lo, e.lo); hi = Math.max(hi, e.hi); } const pad = (hi - lo) * 0.05 || 1; row.ylim = [lo - pad, hi + pad]; } }
+    for (const p of prof.panels) p.paint(p.svg);
+    for (const row of prof.rows) {
+      const e = evalRep(row.rep, prof.set); const pm = (e.hi - e.lo) / 2;
+      if (row.lab) row.lab.querySelector('.fm-pv').textContent = row.rep.kind === 'logistic' ? `${sg(e.fit, 4)} (${sg(e.lo, 3)} to ${sg(e.hi, 3)})` : `${sg(e.fit, 5)} ± ${sg(pm, 3)}`;
+      if (row.dpaint) row.dpaint();
+    }
+    if (prof.dlab) { const d = overallD(last, prof.set); prof.dlab.querySelector('.fm-pv').textContent = d == null ? '' : fmt.f4(d); }
+    window.__tileDebug.settings = prof.set;
+  }
+  function goalsNode(sc) {
+    const rows = sc.reports.map((rep) => {
+      const gl = goalOf(rep);
+      const sel = h('select', { 'aria-label': `Goal for ${rep.y}` }, ...[['none', 'None'], ['max', 'Maximize'], ['min', 'Minimize'], ['match', 'Match Target']].map(([v, l]) => h('option', { value: v, text: l })));
+      sel.value = gl.g;
+      const num = (key, val, step) => { const i = h('input', { type: 'number', value: String(+Number(val).toPrecision(6)), step: step || 'any', 'aria-label': `${key} for ${rep.y}` }); i.addEventListener('keydown', (ev) => ev.stopPropagation());
+        i.addEventListener('change', () => { const v = Number(i.value); if (!Number.isFinite(v)) return; setGoal(rep.y, { [key]: v }); }); return i; };
+      sel.addEventListener('change', () => setGoal(rep.y, { g: sel.value }));
+      return h('tr', null, h('td', { text: rep.y }), h('td', null, sel), h('td', null, num('lo', gl.lo)), h('td', null, num('t', gl.t)), h('td', null, num('hi', gl.hi)), h('td', null, num('imp', gl.imp, '0.1')));
+    });
+    const t = h('table', { class: 'sl-table fm-goals' }, h('thead', null, h('tr', null, ...['Response', 'Goal', 'Lower Limit', 'Target', 'Upper Limit', 'Importance'].map((x) => h('th', { text: x })))), h('tbody', null, ...rows));
+    return K.node('Desirability Functions', [t, note('Linear desirability between the limits (maximize rises from 0 at the lower limit to 1 at the upper limit; minimize falls; match target peaks at the target). The overall desirability is the importance-weighted geometric mean.')]);
+  }
+  function setGoal(y, patch) {
+    const goals = { ...(spec.goals || {}) }; goals[y] = { ...(goals[y] || {}), ...patch };
+    const rep = last.reports.find((r) => r.y === y); const gl = goalOf(rep);
+    if (patch.g && patch.g !== 'none') { goals[y].lo = goals[y].lo ?? gl.lo; goals[y].hi = goals[y].hi ?? gl.hi; goals[y].t = goals[y].t ?? gl.t; }
+    spec = { ...spec, goals }; draw(true, true);
+  }
+
+  // ---------- effects builder (the launch area) ----------
+  function initBuilder() {
+    const sc = last;
+    bd = { y: yNames(spec).slice(), effects: (spec.effects || (sc ? sc.effects : [])).slice(), weight: spec.weight || null, freq: spec.freq || null, nominal: (spec.nominal || []).slice(), selCols: new Set(), selEff: new Set(), degree: 2 };
+  }
+  const factorsOf = (t) => t.split('*');
+  function macroTerms(kind, f, degree, isCont) {
+    const out = [];
+    const combos = (items, k) => { const res = []; const go = (s, cur) => { if (cur.length === k) { res.push(cur.slice()); return; } for (let i = s; i < items.length; i++) { cur.push(items[i]); go(i + 1, cur); cur.pop(); } }; go(0, []); return res; };
+    if (kind === 'rs') { f.forEach((x) => out.push(x)); for (const c of combos(f, 2)) out.push(c.join('*')); for (const x of f) if (isCont(x)) out.push(`${x}*${x}`); return out; }
+    const d = Math.min(Math.max(degree, 1), f.length);
+    for (let k = 1; k <= d; k++) for (const c of combos(f, k)) out.push(c.join('*'));
+    return out;
+  }
+  function builderBox() {
+    const open = builderOpen && columns.length > 0;
+    const box = h('div', { class: 'fm-build' + (open ? ' open' : '') });
+    if (!open) return box;
+    if (!bd) initBuilder();
+    const typeOf = (n) => (bd.nominal.includes(n) ? 'nominal' : columns.find((c) => c.name === n)?.type);
+    const isCont = (n) => typeOf(n) === 'continuous';
+    const redraw = () => { const nb = builderBox(); box.replaceWith(nb); };
+    const list = h('div', { class: 'fm-list sl-col-list', role: 'listbox' });
+    for (const c of columns) {
+      const ty = typeOf(c.name);
+      const it = h('div', { class: 'sl-col' + (bd.selCols.has(c.name) ? ' selected' : ''), role: 'option', title: ty }, h('span', { class: ty === 'continuous' ? 'sl-type-cont' : 'sl-type-nom' }), h('span', { text: c.name }));
+      it.addEventListener('click', (ev) => { if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) bd.selCols = new Set(bd.selCols.has(c.name) && bd.selCols.size === 1 ? [] : [c.name]); else if (bd.selCols.has(c.name)) bd.selCols.delete(c.name); else bd.selCols.add(c.name); redraw(); });
+      list.append(it);
+    }
+    const effList = h('div', { class: 'fm-list', role: 'listbox' });
+    bd.effects.forEach((e) => {
+      const it = h('div', { class: 'fm-eff' + (bd.selEff.has(e) ? ' selected' : ''), role: 'option', text: e });
+      it.addEventListener('click', (ev) => { if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) bd.selEff = new Set(bd.selEff.has(e) && bd.selEff.size === 1 ? [] : [e]); else if (bd.selEff.has(e)) bd.selEff.delete(e); else bd.selEff.add(e); redraw(); });
+      effList.append(it);
+    });
+    if (!bd.effects.length) effList.append(h('div', { class: 'sl-muted', style: { padding: '4px 6px' }, text: 'Select columns, then Add.' }));
+    const addEff = (list2) => { const seen = new Set(bd.effects.map((e) => factorsOf(e).slice().sort().join('\u0001'))); for (const e of list2) { const k = factorsOf(e).slice().sort().join('\u0001'); if (!seen.has(k)) { seen.add(k); bd.effects.push(e); } } };
+    const cols = () => [...bd.selCols]; const effs = () => [...bd.selEff];
+    const btn = (label, onClick, title) => { const b = h('button', { class: 'sl-btn', type: 'button', text: label, title: title || null }); b.addEventListener('click', onClick); return b; };
+    const dropRoleCols = (names) => { for (const k of ['weight', 'freq']) if (names.includes(bd[k])) bd[k] = null; bd.y = bd.y.filter((x) => !names.includes(x)); };
+    const add = btn('Add', () => { const c = cols().filter((n) => !bd.y.includes(n) && n !== bd.weight && n !== bd.freq); addEff(c); redraw(); }, 'Add the selected columns as main effects');
+    const cross = btn('Cross', () => {
+      const c = cols(), e = effs(); let parts = [];
+      if (e.length && c.length) parts = [e.join('*') + '*' + c.join('*')]; else if (e.length >= 2) parts = [e.join('*')]; else if (c.length >= 2) parts = [c.join('*')];
+      if (!parts.length) { notice = 'Select two or more columns, or a column and an effect, then Cross.'; draw(false, false); return; }
+      notice = ''; addEff(parts); redraw();
+    }, 'Cross the selected columns and effects into an interaction (A*B; the same column twice gives a quadratic)');
+    const deg = h('input', { type: 'number', min: '1', max: '6', value: String(bd.degree), 'aria-label': 'Degree' }); deg.addEventListener('keydown', (ev) => ev.stopPropagation()); deg.addEventListener('change', () => { bd.degree = Math.max(1, Math.min(6, Math.round(Number(deg.value) || 2))); });
+    const macro = btn('Macros ▾', () => {
+      const pick = cols().length ? cols() : effs().flatMap(factorsOf).filter((v, i, a) => a.indexOf(v) === i);
+      openMenu(macro, [mi('Full Factorial', false, () => { if (pick.length < 2) { notice = 'Select two or more columns for the macro.'; draw(false, false); return; } addEff(macroTerms('ff', pick, pick.length, isCont)); redraw(); }),
+        mi('Factorial to Degree', false, () => { if (pick.length < 2) { notice = 'Select two or more columns for the macro.'; draw(false, false); return; } addEff(macroTerms('ff', pick, bd.degree, isCont)); redraw(); }),
+        mi('Response Surface', false, () => { if (pick.length < 1) { notice = 'Select the continuous columns for the response surface.'; draw(false, false); return; } addEff(macroTerms('rs', pick, 2, isCont)); redraw(); })]);
+    }, 'Add many effects at once from the selected columns');
+    const remove = btn('Remove', () => { bd.effects = bd.effects.filter((e) => !bd.selEff.has(e)); bd.selEff = new Set(); dropRoleCols(cols()); bd.selCols = new Set(); redraw(); }, 'Remove the selected effects (or the selected columns from the roles)');
+    const nomBtn = btn('Nominal ⇄ Continuous', () => { for (const n of cols()) { const base = columns.find((c) => c.name === n)?.type; if (base !== 'continuous') continue; if (bd.nominal.includes(n)) bd.nominal = bd.nominal.filter((x) => x !== n); else bd.nominal.push(n); } redraw(); }, 'Treat a numeric column as nominal (or back)');
+    const role = (label, key, multi) => {
+      const b = btn(label, () => { const c = cols(); if (!c.length) return; if (multi) { for (const n of c) if (!bd.y.includes(n)) bd.y.push(n); } else bd[key] = c[0]; bd.effects = bd.effects.filter((e) => !factorsOf(e).some((f) => c.includes(f))); bd.selCols = new Set(); redraw(); });
+      const items = key === 'y' ? bd.y : bd[key] ? [bd[key]] : [];
+      const slot = h('div', { class: 'fm-slot' }, ...(items.length ? items.map((n) => { const ch = h('span', { class: 'sl-chip', text: n, title: 'Click to select' }); ch.addEventListener('click', () => { bd.selCols = new Set([n]); redraw(); }); return ch; }) : [h('span', { class: 'sl-muted', text: key === 'y' ? 'required' : 'optional' })]));
+      return h('div', { class: 'fm-role' }, b, slot);
+    };
+    const hasNomY = bd.y.some((n) => !isCont(n));
+    const run = btn('Run', () => {
+      if (!bd.y.length) { notice = 'Choose at least one Y, Response.'; draw(false, false); return; }
+      if (!bd.effects.length) { notice = 'Add at least one model effect.'; draw(false, false); return; }
+      const bad = bd.effects.find((e) => factorsOf(e).some((f) => bd.y.includes(f))); if (bad) { notice = `${bad} uses a Y column; remove it first.`; draw(false, false); return; }
+      builderOpen = false; notice = '';
+      rerun({ y: bd.y.length === 1 ? bd.y[0] : bd.y.slice(), effects: bd.effects.slice(), weight: bd.weight || undefined, freq: bd.freq || undefined, nominal: bd.nominal.length ? bd.nominal.slice() : undefined, effect_details: spec.effect_details }, { keepView: false });
+    }); run.classList.add('primary');
+    const cancel = btn('Cancel', () => { builderOpen = false; draw(false, false); });
+    box.append(h('div', { class: 'fm-bgrid' },
+      h('div', { class: 'fm-bcol' }, h('h4', { text: 'Select Columns' }), list, h('div', { class: 'fm-btns' }, nomBtn)),
+      h('div', { class: 'fm-bcol', style: { flex: '1.4 1 250px' } }, h('h4', { text: 'Pick Role Variables' }), h('div', { class: 'fm-roles' }, role('Y', 'y', true), role('Weight', 'weight', false), role('Freq', 'freq', false)),
+        h('div', { class: 'fm-pers', text: `Personality: ${hasNomY ? 'Nominal Logistic' : 'Standard Least Squares'}` })),
+      h('div', { class: 'fm-bcol', style: { flex: '1.4 1 250px' } }, h('h4', { text: 'Construct Model Effects' }), h('div', { class: 'fm-btns' }, add, cross, macro, h('label', null, 'Degree ', deg), remove), effList)),
+      h('div', { class: 'fm-btns' }, cancel, run));
+    return box;
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = !Object.values(axStates).some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates = {}; spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: builderOpen ? 'Hide Model Specification' : 'Model Specification…' });
+    selBtn.addEventListener('click', () => { builderOpen = !builderOpen; if (builderOpen) initBuilder(); draw(false, false); });
+    const roles = h('span', null, 'Y: ', h('b', null, sc.y_names.join(', ')), '  Effects: ', h('b', null, sc.effects.join(', ')), `  (${sc.personality === 'ls' ? 'Standard Least Squares' : 'Nominal Logistic'})`);
+    if (spec.weight) roles.append(`  Weight: ${spec.weight}`); if (spec.freq) roles.append(`  Freq: ${spec.freq}`);
+    const line1 = h('div', { class: 'fm-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'fm-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Which effects matter, and is this model adequate?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}, { keepView: true }) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}, { keepView: true }); } });
+    return h('div', { class: 'fm-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu();
+    const reports = sc.reports.map((rep, i) => (rep.kind === 'logistic' ? logisticReport(sc, rep, i) : lsReport(sc, rep, i)));
+    const profNode = on('prediction_profiler') ? profilerNode(sc) : null;
+    root.replaceChildren(...bar(sc), builderBox(), ...(notice ? [h('div', { class: 'fm-notice', text: notice })] : []),
+      h('div', { class: 'fm-layout' }, sidePanel(), h('div', { class: 'fm-report' }, ...reports, profNode)));
+    K.select.apply(root);
+    if (profNode) repaintProfiler(true);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Fit Model (${sc.personality === 'ls' ? 'Standard Least Squares' : 'Nominal Logistic'})${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'fm-notice', text: sc.error })); ctx?.status('Fit Model: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter, profiler settings and selection
+      if (sc._spec) spec = { ...sc._spec };
+      axStates = {}; fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear();
+      prof.set = {};
+    }
+    bd = null; notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, settings: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    get prof() { return prof; }, setSetting: (n, v) => { prof.set[n] = v; repaintProfiler(true); }, maximize: () => maximizeDesirability(),
+    openMenuAt: (title) => { const n = [...document.querySelectorAll('.fm-has-menu')].find((e) => e.querySelector('.sl-title').textContent === title) || document.querySelector('.fm-has-menu'); n?.querySelector('.fm-rt').click(); } };
+  ctx = await K.connect({
+    toolName: 'fit_model',
+    onInput: () => ctx?.status('Running fit_model…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+{
+  "id": "nist-pontius",
+  "section": "reference-classics",
+  "title": "NIST StRD Pontius: quadratic regression (40 observations, lower difficulty)",
+  "citation": {
+    "authors": "NIST Information Technology Laboratory, Statistical Reference Datasets (StRD)",
+    "title": "StRD dataset Pontius",
+    "journal_or_publisher": "National Institute of Standards and Technology",
+    "year": null,
+    "doi": null,
+    "pmid": null,
+    "data_reference_in_file": "Pontius, P., NIST. Load Cell Calibration.",
+    "verified_from": "https://www.itl.nist.gov/div898/strd/ (the .dat file, read 2026-11-12)",
+    "unverified_fields": [
+      "year of certification (not stated in the file)"
+    ]
+  },
+  "license": {
+    "status": "NIST public information (StRD reference datasets, NIST Information Technology Laboratory)",
+    "where_stated": "https://www.nist.gov/oism/copyrights: \"information presented on NIST sites are considered public information and may be distributed or copied\" (applies except material marked as copyrighted; the StRD files carry no copyright mark)",
+    "redistribution": true
+  },
+  "data": {
+    "url": "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/Pontius.dat",
+    "retrieved": "2026-11-12",
+    "raw_file": "Pontius.dat",
+    "sha256": "de60baa5dc66fd804f9316f895bc5aa2b8f791c09d1ecc1ec39f8b199b8c15c7",
+    "bytes": 2748,
+    "committed": true
+  },
+  "analysis": {
+    "method": "Polynomial regression of degree 2 (Fit Model, Standard Least Squares, terms x and x*x, polynomial centering off)",
+    "tool": "fit_model",
+    "description": "y on x and x squared with uncentered terms, so the coefficients are in the certified parameterization.",
+    "curation_decisions": [
+      "The data block of the .dat file is copied digit for digit (curate.mjs, ../lib/nist.mjs); no row is dropped.",
+      "The certified values are read from the same file."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "4b82901338ec70a48048a9e8a76e4a0413edc9efc94902d21556297344d0255e"
+  },
+  "published_values": [
+    {
+      "key": "B0_estimate",
+      "label": "Intercept B0 estimate",
+      "printed": "0.673565789473684E-03",
+      "value": 0.000673565789473684,
+      "location": "Pontius.dat, Certified Regression Statistics, line 31",
+      "quote": "B0 0.673565789473684E-03 0.107938612033077E-03"
+    },
+    {
+      "key": "B0_se",
+      "label": "Intercept B0 standard deviation of estimate",
+      "printed": "0.107938612033077E-03",
+      "value": 0.000107938612033077,
+      "location": "Pontius.dat, Certified Regression Statistics, line 31",
+      "quote": "B0 0.673565789473684E-03 0.107938612033077E-03"
+    },
+    {
+      "key": "B1_estimate",
+      "label": "Linear B1 estimate",
+      "printed": "0.732059160401003E-06",
+      "value": 7.32059160401003e-7,
+      "location": "Pontius.dat, Certified Regression Statistics, line 32",
+      "quote": "B1 0.732059160401003E-06 0.157817399981659E-09"
+    },
+    {
+      "key": "B1_se",
+      "label": "Linear B1 standard deviation of estimate",
+      "printed": "0.157817399981659E-09",
+      "value": 1.57817399981659e-10,
+      "location": "Pontius.dat, Certified Regression Statistics, line 32",
+      "quote": "B1 0.732059160401003E-06 0.157817399981659E-09"
+    },
+    {
+      "key": "B2_estimate",
+      "label": "Quadratic B2 estimate",
+      "printed": "-0.316081871345029E-14",
+      "value": -3.16081871345029e-15,
+      "location": "Pontius.dat, Certified Regression Statistics, line 33",
+      "quote": "B2 -0.316081871345029E-14 0.486652849992036E-16"
+    },
+    {
+      "key": "B2_se",
+      "label": "Quadratic B2 standard deviation of estimate",
+      "printed": "0.486652849992036E-16",
+      "value": 4.86652849992036e-17,
+      "location": "Pontius.dat, Certified Regression Statistics, line 33",
+      "quote": "B2 -0.316081871345029E-14 0.486652849992036E-16"
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "0.205177424076185E-03",
+      "value": 0.000205177424076185,
+      "location": "Pontius.dat, line 36",
+      "quote": "Residual Standard Deviation 0.205177424076185E-03"
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "0.999999900178537",
+      "value": 0.999999900178537,
+      "location": "Pontius.dat, line 38",
+      "quote": "R-Squared 0.999999900178537"
+    },
+    {
+      "key": "ss_model",
+      "label": "Regression sum of squares",
+      "printed": "15.6040343244198",
+      "value": 15.6040343244198,
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "quote": "Regression 2 15.6040343244198 7.80201716220991 185330865.995752"
+    },
+    {
+      "key": "ms_model",
+      "label": "Regression mean square",
+      "printed": "7.80201716220991",
+      "value": 7.80201716220991,
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "quote": "Regression 2 15.6040343244198 7.80201716220991 185330865.995752"
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "185330865.995752",
+      "value": 185330865.995752,
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "quote": "Regression 2 15.6040343244198 7.80201716220991 185330865.995752"
+    },
+    {
+      "key": "ss_error",
+      "label": "Residual sum of squares",
+      "printed": "0.155761768796992E-05",
+      "value": 0.00000155761768796992,
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 47",
+      "quote": "Residual 37 0.155761768796992E-05 0.420977753505385E-07"
+    },
+    {
+      "key": "ms_error",
+      "label": "Residual mean square",
+      "printed": "0.420977753505385E-07",
+      "value": 4.20977753505385e-8,
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 47",
+      "quote": "Residual 37 0.155761768796992E-05 0.420977753505385E-07"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 4 of 13 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.2 (B0_estimate). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision. Fit with polynomial centering off so the coefficients are in the certified (uncentered) parameterization."
+}

@@ -1,0 +1,109 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "training Cox",
+      "tool": "survival",
+      "args": {
+        "time": "os_days",
+        "event": "status",
+        "event_value": 1,
+        "covariates": [
+          "risk_score"
+        ],
+        "cox": true,
+        "filter": [
+          {
+            "column": "cohort",
+            "in": [
+              "training"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "hr": "cox.terms.0.hazard_ratio",
+        "hr_lo": "cox.terms.0.hr_lower",
+        "hr_hi": "cox.terms.0.hr_upper",
+        "p": "cox.terms.0.prob",
+        "n": "cox.n",
+        "events": "cox.events"
+      }
+    },
+    {
+      "label": "training KM",
+      "tool": "survival",
+      "args": {
+        "time": "os_days",
+        "event": "status",
+        "event_value": 1,
+        "group": "risk_group",
+        "filter": [
+          {
+            "column": "cohort",
+            "in": [
+              "training"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "median_low": "curves[level=low-risk].quantiles[prob=0.5].time",
+        "median_high": "curves[level=high-risk].quantiles[prob=0.5].time",
+        "n": "n"
+      }
+    },
+    {
+      "label": "validation Cox",
+      "tool": "survival",
+      "args": {
+        "time": "os_days",
+        "event": "status",
+        "event_value": 1,
+        "covariates": [
+          "risk_score"
+        ],
+        "cox": true,
+        "filter": [
+          {
+            "column": "cohort",
+            "in": [
+              "validation"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "hr": "cox.terms.0.hazard_ratio",
+        "hr_lo": "cox.terms.0.hr_lower",
+        "hr_hi": "cox.terms.0.hr_upper",
+        "p": "cox.terms.0.prob",
+        "n": "cox.n",
+        "events": "cox.events"
+      }
+    },
+    {
+      "label": "validation KM",
+      "tool": "survival",
+      "args": {
+        "time": "os_days",
+        "event": "status",
+        "event_value": 1,
+        "group": "risk_group",
+        "filter": [
+          {
+            "column": "cohort",
+            "in": [
+              "validation"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "median_low": "curves[level=low-risk].quantiles[prob=0.5].time",
+        "median_high": "curves[level=high-risk].quantiles[prob=0.5].time",
+        "n": "n"
+      }
+    }
+  ]
+}

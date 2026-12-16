@@ -1,0 +1,66 @@
+patient,viral_load,complete_remission
+3,undetectable or <50,CR
+4,>=50,no CR
+7,undetectable or <50,no CR
+8,>=50,no CR
+9,>=50,no CR
+11,>=50,no CR
+15,>=50,no CR
+16,>=50,no CR
+17,undetectable or <50,CR
+18,>=50,no CR
+19,>=50,CR
+20,>=50,no CR
+22,>=50,CR
+31,>=50,CR
+32,>=50,CR
+33,undetectable or <50,no CR
+39,>=50,no CR
+47,>=50,no CR
+48,>=50,no CR
+49,undetectable or <50,CR
+51,undetectable or <50,CR
+52,undetectable or <50,CR
+53,>=50,CR
+54,undetectable or <50,CR
+55,>=50,no CR
+56,>=50,no CR
+58,undetectable or <50,CR
+59,undetectable or <50,CR
+60,>=50,no CR
+61,undetectable or <50,no CR
+62,undetectable or <50,CR
+63,>=50,CR
+64,undetectable or <50,CR
+65,>=50,CR
+66,>=50,no CR
+67,undetectable or <50,CR
+68,undetectable or <50,no CR
+69,>=50,no CR
+70,undetectable or <50,no CR
+74,undetectable or <50,CR
+75,undetectable or <50,CR
+76,>=50,no CR
+77,>=50,no CR
+78,>=50,CR
+79,undetectable or <50,CR
+80,undetectable or <50,CR
+81,undetectable or <50,no CR
+82,undetectable or <50,CR
+83,>=50,CR
+84,>=50,no CR
+85,undetectable or <50,CR
+86,undetectable or <50,CR
+88,undetectable or <50,CR
+90,undetectable or <50,CR
+91,>=50,CR
+92,undetectable or <50,CR
+93,>=50,no CR
+94,>=50,no CR
+95,undetectable or <50,no CR
+96,undetectable or <50,CR
+98,undetectable or <50,CR
+99,undetectable or <50,CR
+100,>=50,no CR
+101,>=50,no CR
+102,undetectable or <50,CR

@@ -1,0 +1,611 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "Friedewald overall PB",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald overall bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin overall bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Friedewald TG < 1.7 PB",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald TG < 1.7 bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin TG < 1.7 PB",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_martin",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Martin TG < 1.7 bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Friedewald TG >= 1.7 PB",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald TG >= 1.7 bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin TG >= 1.7 PB",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_martin",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Martin TG >= 1.7 bias",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Friedewald overall PB | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald overall bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin overall bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Friedewald TG < 1.7 PB | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald TG < 1.7 bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin TG < 1.7 PB | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_martin",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Martin TG < 1.7 bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG < 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_friedewald",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_friedewald",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    },
+    {
+      "label": "Martin TG >= 1.7 PB | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_measured",
+        "y2": "ldl_martin",
+        "options": [
+          "passing_bablok"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pb_intercept": "reports.0.passing_bablok.intercept",
+        "pb_slope": "reports.0.passing_bablok.slope",
+        "r": "reports.0.difference.correlation",
+        "pb_message": "reports.0.passing_bablok.message"
+      }
+    },
+    {
+      "label": "Martin TG >= 1.7 bias | reading: Tukey fences on TG",
+      "tool": "matched_pairs",
+      "args": {
+        "y1": "ldl_martin",
+        "y2": "ldl_measured",
+        "options": [
+          "ba_percent"
+        ],
+        "assumptions": false,
+        "filter": [
+          {
+            "column": "tg_group",
+            "in": [
+              "TG >= 1.7"
+            ]
+          },
+          {
+            "column": "tukey_tg",
+            "in": [
+              "kept"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "n": "reports.0.n",
+        "pct_bias": "reports.0.bland_altman_percent.bias",
+        "pct_bias_lo": "reports.0.bland_altman_percent.bias_lower",
+        "pct_bias_hi": "reports.0.bland_altman_percent.bias_upper"
+      }
+    }
+  ]
+}

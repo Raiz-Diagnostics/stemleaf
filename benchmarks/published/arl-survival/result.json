@@ -1,0 +1,295 @@
+{
+  "id": "arl-survival",
+  "runs": {
+    "log-rank IPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_ipi": 0.00228803367210299
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "log-rank aaIPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_aaipi": 0.116316650150103
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "Cox stage": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_stage": 2.07946913287627,
+        "hr_stage_lo": 1.18861500933097,
+        "hr_stage_hi": 3.63800880910892,
+        "term_stage": "stage[Late stage]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "Cox stage, Breslow ties": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_stage": 2.0523049018248,
+        "hr_stage_lo": 1.17293939590396,
+        "hr_stage_hi": 3.59094035443156,
+        "term_stage": "stage[Late stage]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "Cox cycles": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_cycles": 0.118288036135813,
+        "hr_cycles_lo": 0.0658966325819172,
+        "hr_cycles_hi": 0.212333452327379,
+        "term_cycles": "cycles[b 6 to 8]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "Cox cycles, Breslow ties": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_cycles": 0.126757042564354,
+        "hr_cycles_lo": 0.0704140206836593,
+        "hr_cycles_hi": 0.228183928195853,
+        "term_cycles": "cycles[b 6 to 8]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: deaths only log-rank IPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_ipi": 0.0287395168700967
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: deaths only log-rank aaIPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_aaipi": 0.133402806058346
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: deaths only Cox stage": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_stage": 2.56658986927579,
+        "hr_stage_lo": 1.02231262868268,
+        "hr_stage_hi": 6.44360968675247,
+        "term_stage": "stage[Late stage]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: deaths only Cox cycles": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_cycles": 0.07649414695679,
+        "hr_cycles_lo": 0.0280973350153069,
+        "hr_cycles_hi": 0.208253007463494,
+        "term_cycles": "cycles[b 6 to 8]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: censored at 48 months log-rank IPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_ipi": 0.00228803367210299
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: censored at 48 months log-rank aaIPI": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "logrank_p_aaipi": 0.116316650150103
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: censored at 48 months Cox stage": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_stage": 2.07946913287627,
+        "hr_stage_lo": 1.18861500933097,
+        "hr_stage_hi": 3.63800880910892,
+        "term_stage": "stage[Late stage]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    },
+    "reading: censored at 48 months Cox cycles": {
+      "tool": "survival",
+      "error": null,
+      "values": {
+        "hr_cycles": 0.118288036135813,
+        "hr_cycles_lo": 0.0658966325819172,
+        "hr_cycles_hi": 0.212333452327379,
+        "term_cycles": "cycles[b 6 to 8]"
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "survival",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 102,
+          "ncol": 10,
+          "rows_used": 102,
+          "sha256": "bbf8a00c364893b483b490536ed21b090a356acd1a62653f8f30f5058fcbeb80"
+        }
+      }
+    }
+  }
+}

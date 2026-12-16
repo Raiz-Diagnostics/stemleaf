@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hierarchical Clustering</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.hc-opts { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.hc-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.hc-opts select { font: inherit; padding: 1px 2px; }
+.hc-opts .sl-toolbar { margin: 0; }
+.hc-step { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.hc-step input { width: 44px; font: inherit; padding: 1px 3px; text-align: center; }
+.hc-step button { min-width: 24px; padding: 1px 6px; }
+.hc-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.hc-layout > .sl-filter { flex: 0 0 220px; }
+.hc-report { flex: 1 1 400px; min-width: 0; }
+.hc-note { margin: 2px 0 6px; font-size: 12px; }
+.hc-hint { font-size: 11px; color: var(--sl-muted, #555); margin: 2px 0 4px; }
+.hc-scroll { overflow: auto; max-width: 100%; max-height: 640px; }
+.hc-scroll-x { overflow-x: auto; max-width: 100%; }
+.hc-err { color: #b40000; padding: 6px 2px; }
+/* dendrogram */
+.hc-br { fill: none; stroke: #8a8a8a; stroke-width: 1.3; }
+.hc-hit { fill: none; stroke: transparent; stroke-width: 8; pointer-events: stroke; cursor: pointer; }
+.hc-hit:hover { stroke: rgba(0, 120, 215, .22); }
+.sl-svg .hc-lbl { font-size: 9px; }
+.hc-dot { stroke: none; }
+.hc-cut-line { stroke: var(--sl-box-red, #d55e00); stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
+.hc-cut-hit { fill: transparent; cursor: ew-resize; }
+.hc-cut-grip { fill: var(--sl-box-red, #d55e00); stroke: #fff; stroke-width: .8; cursor: ew-resize; }
+.sl-svg .hc-cut-lbl { font-size: 10px; font-weight: bold; fill: #c0182d; pointer-events: none; }
+/* distance graph */
+.hc-dist-line { fill: none; stroke: var(--sl-blue, #2f6189); stroke-width: 1.2; }
+.hc-dist-pt { fill: var(--sl-blue, #2f6189); stroke: none; cursor: pointer; }
+.hc-dist-mark { fill: none; stroke: var(--sl-box-red, #d55e00); stroke-width: 1.4; pointer-events: none; }
+.hc-dist-drop { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+/* tables */
+.hc-hist { max-height: 220px; overflow: auto; display: inline-block; max-width: 100%; vertical-align: top; }
+.hc-hist thead th { position: sticky; top: 0; z-index: 1; }
+.hc-sum tbody tr { cursor: pointer; }
+.hc-sum tbody tr:hover td { filter: brightness(.96); }
+.hc-sum tbody tr.selected td { box-shadow: inset 0 0 0 1px var(--sl-sel, #2f6189); }
+.hc-sw { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, .35); }
+.hc-sum tr.hc-all td { color: var(--sl-muted, #555); cursor: default; }
+/* two way and parallel */
+.hc-tw { display: flex; align-items: flex-start; gap: 4px; }
+.hc-heatwrap { position: relative; }
+.hc-heatwrap canvas { display: block; }
+.hc-heatwrap svg { position: absolute; left: 0; top: 0; }
+.sl-svg rect.hc-hrow { fill: transparent; stroke: none; }
+.sl-svg rect.hc-hrow.sl-sel { fill: rgba(0, 120, 215, .28) !important; stroke: none; }
+.sl-svg rect.hc-hrow.sl-dim { opacity: 1; fill: rgba(255, 255, 255, .72); }
+.sl-svg .hc-colname { font-size: 10px; }
+.hc-legend { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 11px; color: var(--sl-muted, #555); }
+.hc-pc { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-start; }
+.hc-pc > .sl-node { flex: 0 0 auto; }
+.hc-pline { fill: none; stroke-width: 1; stroke-opacity: .4; }
+.sl-svg path.hc-pline.sl-sel { fill: none !important; stroke: var(--sl-red, #c0392b); stroke-opacity: 1; stroke-width: 1.5; }
+.hc-pmean { fill: none; stroke-width: 2.4; }
+.hc-pax { stroke: #c9c9c9; stroke-width: 1; }
+.hc-pzero { stroke: #888; stroke-width: 1; stroke-dasharray: 2 2; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const S = K.svg;
+  const root = document.getElementById('root');
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const GRAY = '#8a8a8a';
+  const METHODS = [['ward', 'Ward'], ['average', 'Average'], ['complete', 'Complete'], ['single', 'Single'], ['centroid', 'Centroid']];
+  const DISTANCES = [['euclidean', 'Euclidean'], ['manhattan', 'Manhattan'], ['correlation', 'Correlation (1 - r)']];
+  const view = { twoWay: true, parallel: false, launch: false, k: 3, collapsed: { 'Clustering History': true } };
+  const colorOf = (c) => PALETTE[(c - 1) % PALETTE.length];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const methodName = (m) => (METHODS.find((x) => x[0] === m) || [m, m])[1];
+  const distName = (d) => (DISTANCES.find((x) => x[0] === d) || [d, d])[1];
+
+  let ctx = null, last = null, M = null, changedFlag = false;
+  let statsCache = new Map();
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  let seq = 0, noteTimer = null, recallTimer = null;
+  let selBar = null, askBtn = null, fsBtn = null;
+  let dendros = [], main = null, refs = {};
+
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const kMax = () => Math.min(last ? last.n : 3, 50);
+  const rid = (pos) => last.row_index[pos];
+
+  // ---------- derived structure of the merge tree ----------
+  function prep(sc) {
+    const n = sc.n, merge = sc.merge;
+    const hd = new Array(n - 1); let mx = 0;
+    for (let s = 0; s < n - 1; s++) { mx = Math.max(mx, sc.heights[s]); hd[s] = mx; } // running max keeps centroid inversions from crossing
+    const rank = new Array(n); sc.order.forEach((p, r) => { rank[p] = r; });
+    const rep = new Array(n - 1);
+    const repOf = (v) => (v < 0 ? -v - 1 : rep[v - 1]);
+    for (let s = 0; s < n - 1; s++) rep[s] = repOf(merge[s][0]);
+    return { n, hd, rank, rep, repOf, maxH: Math.max(mx, 1e-9) };
+  }
+  /** Cluster number (1-based, in dendrogram order) of every leaf after applying the first n - k merges. */
+  function cutAt(k) {
+    const n = M.n, merge = last.merge, parent = Int32Array.from({ length: n }, (_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    for (let s = 0; s < n - k; s++) parent[find(M.repOf(merge[s][1]))] = find(M.repOf(merge[s][0]));
+    const ids = new Map(), cl = new Int32Array(n);
+    for (let r = 0; r < n; r++) { const root_ = find(last.order[r]); if (!ids.has(root_)) ids.set(root_, ids.size + 1); }
+    for (let i = 0; i < n; i++) cl[i] = ids.get(find(i));
+    return cl;
+  }
+  function leavesOf(v) {
+    const out = [], st = [v];
+    while (st.length) { const t = st.pop(); if (t < 0) out.push(-t - 1); else st.push(last.merge[t - 1][0], last.merge[t - 1][1]); }
+    return out;
+  }
+  /** Sizes and per-column means (standardized and raw) of the k clusters. The frame computes them from the z-score
+   *  matrix; when the server thinned that matrix (more than 2000 rows) only the server's own k has exact means. */
+  function statsFor(k) {
+    if (statsCache.has(k)) return statsCache.get(k);
+    const sc = last, p = sc.columns.length, cl = cutAt(k), sizes = new Array(k).fill(0);
+    cl.forEach((c) => { sizes[c - 1]++; });
+    let mz = null, mr = null;
+    if (!sc.heat_thinned) {
+      mz = Array.from({ length: k }, () => new Array(p).fill(0));
+      for (let pos = 0; pos < sc.n; pos++) { const row = sc.matrix[M.rank[pos]], acc = mz[cl[pos] - 1]; for (let i = 0; i < p; i++) acc[i] += row[i]; }
+      mz.forEach((acc, j) => { for (let i = 0; i < p; i++) acc[i] /= sizes[j]; });
+      mr = mz.map((acc) => acc.map((v, i) => v * sc.scale[i] + sc.center[i]));
+    } else if (k === sc.k) { mz = sc.means_z; mr = sc.means_raw; }
+    const st = { k, cl, sizes, mz, mr };
+    statsCache.set(k, st);
+    return st;
+  }
+  const zColor = (z) => {
+    const t = clamp(z / 2.5, -1, 1), a = Math.abs(t), [r, g, b] = t >= 0 ? [215, 48, 39] : [33, 102, 172];
+    return `rgb(${Math.round(255 + (r - 255) * a)},${Math.round(255 + (g - 255) * a)},${Math.round(255 + (b - 255) * a)})`;
+  };
+  const sgn = (v) => (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1);
+  function standouts(mz, columns, j, max = 3) {
+    const items = columns.map((c, i) => ({ c, z: mz[j][i] })).filter((o) => Math.abs(o.z) >= 0.5).sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, max);
+    return items.length ? items.map((o) => `${o.c} ${sgn(o.z)}`).join(', ') : 'no column more than 0.5 SD from the overall mean';
+  }
+
+  // ---------- node helper that remembers collapsed state across redraws ----------
+  function node(title, body, defCollapsed = false) {
+    const collapsed = title in view.collapsed ? view.collapsed[title] : defCollapsed;
+    const el = K.node(title, body, { collapsed });
+    const head = el.querySelector('.sl-node-head');
+    const rec = () => { view.collapsed[title] = el.classList.contains('collapsed'); };
+    head.addEventListener('click', rec);
+    head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') rec(); });
+    return el;
+  }
+
+  // ---------- dendrogram (leaves on the left, join distance on x) ----------
+  function buildDendro(o) {
+    const sc = last, n = sc.n, pitch = o.pitch;
+    const maxLab = o.labels ? Math.max(...sc.labels.map((l) => l.length)) : 0;
+    const x0 = (o.labels ? Math.min(130, maxLab * 5.4 + 10) : 4) + 8, x1 = o.width - 12;
+    const top = o.top, H = top + n * pitch + (o.axis ? 40 : 6);
+    const sx = S.linear([0, M.maxH * 1.04], [x0, x1]);
+    const lY = new Array(n); for (let p = 0; p < n; p++) lY[p] = top + (M.rank[p] + 0.5) * pitch;
+    const nY = new Array(n - 1);
+    const yOf = (v) => (v < 0 ? lY[-v - 1] : nY[v - 1]);
+    const xOf = (v) => (v < 0 ? x0 : sx(M.hd[v - 1]));
+    const svg = S.create(o.width, H, 'hc-dendro'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const gBr = S.el('g'), gHit = S.el('g'), segs = new Array(n - 1);
+    for (let s = 0; s < n - 1; s++) {
+      const [a, b] = sc.merge[s]; nY[s] = (yOf(a) + yOf(b)) / 2;
+      const xs = sx(M.hd[s]), pair = [], ds = [];
+      for (const c of [a, b]) {
+        const d = `M${xOf(c).toFixed(1)} ${yOf(c).toFixed(1)}H${xs.toFixed(1)}V${nY[s].toFixed(1)}`;
+        ds.push(d); const path = S.el('path', { d, class: 'hc-br' }); pair.push(path); gBr.append(path);
+      }
+      segs[s] = pair;
+      if (o.interactive) {
+        const hit = S.el('path', { d: ds.join(''), class: 'hc-hit', 'data-node': s + 1 });
+        const t = S.el('title'); t.textContent = `Join of ${leavesOf(s + 1).length} rows at distance ${K.fmt.best(sc.heights[s])}. Click to select them.`; hit.append(t);
+        gHit.append(hit);
+      }
+    }
+    const gLeaf = S.el('g'), dots = new Array(n);
+    const step = Math.max(1, Math.ceil(9.5 / pitch)), rad = clamp(pitch / 2.3, 0.9, 2.8);
+    for (let p = 0; p < n; p++) {
+      const c = S.el('circle', { cx: x0, cy: lY[p].toFixed(1), r: rad, class: 'hc-dot', 'data-i': rid(p) });
+      const t = S.el('title'); t.textContent = sc.labels[p]; c.append(t); dots[p] = c; gLeaf.append(c);
+      if (o.labels && M.rank[p] % step === 0) {
+        const tx = S.el('text', { x: x0 - 6, y: (lY[p] + 3.2).toFixed(1), 'text-anchor': 'end', class: 'hc-lbl', 'data-i': rid(p) });
+        tx.textContent = sc.labels[p]; gLeaf.append(tx);
+      }
+    }
+    svg.append(gBr, gHit, gLeaf);
+    if (o.axis) S.axisX(svg, sx, top + n * pitch + 4, { label: 'Distance' });
+    const inst = {
+      svg, height: H,
+      recolor(k) {
+        const cl = statsFor(k).cl;
+        for (let s = 0; s < n - 1; s++) { const col = s < n - k ? colorOf(cl[M.rep[s]]) : GRAY; segs[s][0].style.stroke = col; segs[s][1].style.stroke = col; }
+        for (let p = 0; p < n; p++) dots[p].style.fill = colorOf(cl[p]);
+      },
+      moveCut() {}, isDragging: () => false,
+    };
+    if (o.interactive) {
+      K.select.bind(svg, { points: () => Array.from({ length: n }, (_, p) => ({ i: rid(p), x: x0, y: lY[p] })), plot: [0, top, o.width, top + n * pitch] });
+      svg.addEventListener('click', (ev) => { // a branch selects every row beneath it (arrow mode only; the bound handler already ran)
+        if (K.select.mode() !== 'arrow') return;
+        const el = ev.target.closest && ev.target.closest('[data-node]'); if (!el) return;
+        K.select.toggle(leavesOf(+el.getAttribute('data-node')).map(rid), ev.shiftKey);
+      });
+      const y1 = top - 8, y2 = top + n * pitch + 4;
+      const g = S.el('g'), hit = S.el('rect', { class: 'hc-cut-hit', y: y1, height: y2 - y1, width: 14 });
+      const line = S.el('line', { class: 'hc-cut-line', y1, y2 }), gTop = S.el('polygon', { class: 'hc-cut-grip' }), gBot = S.el('polygon', { class: 'hc-cut-grip' });
+      const lab = S.el('text', { class: 'hc-cut-lbl', y: y1 - 5, 'text-anchor': 'middle' });
+      const tt = S.el('title'); tt.textContent = 'Drag to change the number of clusters'; hit.append(tt);
+      g.append(hit, line, gTop, gBot, lab); svg.append(g);
+      const dia = (x, y) => `${x},${y - 5} ${x + 5},${y} ${x},${y + 5} ${x - 5},${y}`;
+      const place = (x, k) => {
+        hit.setAttribute('x', x - 7); line.setAttribute('x1', x); line.setAttribute('x2', x);
+        gTop.setAttribute('points', dia(x, y1)); gBot.setAttribute('points', dia(x, y2)); lab.setAttribute('x', x); lab.textContent = `k = ${k}`;
+      };
+      const cutX = (k) => {
+        const lo = n - k - 1 >= 0 ? sx(M.hd[n - k - 1]) : x0, hi = n - k <= n - 2 ? sx(M.hd[n - k]) : x1;
+        return (lo + hi) / 2;
+      };
+      let dragging = false;
+      const svgX = (ev) => { const r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * (o.width / r.width); };
+      g.addEventListener('pointerdown', (ev) => { dragging = true; g.setPointerCapture(ev.pointerId); ev.preventDefault(); ev.stopPropagation(); });
+      g.addEventListener('pointermove', (ev) => {
+        if (!dragging) return;
+        const x = clamp(svgX(ev), x0, x1), t = sx.invert(x);
+        let applied = 0; while (applied < n - 1 && M.hd[applied] <= t) applied++;
+        const k = clamp(n - applied, 1, kMax());
+        place(x, k);
+        if (k !== view.k) o.onCut(k);
+      });
+      g.addEventListener('pointerup', () => { if (!dragging) return; dragging = false; place(cutX(view.k), view.k); });
+      g.addEventListener('pointercancel', () => { dragging = false; place(cutX(view.k), view.k); });
+      g.addEventListener('click', (ev) => ev.stopPropagation()); // a drag must not clear the selection
+      inst.moveCut = (k) => place(cutX(k), k);
+      inst.isDragging = () => dragging;
+    }
+    return inst;
+  }
+
+  // ---------- distance graph: height of each of the last merges by number of clusters ----------
+  function drawDistance() {
+    if (!refs.distBody) return;
+    const sc = last, n = sc.n, m = Math.min(n - 1, 40);
+    const W = 380, H = 190, l = 52, r = 14, t = 10, bt = 42;
+    const hs = []; for (let c = 1; c <= m; c++) hs.push(sc.heights[n - 1 - c]);
+    const sx = S.linear([0.5, m + 0.5], [l, W - r]), sy = S.linear([0, (Math.max(...hs) || 1) * 1.06], [H - bt, t]);
+    const svg = S.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    const cs = hs.map((_, i) => i + 1);
+    S.path(svg, cs, hs, sx, sy, 'hc-dist-line');
+    if (view.k <= m) {
+      svg.append(S.el('line', { class: 'hc-dist-drop', x1: sx(view.k), x2: sx(view.k), y1: sy(hs[view.k - 1]), y2: H - bt }));
+      svg.append(S.el('circle', { class: 'hc-dist-mark', cx: sx(view.k), cy: sy(hs[view.k - 1]), r: 5.5 }));
+    }
+    cs.forEach((c, i) => {
+      const dot = S.el('circle', { class: 'hc-dist-pt', cx: sx(c), cy: sy(hs[i]), r: 2.8 });
+      const tt = S.el('title'); tt.textContent = `${c} cluster${c > 1 ? 's' : ''}: joined at distance ${K.fmt.best(hs[i])}${c <= kMax() ? '. Click to cut here.' : ''}`; dot.append(tt);
+      dot.addEventListener('click', () => { if (c <= kMax()) setK(c); });
+      svg.append(dot);
+    });
+    const stepX = m <= 12 ? 1 : m <= 24 ? 2 : 5;
+    S.axisX(svg, sx, H - bt, { label: 'Number of Clusters', ticks: cs.filter((c) => c === 1 || c % stepX === 0), format: (v) => String(Math.round(v)) });
+    S.axisY(svg, sy, l, { label: 'Distance', count: 5 });
+    refs.distBody.replaceChildren(h('div', { class: 'sl-plot' }, svg), h('div', { class: 'hc-hint', text: n - 1 > m ? `The last ${m} merges are shown. Click a point to cut the tree there.` : 'Click a point to cut the tree there.' }));
+  }
+
+  // ---------- clustering history ----------
+  function historyBody() {
+    const sc = last, n = sc.n, hs = sc.history, from = n <= 500 ? 0 : n - 1 - 200;
+    refs.histRows = new Map();
+    const rows = [];
+    for (let s = from; s < n - 1; s++) {
+      const tr = h('tr', null, h('td', { class: 'num', text: s + 1 }), h('td', { class: 'num', text: hs.clusters[s] }), h('td', { class: 'num', text: K.fmt.best(hs.distance[s]) }), h('td', { text: sc.labels[hs.leader[s]] }), h('td', { text: sc.labels[hs.joiner[s]] }));
+      refs.histRows.set(hs.clusters[s], tr); rows.push(tr);
+    }
+    const thead = h('thead', null, h('tr', null, h('th', { class: 'num', text: 'Step' }), h('th', { class: 'num', text: 'Number of Clusters' }), h('th', { class: 'num', text: 'Distance' }), h('th', { text: 'Leader' }), h('th', { text: 'Joiner' })));
+    refs.histBox = h('div', { class: 'hc-hist' }, h('table', { class: 'sl-table' }, thead, h('tbody', null, ...rows)));
+    const kids = [refs.histBox];
+    if (from > 0) kids.push(h('div', { class: 'hc-hint', text: `Showing the last ${n - 1 - from} of ${n - 1} merges.` }));
+    return h('div', null, ...kids);
+  }
+  function markHistory() {
+    if (!refs.histRows) return;
+    for (const tr of refs.histRows.values()) tr.classList.remove('selected');
+    const tr = refs.histRows.get(view.k);
+    if (tr) { tr.classList.add('selected'); if (refs.histBox && refs.histBox.clientHeight) refs.histBox.scrollTop = tr.offsetTop - refs.histBox.clientHeight / 2; }
+  }
+
+  // ---------- cluster summary ----------
+  function selectCluster(j, additive) {
+    const cl = statsFor(view.k).cl, ids = [];
+    for (let p = 0; p < cl.length; p++) if (cl[p] === j) ids.push(rid(p));
+    K.select.toggle(ids, additive);
+  }
+  function drawSummary() {
+    if (!refs.sumBody) return;
+    const sc = last, st = statsFor(view.k), p = sc.columns.length;
+    if (!st.mr) { refs.sumBody.replaceChildren(h('div', { class: 'hc-hint', text: 'Updating cluster means from the server…' })); return; }
+    const head = h('thead', null, h('tr', null, h('th', { text: 'Cluster' }), h('th', { class: 'num', text: 'Count' }), ...sc.columns.map((c) => h('th', { class: 'num', text: c }))));
+    const rows = st.sizes.map((size, j) => {
+      const tr = h('tr', { 'data-cluster': j + 1, title: `Click to select the ${size} rows of cluster ${j + 1}` },
+        h('td', null, h('span', { class: 'hc-sw', style: `background:${colorOf(j + 1)}` }), String(j + 1)), h('td', { class: 'num', text: size }),
+        ...st.mr[j].map((v, i) => { const td = h('td', { class: 'num', text: K.fmt.best(+v.toPrecision(5)) }); td.style.background = zColor(st.mz[j][i]); return td; }));
+      tr.addEventListener('click', (ev) => selectCluster(j + 1, ev.shiftKey));
+      return tr;
+    });
+    const all = h('tr', { class: 'hc-all' }, h('td', { text: 'All' }), h('td', { class: 'num', text: sc.n }), ...sc.center.map((v) => h('td', { class: 'num', text: K.fmt.best(+v.toPrecision(5)) })));
+    refs.sumBody.replaceChildren(h('div', { class: 'hc-scroll-x' }, h('table', { class: 'sl-table hc-sum' }, head, h('tbody', null, ...rows, all))),
+      h('div', { class: 'hc-hint', text: 'Cells show the raw cluster mean, shaded by how far it is from the overall mean (red above, blue below). Click a row to select its rows.' }));
+    markSummarySelection();
+  }
+  function markSummarySelection() {
+    if (!refs.sumBody) return;
+    const sel = K.select.get(), st = statsFor(view.k);
+    refs.sumBody.querySelectorAll('tr[data-cluster]').forEach((tr) => {
+      const j = +tr.getAttribute('data-cluster'); let all = sel.size === st.sizes[j - 1];
+      if (all) for (let p = 0; p < st.cl.length && all; p++) if (st.cl[p] === j && !sel.has(rid(p))) all = false;
+      tr.classList.toggle('selected', all && sel.size > 0);
+    });
+  }
+
+  // ---------- two way clustering: row dendrogram beside a blue-white-red heat map ----------
+  function twoWayBody() {
+    const sc = last, nH = sc.matrix.length, p = sc.columns.length;
+    const rowH = clamp(560 / nH, 0.3, 14), cellW = clamp(Math.floor(300 / p), 12, 44);
+    const maxLab = Math.min(16, Math.max(...sc.columns.map((c) => c.length)));
+    const headH = Math.round(maxLab * 5.6 * 0.82 + 14), w = p * cellW, hgt = Math.max(1, Math.round(nH * rowH));
+    const posOfRow = (r) => sc.order[sc.heat_rows[r]];
+    const hs = S.create(w + 50, headH);
+    sc.columns.forEach((c, i) => {
+      const x = i * cellW + cellW / 2, t = S.el('text', { x, y: headH - 4, transform: `rotate(-55 ${x} ${headH - 4})`, class: 'hc-colname' });
+      t.textContent = c.length > 16 ? c.slice(0, 15) + '…' : c; hs.append(t);
+    });
+    const dpr = window.devicePixelRatio || 1, cv = h('canvas');
+    cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.width = w + 'px'; cv.style.height = hgt + 'px';
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    for (let r = 0; r < nH; r++) {
+      const y0 = Math.floor(r * rowH), y1 = Math.max(y0 + 1, Math.ceil((r + 1) * rowH)), row = sc.matrix[r];
+      for (let i = 0; i < p; i++) { g.fillStyle = zColor(row[i]); g.fillRect(i * cellW, y0, cellW, y1 - y0); }
+    }
+    const ov = S.create(w, hgt, 'hc-overlay');
+    for (let r = 0; r < nH; r++) {
+      const pos = posOfRow(r), rect = S.el('rect', { class: 'hc-hrow', x: 0, y: (r * rowH).toFixed(2), width: w, height: Math.max(0.6, rowH).toFixed(2), 'data-i': rid(pos) });
+      if (rowH >= 3) { const t = S.el('title'); t.textContent = sc.labels[pos]; rect.append(t); }
+      ov.append(rect);
+    }
+    K.select.bind(ov, { points: () => Array.from({ length: nH }, (_, r) => ({ i: rid(posOfRow(r)), x: w / 2, y: (r + 0.5) * rowH })), plot: [0, 0, w, hgt] });
+    const wrap = h('div', { class: 'hc-heatwrap', style: `width:${w}px;height:${hgt}px` }, cv, ov);
+    const right = h('div', null, hs, wrap);
+    const kids = [];
+    if (!sc.heat_thinned) {
+      const d = buildDendro({ width: 120, pitch: rowH, labels: false, axis: false, interactive: false, top: headH });
+      d.recolor(view.k); dendros.push(d); kids.push(d.svg);
+    }
+    kids.push(right);
+    const lg = S.create(120, 12); for (let i = 0; i < 25; i++) lg.append(S.el('rect', { x: i * 4.8, y: 0, width: 4.9, height: 12, fill: zColor((i - 12) / 12 * 2.5) }));
+    const legend = h('div', { class: 'hc-legend' }, '-2.5', lg, '+2.5', 'SD from the column mean');
+    const note = sc.heat_thinned ? h('div', { class: 'hc-hint', text: `The matrix is thinned to ${nH} of ${sc.n} rows, so the row dendrogram is omitted here.` }) : null;
+    return h('div', null, h('div', { class: 'hc-scroll-x' }, h('div', { class: 'hc-tw' }, ...kids)), legend, note);
+  }
+
+  // ---------- parallel coordinate plots, one per cluster ----------
+  function drawParallel() {
+    if (!refs.parBody) return;
+    const sc = last, st = statsFor(view.k), p = sc.columns.length, nH = sc.matrix.length;
+    if (!st.mz) { refs.parBody.replaceChildren(h('div', { class: 'hc-hint', text: 'Updating from the server…' })); return; }
+    let lo = Infinity, hi = -Infinity;
+    for (const row of sc.matrix) for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    lo = Math.max(lo, -4); hi = Math.min(hi, 4);
+    const W = clamp(60 + p * 34, 200, 320), H = 176, l = 34, r = 10, t = 8, bt = 50;
+    const xs = Array.from({ length: p }, (_, i) => l + (p === 1 ? 0 : i * (W - l - r) / (p - 1)));
+    const sy = S.linear([lo - 0.15, hi + 0.15], [H - bt, t]);
+    const plots = st.sizes.map((size, j) => {
+      const svg = S.create(W, H); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+      svg.append(S.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+      if (lo < 0 && hi > 0) svg.append(S.el('line', { class: 'hc-pzero', x1: l, x2: W - r, y1: sy(0), y2: sy(0) }));
+      xs.forEach((x, i) => {
+        svg.append(S.el('line', { class: 'hc-pax', x1: x, x2: x, y1: t, y2: H - bt }));
+        const tx = S.el('text', { x, y: H - bt + 12, transform: `rotate(40 ${x} ${H - bt + 12})`, class: 'hc-colname' });
+        tx.textContent = sc.columns[i].length > 10 ? sc.columns[i].slice(0, 9) + '…' : sc.columns[i]; svg.append(tx);
+      });
+      const col = colorOf(j + 1), g = S.el('g');
+      for (let rr = 0; rr < nH; rr++) {
+        const pos = sc.order[sc.heat_rows[rr]];
+        if (st.cl[pos] !== j + 1) continue;
+        const row = sc.matrix[rr];
+        g.append(S.el('path', { class: 'hc-pline', stroke: col, d: 'M' + row.map((v, i) => `${xs[i].toFixed(1)} ${sy(clamp(v, lo, hi)).toFixed(1)}`).join('L'), 'data-i': rid(pos) }));
+      }
+      svg.append(g);
+      svg.append(S.el('path', { class: 'hc-pmean', stroke: col, d: 'M' + st.mz[j].map((v, i) => `${xs[i].toFixed(1)} ${sy(clamp(v, lo, hi)).toFixed(1)}`).join('L') }));
+      S.axisY(svg, sy, l, { ticks: [-2, 0, 2].filter((v) => v > lo && v < hi), format: (v) => String(v) });
+      K.select.bind(svg, { points: () => [], plot: [l, t, W - r, H - bt] });
+      return node(`Cluster ${j + 1} (n=${size})`, h('div', { class: 'sl-plot' }, svg));
+    });
+    refs.parBody.replaceChildren(h('div', { class: 'hc-pc' }, ...plots), h('div', { class: 'hc-hint', text: 'Thin lines are rows in the cluster (z-scores), the bold line is the cluster mean. Click a line to select that row.' }));
+    K.select.apply(refs.parBody);
+  }
+
+  // ---------- changing k ----------
+  function setK(k, fromUser = true) {
+    k = clamp(Math.round(k), 1, kMax());
+    if (k === view.k) { if (refs.stepper) refs.stepper.value = k; return; }
+    view.k = k;
+    for (const d of dendros) d.recolor(k);
+    if (main && !main.isDragging()) main.moveCut(k);
+    if (refs.stepper) refs.stepper.value = k;
+    drawSummary(); markHistory(); drawDistance();
+    if (view.parallel) drawParallel();
+    updateStatus();
+    if (fromUser) { changedFlag = true; scheduleNote(); }
+    if (last.heat_thinned && k !== last.k) { clearTimeout(recallTimer); recallTimer = setTimeout(() => recall({ k: view.k }), 350); }
+  }
+  function updateStatus() {
+    const sc = last; if (!sc || sc.error) return;
+    status(`Hierarchical Clustering ${sc.dataset} · n=${sc.n} · k=${view.k} · ${sc._nrow ?? sc.nrow_total} of ${sc._nrow_total ?? sc.nrow_total} rows · server call #${sc._call}`);
+  }
+
+  // ---------- Data Filter ----------
+  function stateFromFilter(f) { return K.filter.fromToolArg(f); }
+  // The linked data table beside the report: rows select with the plots; Keep/Exclude selected adds a row subset to the filter.
+  function rowsPanel(sc) { return K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } }); }
+  function syncFilter(sc) {
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = stateFromFilter(sc._spec?.filter);
+    filterPanel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() {
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      const arg = K.filter.toToolArg(filterState);
+      if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; }
+      recall({ filter: arg }, true);
+    }, 250);
+  }
+
+  // ---------- server round trip and launch panel ----------
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; render(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; return; }
+    const my = ++seq;
+    try {
+      const args = { ...(last._spec || {}), k: view.k, ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      const res = await ctx.call(args);
+      if (my !== seq) return;
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      view.launch = false; filterBusy = false; load(sc, true);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; render(); return; } fail('call failed: ' + (e && e.message)); }
+  }
+  function launchPanel(sc) {
+    return K.launch({
+      columns: sc.available || sc.columns.map((name) => ({ name, type: 'continuous' })),
+      roles: [{ key: 'y', label: 'Y, Columns', multiple: true }],
+      values: { y: sc.columns },
+      onOk: (v) => {
+        const cont = new Set((sc.available || []).filter((c) => c.type === 'continuous').map((c) => c.name));
+        const names = v.y.filter((n) => !sc.available || cont.has(n));
+        if (names.length < 2) { status('Choose at least 2 continuous columns for Y, Columns.'); return; }
+        recall({ columns: names });
+      },
+      onCancel: () => { view.launch = false; render(); },
+    });
+  }
+  function optionsBar(sc) {
+    const select = (items, value, onChange) => { const s = h('select', null, ...items.map(([v, l]) => h('option', { value: v, text: l }))); s.value = value; s.addEventListener('change', () => onChange(s.value)); return s; };
+    const check = (label, checked, onChange) => { const cb = h('input', { type: 'checkbox' }); cb.checked = checked; cb.addEventListener('change', () => onChange(cb.checked)); return h('label', null, cb, label); };
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: 'Y, Columns…' });
+    btn.addEventListener('click', () => { view.launch = !view.launch; render(); });
+    const stepper = h('input', { type: 'number', min: 1, max: kMax(), step: 1 }); stepper.value = view.k; refs.stepper = stepper;
+    stepper.addEventListener('change', () => setK(Number(stepper.value) || view.k));
+    const minus = h('button', { class: 'sl-btn', type: 'button', text: '−', title: 'One fewer cluster' }), plus = h('button', { class: 'sl-btn', type: 'button', text: '+', title: 'One more cluster' });
+    minus.addEventListener('click', () => setK(view.k - 1)); plus.addEventListener('click', () => setK(view.k + 1));
+    if (!askBtn && K.chat) askBtn = K.chat.button(() => noteText() + ' What distinguishes these clusters?', () => pushSpec(last), () => ({ n: last.n, k: view.k }));
+    if (!fsBtn && K.display) fsBtn = K.display.fullscreenButton();
+    return h('div', { class: 'hc-opts' }, btn,
+      h('label', null, 'Method ', select(METHODS, sc.method, (v) => recall({ method: v }))),
+      h('label', null, 'Distance ', select(DISTANCES, sc.distance, (v) => recall({ distance: v }))),
+      check('Standardize', sc.standardize, (v) => recall({ standardize: v })),
+      h('span', { class: 'hc-step' }, 'Number of clusters', minus, stepper, plus),
+      check('Two Way Clustering', view.twoWay, (v) => { view.twoWay = v; render(); }),
+      check('Parallel Coordinate Plots', view.parallel, (v) => { view.parallel = v; render(); }),
+      selBar, askBtn, fsBtn);
+  }
+
+  // ---------- main render ----------
+  function load(sc, changed = false) {
+    last = sc; changedFlag = !!changed; statsCache = new Map();
+    if (sc && !sc.error) { M = prep(sc); view.k = sc.k; } // before clearing: the selection listener reads the new tree
+    refs = {};
+    K.select.clear();
+    render();
+  }
+  function render() {
+    const sc = last; dendros = []; main = null; refs = {};
+    root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'hc-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Hierarchical Clustering failed'); return; }
+    M = prep(sc); view.k = clamp(view.k, 1, kMax());
+    syncFilter(sc);
+    if (!selBar) selBar = K.select.toolbar();
+    const total = sc._nrow_total ?? sc.nrow_total;
+    const pitch = clamp(500 / sc.n, 2.2, 14);
+    main = buildDendro({ width: 540, pitch, labels: true, axis: true, interactive: true, top: 26, onCut: (k) => setK(k) });
+    dendros.push(main); main.recolor(view.k); main.moveCut(view.k);
+    refs.distBody = h('div'); refs.sumBody = h('div');
+    const kids = [
+      h('div', { class: 'hc-note sl-muted', text: `Method: ${methodName(sc.method)} · Distance: ${distName(sc.distance)} · ${sc.standardize ? 'Standardized' : 'Not standardized'} · N: ${sc.n}` + (total > sc.n ? ` of ${total} rows` : '') + (sc.label_column ? ` · Label: ${sc.label_column}` : '') }),
+      node('Dendrogram', h('div', null, h('div', { class: 'hc-scroll' }, main.svg),
+        h('div', { class: 'hc-hint', text: 'Drag the red line to cut the tree into more or fewer clusters. Click a branch or a cluster row to select its rows; Box and Lasso work on the leaves.' }))),
+      node('Distance Graph', refs.distBody),
+      node('Clustering History', historyBody(), true),
+      node('Cluster Summary', refs.sumBody),
+    ];
+    if (view.twoWay) kids.push(node('Two Way Clustering', twoWayBody()));
+    if (view.parallel) { refs.parBody = h('div'); kids.push(node('Parallel Coordinate Plots', refs.parBody)); }
+    root.append(...[optionsBar(sc), view.launch ? launchPanel(sc) : null,
+      h('div', { class: 'hc-layout' }, h('div', { class: 'sl-side' }, filterPanel, rowsPanel(sc)), h('div', { class: 'hc-report' },node('Hierarchical Clustering', kids)))].filter(Boolean));
+    drawDistance(); drawSummary(); markHistory(); drawParallel();
+    K.select.apply(root);
+    updateStatus();
+    pushContext();
+  }
+
+  // ---------- context for the model ----------
+  /** The spec saved with the tile must fit in 512 bytes of JSON: drop the column list, then the filter, as needed. */
+  function pushSpec(sc) {
+    const base = { dataset: sc._spec?.dataset ?? sc.dataset, method: sc.method, distance: sc.distance, standardize: sc.standardize, k: view.k }, filter = K.filter.toToolArg(filterState);
+    const tries = [{ ...base, columns: sc.columns, ...(filter ? { filter } : {}) }, { ...base, ...(filter ? { filter } : {}) }, base];
+    return tries.find((t) => JSON.stringify(t).length <= 480) || base;
+  }
+  function noteText() {
+    const sc = last, st = statsFor(view.k), sel = K.select.size();
+    let s = `Hierarchical clustering of ${sc.n} rows (${methodName(sc.method)} linkage, ${sc.distance} distance, ${sc.standardize ? 'standardized' : 'not standardized'}) on ${sc.columns.join(', ')}: k=${view.k}, cluster sizes ${st.sizes.join('/')}.`;
+    if (st.mz) {
+      const lines = st.sizes.slice(0, 8).map((size, j) => `Cluster ${j + 1} (n=${size}): ${standouts(st.mz, sc.columns, j)}.`);
+      s += ' Standout columns, as standardized cluster means in SD units: ' + lines.join(' ') + (st.sizes.length > 8 ? ' (further clusters omitted)' : '');
+    }
+    if (sel) {
+      let which = '';
+      for (let j = 1; j <= st.sizes.length && !which; j++) if (sel === st.sizes[j - 1]) { let all = true; for (let p = 0; p < st.cl.length && all; p++) if (st.cl[p] === j && !K.select.has(rid(p))) all = false; if (all) which = ` (all of cluster ${j})`; }
+      s += ` ${sel} rows are selected${which}.`;
+    } else s += ' No rows are selected.';
+    return s;
+  }
+  function pushContext() {
+    if (!ctx || !last || last.error) return;
+    ctx.pushContext(pushSpec(last), { n: last.n, k: view.k }, changedFlag, noteText());
+  }
+  function scheduleNote() { clearTimeout(noteTimer); noteTimer = setTimeout(pushContext, 400); }
+
+  K.select.on(() => { if (!last) return; K.select.apply(root); markSummarySelection(); scheduleNote(); });
+  window.__tileDebug = {
+    render: (sc) => load(sc, false),
+    setK: (k) => setK(k),
+    setView: (v) => { Object.assign(view, v); if (last) render(); },
+    select: (ids) => K.select.replace(ids),
+    stats: (k) => { const st = statsFor(k ?? view.k); return { k: st.k, sizes: st.sizes, cl: Array.from(st.cl) }; },
+    note: () => noteText(),
+    state: () => ({ view: { ...view }, changed: changedFlag, selected: K.select.size(), filter: K.filter.toToolArg(filterState) ?? null, spec: last ? pushSpec(last) : null }),
+  };
+
+  ctx = await K.connect({
+    toolName: 'hierarchical_cluster',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); },
+  });
+  if (K.chat) K.chat.init(ctx);
+  pushContext(); // a result may have arrived before the handshake finished
+</script>
+</body>
+</html>

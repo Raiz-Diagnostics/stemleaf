@@ -1,0 +1,89 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "Ktrans L-ROI",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "hif1a",
+        "positive": "high",
+        "score": "ktrans_l",
+        "direction": "lower",
+        "youden": true
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "cutoff": "curves.0.cutoff",
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "youden": "curves.0.youden.youden"
+      }
+    },
+    {
+      "label": "Ktrans S-ROI",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "hif1a",
+        "positive": "high",
+        "score": "ktrans_s",
+        "direction": "lower",
+        "youden": true
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "cutoff": "curves.0.cutoff",
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "youden": "curves.0.youden.youden"
+      }
+    },
+    {
+      "label": "Kep L-ROI",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "hif1a",
+        "positive": "high",
+        "score": "kep_l",
+        "direction": "lower",
+        "youden": true
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "cutoff": "curves.0.cutoff",
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "youden": "curves.0.youden.youden"
+      }
+    },
+    {
+      "label": "Kep S-ROI",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "hif1a",
+        "positive": "high",
+        "score": "kep_s",
+        "direction": "lower",
+        "youden": true
+      },
+      "extract": {
+        "auc": "curves.0.auc",
+        "auc_lo": "curves.0.auc_lower",
+        "auc_hi": "curves.0.auc_upper",
+        "auc_se": "curves.0.auc_se",
+        "cutoff": "curves.0.cutoff",
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "youden": "curves.0.youden.youden"
+      }
+    }
+  ]
+}

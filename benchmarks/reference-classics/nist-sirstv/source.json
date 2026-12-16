@@ -1,0 +1,104 @@
+{
+  "id": "nist-sirstv",
+  "section": "reference-classics",
+  "title": "NIST StRD SiRstv: one-way ANOVA, 5 instruments x 5 replicates (lower difficulty)",
+  "citation": {
+    "authors": "NIST Information Technology Laboratory, Statistical Reference Datasets (StRD)",
+    "title": "StRD dataset SiRstv",
+    "journal_or_publisher": "National Institute of Standards and Technology",
+    "year": null,
+    "doi": null,
+    "pmid": null,
+    "data_reference_in_file": "Ehrstein, James and Croarkin, M. Carroll. Unpublished NIST dataset.",
+    "verified_from": "https://www.itl.nist.gov/div898/strd/ (the .dat file, read 2026-11-12)",
+    "unverified_fields": [
+      "year of certification (not stated in the file)"
+    ]
+  },
+  "license": {
+    "status": "NIST public information (StRD reference datasets, NIST Information Technology Laboratory)",
+    "where_stated": "https://www.nist.gov/oism/copyrights: \"information presented on NIST sites are considered public information and may be distributed or copied\" (applies except material marked as copyrighted; the StRD files carry no copyright mark)",
+    "redistribution": true
+  },
+  "data": {
+    "url": "https://www.itl.nist.gov/div898/strd/anova/SiRstv.dat",
+    "retrieved": "2026-11-12",
+    "raw_file": "SiRstv.dat",
+    "sha256": "5a4f02d7f256e18c30dcad1b81e0260bb810b5ac113f6107e06dee168d07663e",
+    "bytes": 2032,
+    "committed": true
+  },
+  "analysis": {
+    "method": "One-way analysis of variance (Y by X, Oneway)",
+    "tool": "fit_y_by_x",
+    "description": "One-way ANOVA of the response on the treatment column treated as nominal.",
+    "curation_decisions": [
+      "The data block of the .dat file is copied digit for digit (curate.mjs, ../lib/nist.mjs); no row is dropped.",
+      "The certified values are read from the same file."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "c60907c31c1d5c9a4a73cf34bbb1a7ea62e08460ed15358aa86d3d58dd41e1df"
+  },
+  "published_values": [
+    {
+      "key": "ss_between",
+      "label": "Between-groups sum of squares",
+      "printed": "5.11462616000000E-02",
+      "value": 0.0511462616,
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "quote": "Between Instrument 4 5.11462616000000E-02 1.27865654000000E-02 1.18046237440255E+00"
+    },
+    {
+      "key": "ms_between",
+      "label": "Between-groups mean square",
+      "printed": "1.27865654000000E-02",
+      "value": 0.0127865654,
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "quote": "Between Instrument 4 5.11462616000000E-02 1.27865654000000E-02 1.18046237440255E+00"
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "1.18046237440255E+00",
+      "value": 1.18046237440255,
+      "location": "SiRstv.dat, Certified Values, line 41",
+      "quote": "Between Instrument 4 5.11462616000000E-02 1.27865654000000E-02 1.18046237440255E+00"
+    },
+    {
+      "key": "ss_within",
+      "label": "Within-groups sum of squares",
+      "printed": "2.16636560000000E-01",
+      "value": 0.21663656,
+      "location": "SiRstv.dat, Certified Values, line 42",
+      "quote": "Within Instrument 20 2.16636560000000E-01 1.08318280000000E-02"
+    },
+    {
+      "key": "ms_within",
+      "label": "Within-groups mean square",
+      "printed": "1.08318280000000E-02",
+      "value": 0.010831828,
+      "location": "SiRstv.dat, Certified Values, line 42",
+      "quote": "Within Instrument 20 2.16636560000000E-01 1.08318280000000E-02"
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "1.90999039051129E-01",
+      "value": 0.190999039051129,
+      "location": "SiRstv.dat, line 44",
+      "quote": "Certified R-Squared 1.90999039051129E-01"
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "1.04076068334656E-01",
+      "value": 0.104076068334656,
+      "location": "SiRstv.dat, line 47",
+      "quote": "Certified Residual Standard Deviation 1.04076068334656E-01"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 0 of 7 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.7 (ss_between, ms_between). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision."
+}

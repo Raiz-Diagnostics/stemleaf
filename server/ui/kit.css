@@ -1,0 +1,303 @@
+/* Stemleaf kit. Theme: cyan #00aeef accent, deep blue #2f6189, slate #5c6471, black and white.
+   DOM contract (kit.js): .sl-report > .sl-node > (.sl-node-head > .sl-tri + .sl-title [+ .sl-opts]) + .sl-node-body.
+   Text never uses the cyan on a light background (2.5:1); the cyan is for rules, fills and marks, and black text sits on it (8.4:1).
+   Plain CSS, no web fonts, no data: URIs, no network. */
+/* The variables sit on :root as well, because dialogs and tips are mounted on <body>, outside .sl-report. */
+:root,.sl-report{
+  --sl-font:system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --sl-accent:#00aeef;         /* brand cyan: rules, fills, marks (never small text on light backgrounds) */
+  --sl-deep:#2f6189;           /* deep blue: links, focus rings, primary buttons, default data color */
+  --sl-slate:#5c6471;          /* secondary text, quiet marks */
+  --sl-pale:#eaf6fd;           /* pale cyan: header bars, hover */
+  --sl-bg:#f2f2f3;            /* report window */
+  --sl-surface:#fff;           /* cards, menus, dialogs, plot frames */
+  --sl-text:#111;
+  --sl-header-bg:var(--sl-pale);
+  --sl-header-text:#000;
+  --sl-rule:#d3d6db;           /* card border, table rules */
+  --sl-cell:#f2f2f3;           /* row-label cells */
+  --sl-frame:#aab0ba;          /* plot frame */
+  --sl-ctl:#7d8591;            /* control borders (3:1 on white) */
+  --sl-blue:#2f6189;           /* points, accents (the default series color) */
+  --sl-glyph-blue:#2f6189;
+  --sl-red:#d55e00;            /* fit lines (vermillion; color-blind safe next to the blue) */
+  --sl-box-red:#d55e00;        /* quantile boxes, loading circle */
+  --sl-green:#009e73;          /* mean diamonds */
+  --sl-pt:var(--sl-blue);
+  --sl-bar:#9bd9f6;
+  --sl-bar-edge:#2f6189;
+  --sl-band:rgba(213,94,0,.16); /* confidence band fill */
+  --sl-sel:#00aeef;            /* selection highlight (marks) */
+  --sl-sel-bg:#cdebfa;         /* selected row tint */
+  --sl-sig:#964c04;            /* significant p-value text: orange darkened to 4.5:1 on the table, row-label and selected-row backgrounds */
+  --sl-pos:#1f4f79;            /* positive correlation text */
+  --sl-neg:#9c2a00;            /* negative correlation text */
+  --sl-muted:#5c6471;
+}
+.sl-report{
+  accent-color:var(--sl-deep);
+  font:13px/1.4 var(--sl-font);color:var(--sl-text);background:var(--sl-bg);
+  padding:10px 12px;margin:0;text-align:left;-webkit-font-smoothing:antialiased;
+}
+/* Alternate palette (black markers, slate bars): add class "sl-alt" next to "sl-report". */
+.sl-report.sl-alt{--sl-pt:#000;--sl-bar:#c9ced6;--sl-bar-edge:#3d434d}
+.sl-report,.sl-report *,.sl-report *::before,.sl-report *::after{box-sizing:border-box}
+.sl-report p{margin:2px 0 6px}
+.sl-report a{color:var(--sl-deep)}
+
+/* ---- outline nodes: top-level nodes are white cards, headers are flat bars with a cyan rule ---- */
+.sl-node{display:block;width:fit-content;max-width:100%;margin:0 0 8px}
+.sl-report>.sl-node{width:auto}
+.sl-node:not(.sl-node-body .sl-node){background:var(--sl-surface);border:1px solid var(--sl-rule);border-radius:10px;padding:6px 8px 4px 6px}
+.sl-node-head{position:relative;display:flex;align-items:center;gap:6px;min-height:28px;padding:0 8px 0 8px;cursor:pointer;user-select:none;outline:0;
+  background:var(--sl-header-bg);border-left:4px solid var(--sl-accent);border-radius:0 6px 6px 0}
+.sl-node-head:hover{background:#dcf0fb}
+.sl-node-head:focus-visible{outline:2px solid var(--sl-deep);outline-offset:1px}
+.sl-node-body .sl-node>.sl-node-head{min-height:24px;background:var(--sl-bg);border-left-color:var(--sl-slate)}
+.sl-node-body .sl-node>.sl-node-head:hover{background:#e6e8eb}
+.sl-tri{flex:none;width:7px;height:7px;margin:0 4px 3px 1px;border-right:2px solid var(--sl-deep);border-bottom:2px solid var(--sl-deep);
+  transform:rotate(45deg);transition:transform .1s}
+.sl-node.collapsed>.sl-node-head .sl-tri{transform:rotate(-45deg);margin:0 5px 0 0}
+.sl-title{flex:1;min-width:0;display:flex;align-items:center;gap:4px;padding:0;background:none;border:0;color:var(--sl-header-text);
+  font-size:13px;font-weight:650;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-node-body .sl-node>.sl-node-head .sl-title{font-size:12.5px;font-weight:600}
+/* The options control: a cyan pill with three black dots at the right end of a header (replaces any menu glyph). Tiles give their
+   own button the class "sl-opts" (keep its aria-label). */
+.sl-opts{flex:none;position:relative;width:30px;height:18px;margin:0 0 0 4px;padding:0;border:1px solid transparent;border-radius:9px;
+  background:var(--sl-accent);color:#000;cursor:pointer;z-index:2}
+.sl-opts::before{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;
+  background:currentColor;box-shadow:-6px 0 0 currentColor,6px 0 0 currentColor}
+.sl-opts:hover,.sl-opts.open,.sl-opts[aria-expanded="true"]{background:var(--sl-deep);color:#fff}
+.sl-opts:focus-visible{outline:2px solid var(--sl-deep);outline-offset:2px}
+.sl-node-body{padding:6px 4px 2px 14px}
+.sl-node.collapsed>.sl-node-body{display:none}
+.sl-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 16px}
+.sl-row>.sl-node{flex:0 0 auto}
+
+/* ---- tables: flat, ruled, cyan header rule ---- */
+.sl-table{border-collapse:collapse;margin:2px 0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sl-table caption{caption-side:top;text-align:left;font-weight:650;padding:0 0 3px}
+.sl-table th,.sl-table td{padding:2px 8px;line-height:18px;text-align:left;vertical-align:bottom;border:0;border-bottom:1px solid #e3e5e9}
+.sl-table thead th{font-weight:650;background:var(--sl-pale);border-bottom:2px solid var(--sl-accent)}
+.sl-table tbody th,.sl-table:not(.sl-datatable) tbody td:first-child:not(.num){font-weight:500;background:var(--sl-cell)}
+.sl-table th.num,.sl-table td.num{text-align:right}
+.sl-table tr.bold td,.sl-table tr.bold th{font-weight:700}
+.sl-table td.p{text-align:right}
+.sl-table .sig,.sl-table td.sig{color:var(--sl-sig);font-weight:600}
+.sl-table.plain th,.sl-table.plain td{border-bottom:0}
+.sl-table.plain thead th,.sl-table.plain tbody td:first-child,.sl-table.plain tbody th{background:none;border:0;font-weight:400}
+.sl-table td.pos{color:var(--sl-pos)}
+.sl-table td.neg{color:var(--sl-neg)}
+.sl-table tr.selected td,.sl-table tr.selected th{background:var(--sl-sel-bg)}
+.sl-kv th{white-space:nowrap}
+
+/* ---- plots (inline SVG; stroke/fill inherit from the g groups kit.js emits) ---- */
+.sl-plot{display:block;margin:2px 0 6px;line-height:0}
+.sl-svg,.sl-plot svg{display:block;overflow:visible;font:11px var(--sl-font)}
+.sl-svg text,.sl-plot text{fill:var(--sl-text);stroke:none;font-size:11px}
+.sl-axis{stroke:var(--sl-slate);stroke-width:1;fill:none;shape-rendering:crispEdges}
+.sl-axis text,text.sl-axis{fill:var(--sl-text);stroke:none}
+.sl-axis-label,.sl-axis .sl-axis-label{font-size:12px}
+.sl-grid{stroke:#e1e4e8;stroke-width:1;fill:none;shape-rendering:crispEdges}
+.sl-frame{fill:#fff;stroke:var(--sl-frame);stroke-width:1;shape-rendering:crispEdges}
+.sl-pt{fill:var(--sl-pt);stroke:none}
+.sl-pt.selected,.sl-pt.sl-sel{fill:var(--sl-sel);stroke:#0b2b40;stroke-width:1}
+.sl-pt.dim{fill:#bfc4cc}
+.sl-bar{fill:var(--sl-bar);stroke:var(--sl-bar-edge);stroke-width:1;shape-rendering:crispEdges}
+.sl-bar.selected,.sl-bar.sl-sel{fill:var(--sl-sel)}
+.sl-box{stroke:#0f2a3d;stroke-width:1;fill:none;shape-rendering:crispEdges}
+.sl-box.red{stroke:var(--sl-box-red)}
+.sl-box .sl-pt{fill:#0f2a3d;stroke:none}
+.sl-box.red .sl-pt{fill:var(--sl-box-red)}
+.sl-mean{stroke:var(--sl-slate);stroke-width:1;stroke-dasharray:3 2;shape-rendering:crispEdges}
+.sl-fit{stroke:var(--sl-red);stroke-width:1.75;fill:none}
+.sl-band{fill:var(--sl-band);stroke:none}
+.sl-diamond{stroke:var(--sl-green);stroke-width:1.25;fill:none}
+.sl-diamond.dark{stroke:#333}
+.sl-ref{stroke:var(--sl-slate);stroke-width:1;stroke-dasharray:2 2;fill:none}
+
+/* ---- launch panel: rounded cards, letter badges for column types ---- */
+.sl-launch{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 14px}
+.sl-launch-cols,.sl-roles{background:var(--sl-bg);border:1px solid var(--sl-rule);border-radius:10px;padding:10px 12px}
+.sl-launch-title{margin:0 0 6px;font-weight:650}
+.sl-col-list{min-width:170px;max-height:180px;overflow-y:auto;padding:3px 0;background:#fff;border:1px solid var(--sl-ctl);border-radius:6px}
+.sl-col{display:flex;align-items:center;gap:6px;padding:2px 6px;line-height:18px;white-space:nowrap;cursor:default}
+.sl-col:hover{background:var(--sl-pale)}
+.sl-col.selected{background:var(--sl-deep);color:#fff}
+.sl-type-cont,.sl-type-nom,.sl-type-ord{flex:none;display:inline-flex;align-items:center;justify-content:center;width:17px;height:15px;border-radius:4px;
+  background:var(--sl-deep);color:#fff;font:700 9px/1 var(--sl-font)}
+.sl-type-cont::before{content:"#"}
+.sl-type-nom{background:var(--sl-slate)}
+.sl-type-nom::before{content:"A"}
+.sl-type-ord{background:#fff;color:var(--sl-deep);box-shadow:inset 0 0 0 1.5px var(--sl-deep)}
+.sl-type-ord::before{content:"\2261"}
+.sl-col.selected .sl-type-cont,.sl-col.selected .sl-type-nom{background:#fff;color:var(--sl-deep)}
+.sl-roles{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:start}
+.sl-roles>.sl-launch-title{grid-column:1/-1;margin:0}
+.sl-role{grid-column:1;display:flex;align-items:flex-start;gap:6px}
+.sl-role-btn{min-width:98px}
+.sl-slot{flex:1;min-width:200px;min-height:28px;padding:3px 6px;background:#fff;border:1px solid var(--sl-ctl);border-radius:6px;
+  display:flex;flex-direction:column;gap:1px;line-height:18px}
+.sl-slot .sl-muted{font-style:italic}
+.sl-chip{display:block;padding:0 3px;border-radius:3px;cursor:default}
+.sl-chip:hover{background:var(--sl-pale)}
+.sl-launch-actions{grid-column:2;grid-row:2/span 20;display:flex;flex-direction:column-reverse;gap:6px;align-self:start}
+.sl-btn{font:inherit;line-height:18px;color:var(--sl-text);background:#fff;border:1px solid var(--sl-ctl);
+  border-radius:6px;padding:3px 12px;min-width:76px;cursor:pointer;text-align:center}
+.sl-btn:hover{background:var(--sl-pale);border-color:var(--sl-deep)}
+.sl-btn:active{background:var(--sl-sel-bg)}
+.sl-btn:disabled{color:#7b8290;background:#f4f5f6;border-color:#cfd3d9;cursor:default}
+.sl-btn:focus-visible{outline:2px solid var(--sl-deep);outline-offset:2px}
+.sl-btn.primary{background:var(--sl-deep);border-color:var(--sl-deep);color:#fff}
+.sl-btn.primary:hover{background:#244c6d}
+
+/* ---- misc ---- */
+.sl-status{font-size:11.5px;color:var(--sl-muted);padding:3px 0 0}
+.sl-muted{color:var(--sl-muted)}
+
+/* ---- interaction (kit-interact.js): axis dialog, selection toolbar and marquee, Data Filter ---- */
+.sl-interactive { touch-action: none; }
+.sl-interactive .sl-axis text { cursor: ew-resize; }
+.sl-dialog-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.sl-dialog { background: var(--sl-surface, #fff); border: 1px solid var(--sl-rule, #bbb); box-shadow: 0 4px 16px rgba(0,0,0,0.2); padding: 10px 12px; min-width: 240px; font: inherit; }
+.sl-dialog-title { font-weight: 700; margin-bottom: 8px; }
+.sl-dialog-row { display: grid; grid-template-columns: 90px 1fr; gap: 6px; align-items: center; margin: 4px 0; }
+.sl-dialog-row input, .sl-dialog-row select { font: inherit; padding: 2px 4px; width: 120px; }
+.sl-dialog-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+.sl-toolbar { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
+.sl-tool.active { background: var(--sl-sel-bg, #cdebfa); border-color: var(--sl-blue, #3b6fb6); }
+.sl-marquee { fill: rgba(59,111,182,0.12); stroke: var(--sl-blue, #3b6fb6); stroke-width: 1; stroke-dasharray: 3 2; pointer-events: none; }
+.sl-pt.sl-sel, .sl-bar.sl-sel, [data-i].sl-sel { fill: var(--sl-red, #c0392b) !important; stroke: #000; stroke-width: 0.8; }
+.sl-dim { opacity: 0.25; }
+.sl-filter { min-width: 200px; max-width: 280px; }
+.sl-filter-bar { display: flex; gap: 4px; align-items: center; margin: 4px 0; }
+.sl-filter-bar select { font: inherit; }
+.sl-filter-item { border-top: 1px solid var(--sl-rule, #ddd); padding: 4px 0; }
+.sl-filter-head { display: flex; gap: 6px; align-items: center; }
+.sl-filter-head .sl-x { margin-left: auto; padding: 0 6px; }
+.sl-filter-range { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.sl-filter-range input { width: 80px; font: inherit; padding: 1px 3px; }
+.sl-filter-sliders input { width: 100%; display: block; margin: 0; }
+.sl-filter-levels { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+.sl-filter-level { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+tr.sl-sel td { background: var(--sl-sel-bg, #cdebfa) !important; }
+tr.sl-dim { opacity: 1; }
+/* ---- 3D plot and Claude bridge (kit-3d.js) ---- */
+.sl-3d { background: #fff; }
+.sl-3d-edge { stroke: #c8c8c8; stroke-width: 1; }
+.sl-3d-edge.near { stroke: #777; }
+.sl-3d-label { font-weight: 700; font-size: 12px; fill: #222; }
+.sl-3d-tick { font-size: 10px; fill: #555; }
+.sl-3d-vec { stroke: var(--sl-red, #c0392b); stroke-width: 1.4; }
+.sl-3d-veclabel { font-size: 11px; fill: var(--sl-red, #c0392b); }
+.sl-ask-wrap { display: inline-flex; gap: 6px; align-items: center; }
+.sl-ask { font-weight: 600; }
+.sl-ask-copy { display: block; width: 100%; max-width: 640px; margin-top: 4px; font: 11px/1.3 Consolas, 'Courier New', monospace; }
+/* Select popover: replaces the native <select> popup in standalone documents (StemleafKit.selectPopover). */
+.sl-pop { position: absolute; z-index: 60; background: var(--sl-surface, #fff); border: 1px solid #adadad; box-shadow: 0 4px 12px rgba(0,0,0,0.2); max-height: 240px; overflow: auto; padding: 2px 0; font: inherit; }
+.sl-pop-item { padding: 2px 10px; white-space: nowrap; cursor: default; }
+.sl-pop-item:hover { background: #eaf6fd; }
+.sl-pop-item.selected { background: #cdebfa; }
+.sl-pop-item.disabled { color: #999; }
+/* Notice box for saved documents (StemleafKit.standaloneNotice): a limit stated calmly, with the request to paste. */
+.sl-notice { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 8px; padding: 6px 8px; background: #fff8e1; border: 1px solid #e3c96b; color: var(--sl-text, #222); font: inherit; }
+.sl-notice-text { flex: 1 1 auto; line-height: 1.35; }
+.sl-notice .sl-x { padding: 0 6px; }
+/* Linked rows table beside a report (StemleafKit.rows): rows carry data-i like the plots, so one selection highlights both. */
+.sl-side { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.sl-rows { min-width: 200px; max-width: 440px; }
+.sl-rows-wrap { max-height: 240px; overflow: auto; border: 1px solid var(--sl-rule, #ddd); background: #fff; }
+/* An open Rows table takes the full width of the report: its column spans the row and the report moves below it. Closed, it returns to the narrow side column. */
+.sl-report :has(> * > .sl-rows > .sl-node:not(.collapsed)) { flex-wrap: wrap !important; }
+.sl-report :has(> .sl-rows > .sl-node:not(.collapsed)) { flex: 1 1 100% !important; width: 100%; max-width: 100% !important; min-width: 0; }
+.sl-rows:has(> .sl-node:not(.collapsed)) { width: 100%; max-width: 100%; }
+.sl-rows > .sl-node:not(.collapsed) { width: auto; }
+.sl-rows > .sl-node:not(.collapsed) .sl-rows-wrap { max-height: 380px; }
+.sl-rows > .sl-node:not(.collapsed) .sl-rows-table { min-width: 100%; }
+.sl-rows > .sl-node:not(.collapsed) .sl-rows-bars { flex-direction: row; flex-wrap: wrap; gap: 2px 10px; }
+.sl-rows-table { border-collapse: collapse; white-space: nowrap; font: inherit; }
+.sl-rows-table th { position: sticky; top: 0; background: #f3f3f3; text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--sl-rule, #ddd); }
+.sl-rows-table td { padding: 1px 6px; border-bottom: 1px solid #f0f0f0; }
+.sl-rows-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sl-rows-table td.rownum, .sl-rows-table th.rownum { color: #888; text-align: right; }
+.sl-rows-table tr.sl-dim { opacity: 1; }
+.sl-rows-table tr.sl-sel td { background: var(--sl-sel-bg, #cdebfa); }
+.sl-rows-table tr:hover td { background: #eaf6fd; cursor: default; }
+.sl-rows-only { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+.sl-type-rows::before { content: "≡"; color: #666; font-weight: 700; }
+/* Row states (StemleafKit.rows): hidden points vanish, colors and markers replace the default mark, labels sit beside points. */
+.sl-hidden { display: none !important; }
+.sl-has-marker { visibility: hidden; }
+.sl-marker { stroke-width: 1.2; }
+.sl-marker-plus, .sl-marker-x { fill: none !important; stroke-width: 1.6; }
+.sl-pt-label { font-size: 9px; fill: #333; pointer-events: none; }
+.sl-rows-table tr.sl-row-hidden td { color: #999; font-style: italic; }
+.sl-rows-table tr.sl-row-labeled td.rownum { font-weight: 700; }
+.sl-rows-bars { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 4px; }
+.sl-rows-bar { flex-wrap: wrap; }
+.sl-rows-bar .sl-btn { padding: 1px 6px; }
+.sl-rows-count { margin-left: 4px; }
+.sl-rows-name { font: inherit; width: 130px; padding: 1px 4px; }
+.sl-menu .sl-pop-item { display: flex; align-items: center; gap: 6px; }
+.sl-menu-hr { border-top: 1px solid #ddd; margin: 3px 0; }
+.sl-swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #777; }
+.sl-shape { width: 14px; height: 14px; fill: #444; stroke: #444; }
+.sl-axis-dialog { width: 330px; max-height: 92vh; overflow-y: auto; }
+.sl-dialog-cell { display: flex; align-items: center; gap: 6px; }
+.sl-dialog-cell input, .sl-dialog-cell select { min-width: 0; }
+.sl-dialog-cell input.sl-dialog-dec { width: 50px; }
+.sl-dialog-check { display: flex; align-items: center; gap: 6px; margin: 4px 0; cursor: pointer; }
+.sl-dialog-sec { font-weight: 700; margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid var(--sl-rule, #ddd); }
+.sl-dialog-actions-left { justify-content: flex-start; margin-top: 6px; }
+.sl-dialog-actions { flex-wrap: wrap; }
+.sl-swatches { display: inline-flex; gap: 4px; }
+.sl-swatch { width: 16px; height: 16px; padding: 0; border: 1px solid #adadad; cursor: pointer; }
+.sl-swatch.on { outline: 2px solid #2f6189; outline-offset: 1px; }
+.sl-ref-list { margin: 6px 0 0; max-height: 110px; overflow-y: auto; }
+.sl-ref-item { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.sl-ref-item > span:nth-child(2) { flex: 1; }
+.sl-ref-sw { display: inline-block; width: 26px; border-top: 2px solid #c0392b; }
+.sl-ref-rm { flex: none; width: 24px; padding: 0; line-height: 14px; }
+.sl-menu { position: fixed; z-index: 60; min-width: 160px; background: var(--sl-surface, #fff); border: 1px solid var(--sl-rule, #bbb); box-shadow: 0 2px 8px rgba(0,0,0,0.2); padding: 2px 0; font: inherit; }
+.sl-menu-item { padding: 4px 18px 4px 12px; cursor: default; white-space: nowrap; }
+.sl-menu-item:hover { background: #eaf6fd; }
+.sl-deco { pointer-events: none; }
+.sl-axis line.sl-minor { stroke: #999; }
+.sl-grid-major { stroke: #d2d2cc; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
+.sl-grid-minor { stroke: #e4e4df; stroke-width: 1; fill: none; shape-rendering: crispEdges; }
+.sl-ref-line { stroke-width: 1.25; fill: none; }
+.sl-ref-band { fill-opacity: 0.14; stroke: none; }
+.sl-ref-label { font-size: 11px; stroke: none; }
+.sl-dialog-backdrop.sl-axis-back { background: none; justify-content: flex-end; align-items: flex-start; pointer-events: none; }
+.sl-axis-back .sl-dialog { pointer-events: auto; margin: 8px; }
+
+/* Analyze menu and launch dialog (kit-platforms.js) */
+.sl-modal { font: 13px/1.4 var(--sl-font); color: var(--sl-text); accent-color: var(--sl-deep); position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.25); display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow: auto; }
+.sl-modal-box { background: var(--sl-surface, #fff); border: 1px solid var(--sl-rule, #bbb); box-shadow: 0 4px 18px rgba(0,0,0,0.3); padding: 10px 12px 12px; min-width: 420px; max-width: 92vw; font: inherit; }
+.sl-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.sl-launch-when { margin: 0 0 8px; max-width: 560px; }
+.sl-launch-msg { margin-top: 6px; color: #b03a2e; min-height: 1em; }
+.sl-launch-actions-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.sl-modal .sl-ask-copy { width: 100%; min-width: 400px; }
+.sl-analyze-btn { font-weight: 600; }
+.sl-menu .sl-pop-item.disabled { color: #555; font-weight: 600; background: #f3f3f3; }
+
+/* Settings dialogs (axis settings, reference lines): mounted on <body>, so the text style is set here, not inherited from .sl-report. */
+.sl-dialog-backdrop{font:13px/1.4 var(--sl-font);color:var(--sl-text);accent-color:var(--sl-deep)}
+.sl-dialog{border:1px solid var(--sl-rule);border-radius:12px;padding:14px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.sl-dialog-title{font-size:14px;font-weight:650;margin-bottom:10px}
+.sl-dialog-row{grid-template-columns:104px minmax(0,1fr);gap:8px;margin:6px 0}
+.sl-dialog-row>label{color:var(--sl-slate)}
+.sl-dialog-row input,.sl-dialog-row select{box-sizing:border-box;width:100%;min-height:28px;padding:3px 8px;border:1px solid var(--sl-ctl);border-radius:6px;background:#fff;color:var(--sl-text);font:inherit}
+.sl-dialog-row input:disabled,.sl-dialog-row select:disabled{background:#f4f5f6;color:#7b8290;border-color:#cfd3d9}
+.sl-dialog-row input:focus-visible,.sl-dialog-row select:focus-visible{outline:2px solid var(--sl-deep);outline-offset:1px}
+.sl-dialog-cell input,.sl-dialog-cell select{flex:1;width:auto}
+.sl-dialog-cell input.sl-dialog-dec{flex:none;width:64px}
+.sl-dialog-check{gap:8px;margin:6px 0}
+.sl-dialog-sec{font-weight:650;margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--sl-rule)}
+.sl-dialog-actions{gap:8px;margin-top:14px}
+.sl-swatches{gap:6px}
+.sl-swatch{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.25)}
+.sl-swatch.on{outline:2px solid var(--sl-deep);outline-offset:2px}
+.sl-ref-list{color:var(--sl-slate)}
+.sl-axis-dialog{width:348px}

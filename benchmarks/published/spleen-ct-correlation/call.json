@@ -1,0 +1,9 @@
+{
+  "table": "table.csv",
+  "runs": [
+    { "label": "SUVmean", "tool": "fit_y_by_x", "args": { "y": "spleen_suv_mean", "x": "spleen_cc_mm", "options": ["fit_line", "ellipse95"], "assumptions": false }, "extract": { "r": "ellipses.0.correlation", "p": "ellipses.0.signif_prob", "n": "ellipses.0.number" } },
+    { "label": "reading: SUVmax", "tool": "fit_y_by_x", "args": { "y": "spleen_suv_max", "x": "spleen_cc_mm", "options": ["fit_line", "ellipse95"], "assumptions": false }, "extract": { "r": "ellipses.0.correlation", "p": "ellipses.0.signif_prob", "n": "ellipses.0.number" } },
+    { "label": "reading: SUVmean ratio", "tool": "fit_y_by_x", "args": { "y": "ratio_suv_mean", "x": "spleen_cc_mm", "options": ["fit_line", "ellipse95"], "assumptions": false }, "extract": { "r": "ellipses.0.correlation", "p": "ellipses.0.signif_prob", "n": "ellipses.0.number" } },
+    { "label": "reading: SUVmax ratio", "tool": "fit_y_by_x", "args": { "y": "ratio_suv_max", "x": "spleen_cc_mm", "options": ["fit_line", "ellipse95"], "assumptions": false }, "extract": { "r": "ellipses.0.correlation", "p": "ellipses.0.signif_prob", "n": "ellipses.0.number" } }
+  ]
+}

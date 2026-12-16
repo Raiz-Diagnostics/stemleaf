@@ -1,0 +1,156 @@
+{
+  "id": "dce-hif-mannwhitney",
+  "section": "published",
+  "title": "Mann-Whitney U tests of eight DCE-MRI perfusion parameters between low and high HIF-1alpha expression in ovarian cancer",
+  "citation": {
+    "authors": "Lindgren A, Anttila M, Rautiainen S, Arponen O, Hamalainen K, Kononen M, Vanninen R, Sallinen H",
+    "title": "Dynamic contrast-enhanced perfusion parameters in ovarian cancer: Good accuracy in identifying high HIF-1alpha expression",
+    "journal": "PLoS One",
+    "year": 2019,
+    "volume_pages": "14(8): e0221340",
+    "doi": "10.1371/journal.pone.0221340",
+    "pmid": "31437208",
+    "pmcid": "PMC6705790",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC6705790"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC6705790), linking http://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Table (XLSX), sheet Taul1: one row per patient (30) with FIGO stage, grade, histology, dichotomized HIF-1alpha (1 low, 2 high) and eight DCE perfusion parameters",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0221340.s001",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0221340.s001.xlsx",
+    "sha256": "351b9257612f86529171cfb841f3459253480fedf005c9b97fc432cb4de75e60",
+    "bytes": 13599,
+    "committed": true,
+    "human_data": "Imaging parameters and tumor characteristics deposited by the authors; patient numbers only"
+  },
+  "analysis": {
+    "method_in_paper": "Mann-Whitney U test between HIF-1alpha low and high groups (Table 2); values in Table 2 are mean (SD); SPSS 22",
+    "tool": "fit_y_by_x (oneway, wilcoxon option: Wilcoxon / Kruskal-Wallis rank sums, normal approximation)",
+    "curation_decisions": [
+      "HIF-1alpha dic 1 = low (25 patients), 2 = high (5 patients); all 30 deposited patients are the paper's n = 30 (Table 1).",
+      "The p-values of all eight parameters are compared, and the mean and SD of Ktrans L-ROI in each group (a check that the deposited values are the analyzed ones)."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "5b9cd60abe8497763fe02f268a3fe3a3ef41ff256bd4c59103de5e571cd462df"
+  },
+  "published_values": [
+    {
+      "key": "p",
+      "run": "Ktrans L-ROI",
+      "label": "Mann-Whitney p, Ktrans L-ROI",
+      "printed": "0.021",
+      "value": 0.021,
+      "location": "Table 2, p-value column",
+      "quote": "Ktrans L-ROI | ... | 0.021"
+    },
+    {
+      "key": "p",
+      "run": "Ktrans S-ROI",
+      "label": "Mann-Whitney p, Ktrans S-ROI",
+      "printed": "0.018",
+      "value": 0.018,
+      "location": "Table 2, p-value column",
+      "quote": "Ktrans S-ROI | ... | 0.018"
+    },
+    {
+      "key": "p",
+      "run": "Kep L-ROI",
+      "label": "Mann-Whitney p, Kep L-ROI",
+      "printed": "0.032",
+      "value": 0.032,
+      "location": "Table 2, p-value column",
+      "quote": "Kep L-ROI | ... | 0.032"
+    },
+    {
+      "key": "p",
+      "run": "Kep S-ROI",
+      "label": "Mann-Whitney p, Kep S-ROI",
+      "printed": "0.033",
+      "value": 0.033,
+      "location": "Table 2, p-value column",
+      "quote": "Kep S-ROI | ... | 0.033"
+    },
+    {
+      "key": "p",
+      "run": "Ve L-ROI",
+      "label": "Mann-Whitney p, Ve L-ROI",
+      "printed": "0.388",
+      "value": 0.388,
+      "location": "Table 2, p-value column",
+      "quote": "Ve L-ROI | ... | 0.388"
+    },
+    {
+      "key": "p",
+      "run": "Ve S-ROI",
+      "label": "Mann-Whitney p, Ve S-ROI",
+      "printed": "0.420",
+      "value": 0.42,
+      "location": "Table 2, p-value column",
+      "quote": "Ve S-ROI | ... | 0.420"
+    },
+    {
+      "key": "p",
+      "run": "Vp L-ROI",
+      "label": "Mann-Whitney p, Vp L-ROI",
+      "printed": "0.419",
+      "value": 0.419,
+      "location": "Table 2, p-value column",
+      "quote": "Vp L-ROI | ... | 0.419"
+    },
+    {
+      "key": "p",
+      "run": "Vp S-ROI",
+      "label": "Mann-Whitney p, Vp S-ROI",
+      "printed": "0.488",
+      "value": 0.488,
+      "location": "Table 2, p-value column",
+      "quote": "Vp S-ROI | ... | 0.488"
+    },
+    {
+      "key": "mean_low",
+      "run": "Ktrans L-ROI",
+      "label": "Ktrans L-ROI mean, HIF low",
+      "printed": "0.88",
+      "value": 0.88,
+      "location": "Table 2",
+      "quote": "Ktrans L-ROI | 0.88 (0.96) | 0.30 (0.07) | 0.021"
+    },
+    {
+      "key": "sd_low",
+      "run": "Ktrans L-ROI",
+      "label": "Ktrans L-ROI SD, HIF low",
+      "printed": "0.96",
+      "value": 0.96,
+      "location": "Table 2",
+      "quote": "Ktrans L-ROI | 0.88 (0.96) | 0.30 (0.07) | 0.021"
+    },
+    {
+      "key": "mean_high",
+      "run": "Ktrans L-ROI",
+      "label": "Ktrans L-ROI mean, HIF high",
+      "printed": "0.30",
+      "value": 0.3,
+      "location": "Table 2",
+      "quote": "Ktrans L-ROI | 0.88 (0.96) | 0.30 (0.07) | 0.021"
+    },
+    {
+      "key": "sd_high",
+      "run": "Ktrans L-ROI",
+      "label": "Ktrans L-ROI SD, HIF high",
+      "printed": "0.07",
+      "value": 0.07,
+      "location": "Table 2",
+      "quote": "Ktrans L-ROI | 0.88 (0.96) | 0.30 (0.07) | 0.021"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "All eight Mann-Whitney p-values reproduced at the printed three decimals (Stemleaf: normal approximation of the rank-sum test). The four means and SDs of Ktrans L-ROI do not match (low: 0.84 (0.89) against 0.88 (0.96); high: 0.28 (0.08) against 0.30 (0.07)) although the rank test does; cause unknown (the descriptive table may have been computed on a different version of the values; group sizes 25 and 5 agree with Table 1)."
+}

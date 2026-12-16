@@ -1,0 +1,18 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "matched_pairs",
+      "args": { "y1": "dextro", "y2": "laevo", "assumptions": false },
+      "extract": {
+        "mean_diff": "reports.0.difference.mean_difference",
+        "mean_laevo": "reports.0.difference.mean_y2",
+        "sd_diff": "reports.0.difference.sd_difference",
+        "prob": "reports.0.difference.prob_lt",
+        "t_ratio": "reports.0.difference.t_ratio",
+        "df": "reports.0.difference.df"
+      }
+    }
+  ]
+}

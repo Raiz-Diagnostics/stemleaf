@@ -1,0 +1,123 @@
+{
+  "id": "melanoma-methylation-cox",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 12,
+    "matched": 0,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 12
+  },
+  "convention": null,
+  "note": "Not reproduced: none of the 12 values follow from the deposited source data. R coxph and survfit on the same table agree with Stemleaf (training HR 2.73 (2.08 to 3.59), Wald p 7.1e-13; medians 5101 and 1315 days), so the difference is between the deposited data and the printed numbers, not between Stemleaf and R (diagnostics/r_coxph_survfit.R). Cause unknown; the printed medians are not the plain medians of the time column either.",
+  "values": [
+    {
+      "key": "hr",
+      "label": "HR per unit risk score, training",
+      "printed": "2.72",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 2.7305837081072,
+      "stemleaf_at_printed_precision": 2.73,
+      "match": false
+    },
+    {
+      "key": "hr_lo",
+      "label": "lower 95%",
+      "printed": "1.91",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 2.07553132886756,
+      "stemleaf_at_printed_precision": 2.08,
+      "match": false
+    },
+    {
+      "key": "hr_hi",
+      "label": "upper 95%",
+      "printed": "3.88",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 3.59237525508643,
+      "stemleaf_at_printed_precision": 3.59,
+      "match": false
+    },
+    {
+      "key": "p",
+      "label": "p (Wald), training",
+      "printed": "1.73E-7",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 7.09247188770236e-13,
+      "stemleaf_at_printed_precision": 7.09e-13,
+      "match": false
+    },
+    {
+      "key": "hr",
+      "label": "HR per unit risk score, validation",
+      "printed": "3.58",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 2.25841095061123,
+      "stemleaf_at_printed_precision": 2.26,
+      "match": false
+    },
+    {
+      "key": "hr_lo",
+      "label": "lower 95%",
+      "printed": "2.04",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 1.5021846671123,
+      "stemleaf_at_printed_precision": 1.5,
+      "match": false
+    },
+    {
+      "key": "hr_hi",
+      "label": "upper 95%",
+      "printed": "6.29",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 3.39533489690413,
+      "stemleaf_at_printed_precision": 3.4,
+      "match": false
+    },
+    {
+      "key": "p",
+      "label": "p (Wald), validation",
+      "printed": "3.19E-6",
+      "location": "Results, paragraph on the risk score as a continuous variable",
+      "stemleaf": 0.0000900361780554822,
+      "stemleaf_at_printed_precision": 0.00009,
+      "match": false
+    },
+    {
+      "key": "median_low",
+      "label": "median OS (days), low risk, training",
+      "printed": "2639",
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "stemleaf": 5101,
+      "stemleaf_at_printed_precision": 5101,
+      "match": false
+    },
+    {
+      "key": "median_high",
+      "label": "median OS (days), high risk, training",
+      "printed": "1119",
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "stemleaf": 1315,
+      "stemleaf_at_printed_precision": 1315,
+      "match": false
+    },
+    {
+      "key": "median_low",
+      "label": "median OS (days), low risk, validation",
+      "printed": "2306",
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "stemleaf": 3195,
+      "stemleaf_at_printed_precision": 3195,
+      "match": false
+    },
+    {
+      "key": "median_high",
+      "label": "median OS (days), high risk, validation",
+      "printed": "1297",
+      "location": "Results, paragraph after the Kaplan-Meier description",
+      "stemleaf": 1413,
+      "stemleaf_at_printed_precision": 1413,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

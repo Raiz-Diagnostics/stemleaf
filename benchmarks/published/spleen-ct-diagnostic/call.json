@@ -1,0 +1,185 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "13 cm",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmean",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 130,
+        "ci_binomial": "wilson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    },
+    {
+      "label": "13 cm, Clopper-Pearson",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmean",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 130,
+        "ci_binomial": "clopper_pearson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    },
+    {
+      "label": "13 cm, reading: SUVmax reference",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmax",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 130,
+        "ci_binomial": "wilson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    },
+    {
+      "label": "12 cm",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmean",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 120,
+        "ci_binomial": "wilson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    },
+    {
+      "label": "12 cm, Clopper-Pearson",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmean",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 120,
+        "ci_binomial": "clopper_pearson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    },
+    {
+      "label": "12 cm, reading: SUVmax reference",
+      "tool": "diagnostic",
+      "args": {
+        "truth": "involved_suvmax",
+        "positive": "involved",
+        "score": "spleen_cc_mm",
+        "cutoff": 120,
+        "ci_binomial": "wilson"
+      },
+      "extract": {
+        "se": "curves.0.at_cutoff.sensitivity.estimate",
+        "se_lo": "curves.0.at_cutoff.sensitivity.lower",
+        "se_hi": "curves.0.at_cutoff.sensitivity.upper",
+        "sp": "curves.0.at_cutoff.specificity.estimate",
+        "sp_lo": "curves.0.at_cutoff.specificity.lower",
+        "sp_hi": "curves.0.at_cutoff.specificity.upper",
+        "ppv": "curves.0.at_cutoff.ppv.estimate",
+        "ppv_lo": "curves.0.at_cutoff.ppv.lower",
+        "ppv_hi": "curves.0.at_cutoff.ppv.upper",
+        "npv": "curves.0.at_cutoff.npv.estimate",
+        "npv_lo": "curves.0.at_cutoff.npv.lower",
+        "npv_hi": "curves.0.at_cutoff.npv.upper",
+        "tp": "curves.0.at_cutoff.confusion.tp",
+        "fp": "curves.0.at_cutoff.confusion.fp",
+        "fn": "curves.0.at_cutoff.confusion.fn",
+        "tn": "curves.0.at_cutoff.confusion.tn",
+        "auc": "curves.0.auc"
+      }
+    }
+  ]
+}

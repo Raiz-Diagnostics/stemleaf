@@ -1,0 +1,36 @@
+{
+  "id": "nist-pontius",
+  "runs": {
+    "primary": {
+      "tool": "fit_model",
+      "error": null,
+      "values": {
+        "B0_estimate": 0.00067356578947325,
+        "B0_se": 0.000107938612033069,
+        "B1_estimate": 7.32059160401003e-7,
+        "B1_se": 1.57817399981647e-10,
+        "B2_estimate": -3.16081871345033e-15,
+        "B2_se": 4.86652849991999e-17,
+        "residual_sd": 0.000205177424076169,
+        "rsquare": 0.999999900178537,
+        "ss_model": 15.6040343244198,
+        "ms_model": 7.80201716220991,
+        "f_ratio": 185330865.99578,
+        "ss_error": 0.00000155761768796969,
+        "ms_error": 4.20977753505321e-8
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_model",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 40,
+          "ncol": 2,
+          "rows_used": 40,
+          "sha256": "ee732a23645c365ab80975b17b9a74aa23a14a02c6f4d46989ab3c9b0a0d9f6e"
+        }
+      }
+    }
+  }
+}

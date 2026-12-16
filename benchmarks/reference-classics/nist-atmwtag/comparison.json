@@ -1,0 +1,78 @@
+{
+  "id": "nist-atmwtag",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 7,
+    "matched": 0,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 7
+  },
+  "convention": null,
+  "note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 0 of 7 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 9.6 (ss_between, ms_between). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision. AtmWtAg has seven constant leading digits (values near 107.868), NIST's average-difficulty ANOVA case; the between-group sum of squares loses about five digits to cancellation.",
+  "values": [
+    {
+      "key": "ss_between",
+      "label": "Between-groups sum of squares",
+      "printed": "3.63834187500000E-09",
+      "location": "AtmWtAg.dat, Certified Values, line 42",
+      "stemleaf": 3.63834187418415e-9,
+      "stemleaf_at_printed_precision": 3.63834187418415e-9,
+      "match": false
+    },
+    {
+      "key": "ms_between",
+      "label": "Between-groups mean square",
+      "printed": "3.63834187500000E-09",
+      "location": "AtmWtAg.dat, Certified Values, line 42",
+      "stemleaf": 3.63834187418415e-9,
+      "stemleaf_at_printed_precision": 3.63834187418415e-9,
+      "match": false
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "1.59467335677930E+01",
+      "location": "AtmWtAg.dat, Certified Values, line 42",
+      "stemleaf": 15.9467335643395,
+      "stemleaf_at_printed_precision": 15.9467335643395,
+      "match": false
+    },
+    {
+      "key": "ss_within",
+      "label": "Within-groups sum of squares",
+      "printed": "1.04951729166667E-08",
+      "location": "AtmWtAg.dat, Certified Values, line 43",
+      "stemleaf": 1.04951729165861e-8,
+      "stemleaf_at_printed_precision": 1.04951729165861e-8,
+      "match": false
+    },
+    {
+      "key": "ms_within",
+      "label": "Within-groups mean square",
+      "printed": "2.28155932971014E-10",
+      "location": "AtmWtAg.dat, Certified Values, line 43",
+      "stemleaf": 2.28155932969264e-10,
+      "stemleaf_at_printed_precision": 2.28155932969264e-10,
+      "match": false
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "2.57426544538321E-01",
+      "location": "AtmWtAg.dat, line 45",
+      "stemleaf": 0.257426544567794,
+      "stemleaf_at_printed_precision": 0.257426544567794,
+      "match": false
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "1.51048314446410E-05",
+      "location": "AtmWtAg.dat, line 48",
+      "stemleaf": 0.000015104831444583,
+      "stemleaf_at_printed_precision": 0.000015104831444583,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

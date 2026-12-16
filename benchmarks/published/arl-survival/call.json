@@ -1,0 +1,259 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "log-rank IPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "ipi"
+      },
+      "extract": {
+        "logrank_p_ipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "log-rank aaIPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "aaipi"
+      },
+      "extract": {
+        "logrank_p_aaipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "Cox stage",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "stage"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_stage": "cox.terms.0.hazard_ratio",
+        "hr_stage_lo": "cox.terms.0.hr_lower",
+        "hr_stage_hi": "cox.terms.0.hr_upper",
+        "term_stage": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "Cox stage, Breslow ties",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "stage"
+        ],
+        "cox": true,
+        "log_rank": false,
+        "ties": "breslow"
+      },
+      "extract": {
+        "hr_stage": "cox.terms.0.hazard_ratio",
+        "hr_stage_lo": "cox.terms.0.hr_lower",
+        "hr_stage_hi": "cox.terms.0.hr_upper",
+        "term_stage": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "Cox cycles",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "cycles"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_cycles": "cox.terms.0.hazard_ratio",
+        "hr_cycles_lo": "cox.terms.0.hr_lower",
+        "hr_cycles_hi": "cox.terms.0.hr_upper",
+        "term_cycles": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "Cox cycles, Breslow ties",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died_or_ltfu",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "cycles"
+        ],
+        "cox": true,
+        "log_rank": false,
+        "ties": "breslow"
+      },
+      "extract": {
+        "hr_cycles": "cox.terms.0.hazard_ratio",
+        "hr_cycles_lo": "cox.terms.0.hr_lower",
+        "hr_cycles_hi": "cox.terms.0.hr_upper",
+        "term_cycles": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "reading: deaths only log-rank IPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "ipi"
+      },
+      "extract": {
+        "logrank_p_ipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "reading: deaths only log-rank aaIPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "aaipi"
+      },
+      "extract": {
+        "logrank_p_aaipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "reading: deaths only Cox stage",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "stage"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_stage": "cox.terms.0.hazard_ratio",
+        "hr_stage_lo": "cox.terms.0.hr_lower",
+        "hr_stage_hi": "cox.terms.0.hr_upper",
+        "term_stage": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "reading: deaths only Cox cycles",
+      "tool": "survival",
+      "args": {
+        "time": "os_months",
+        "event": "event_died",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "cycles"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_cycles": "cox.terms.0.hazard_ratio",
+        "hr_cycles_lo": "cox.terms.0.hr_lower",
+        "hr_cycles_hi": "cox.terms.0.hr_upper",
+        "term_cycles": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "reading: censored at 48 months log-rank IPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months_48",
+        "event": "event_died_or_ltfu_48",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "ipi"
+      },
+      "extract": {
+        "logrank_p_ipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "reading: censored at 48 months log-rank aaIPI",
+      "tool": "survival",
+      "args": {
+        "time": "os_months_48",
+        "event": "event_died_or_ltfu_48",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "group": "aaipi"
+      },
+      "extract": {
+        "logrank_p_aaipi": "tests[test=Log-Rank].prob"
+      }
+    },
+    {
+      "label": "reading: censored at 48 months Cox stage",
+      "tool": "survival",
+      "args": {
+        "time": "os_months_48",
+        "event": "event_died_or_ltfu_48",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "stage"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_stage": "cox.terms.0.hazard_ratio",
+        "hr_stage_lo": "cox.terms.0.hr_lower",
+        "hr_stage_hi": "cox.terms.0.hr_upper",
+        "term_stage": "cox.terms.0.term"
+      }
+    },
+    {
+      "label": "reading: censored at 48 months Cox cycles",
+      "tool": "survival",
+      "args": {
+        "time": "os_months_48",
+        "event": "event_died_or_ltfu_48",
+        "event_value": 1,
+        "ci_type": "log-log",
+        "covariates": [
+          "cycles"
+        ],
+        "cox": true,
+        "log_rank": false
+      },
+      "extract": {
+        "hr_cycles": "cox.terms.0.hazard_ratio",
+        "hr_cycles_lo": "cox.terms.0.hr_lower",
+        "hr_cycles_hi": "cox.terms.0.hr_upper",
+        "term_cycles": "cox.terms.0.term"
+      }
+    }
+  ]
+}

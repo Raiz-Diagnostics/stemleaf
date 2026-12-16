@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Variability Chart</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.vr .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.vr .sl-axis line) { stroke: #444; }
+:where(.vr .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.vr .sl-axis-label) { font-size: 12px; }
+:where(.vr .sl-box rect) { fill: none; stroke: #222; }
+:where(.vr .sl-box line) { stroke: #222; }
+:where(.vr .vr-frame) { fill: none; stroke: #b9b9b9; }
+:where(.vr .vr-sep0) { stroke: #9a9a9a; stroke-width: 1; }
+:where(.vr .vr-sep) { stroke: #d6d6d6; stroke-width: 1; }
+:where(.vr .vr-grand) { stroke: #777; stroke-width: 1; stroke-dasharray: 5 3; }
+:where(.vr .vr-cellmean) { stroke: #d0021b; stroke-width: 2.2; }
+:where(.vr .vr-connect) { fill: none; stroke: #d0021b; stroke-width: 1; }
+:where(.vr .vr-groupmean) { stroke-width: 1.6; }
+:where(.vr .vr-lbl) { font-size: 10.5px; fill: #222; }
+:where(.vr .vr-flbl) { font-size: 10.5px; fill: #555; font-style: italic; }
+:where(.vr .vr-sd) { fill: #d0021b; }
+:where(.vr .vr-pooled) { stroke: #777; stroke-width: 1; stroke-dasharray: 5 3; }
+.vr-plot { max-width: 100%; height: auto; display: block; }
+.vr-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.vr-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.vr-roles b { font-weight: 600; }
+.vr-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.vr-flbl.vr-grab { cursor: grab; }
+.vr-flbl.vr-grab:hover, .vr-flbl.vr-grab:focus-visible { fill: var(--sl-deep); text-decoration: underline; outline: none; }
+.vr-dragging, .vr-dragging * { cursor: grabbing !important; }
+.vr-drop { stroke: var(--sl-accent); stroke-width: 3; }
+.vr-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.vr-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.vr-side { flex: 0 0 220px; max-width: 280px; }
+.vr-report { flex: 1 1 520px; min-width: 0; }
+.vr-bar .sl-toolbar { margin: 0; }
+.vr-launch { display: none; margin: 4px 0 8px; }
+.vr-launch.open { display: block; }
+.vr-pctbar { display: inline-block; height: 9px; background: #2f6189; vertical-align: middle; min-width: 1px; }
+.vr-inputs { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 6px; font-size: 12px; }
+.vr-inputs input { width: 72px; font: inherit; padding: 1px 3px; }
+.vr-ems { font-size: 11px; color: #333; }
+/* options menus: the kit's .sl-opts button at the right end of the header */
+.vr-has-menu > .sl-node-head { position: relative; }
+.vr-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 230px; font-size: 12px; }
+.vr-menu.vr-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.vr-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.vr-mi:hover { background: #cdebfa; }
+.vr-mi.disabled { color: #999; }
+.vr-mi:hover > .vr-submenu, .vr-mi.open > .vr-submenu { display: block; }
+.vr-ck { width: 14px; text-align: center; flex: none; }
+.vr-arrow { margin-left: auto; padding-left: 18px; }
+.vr-sep-i { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report vr">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];           // [{name, type}] from the last good result
+  let notice = '';
+  let launchOpen = false;
+  let ax = K.axes.state();    // interactive axes state (wheel zoom, pan, Axis Settings); kept in spec.axes
+  let fstate = { items: [] }; // Data Filter state; the server gets K.filter.toToolArg(fstate)
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar(); // built once: it registers a selection listener
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const LEVEL_COLORS = window.StemleafKit.palette.slice(0, 4);
+  const DEFAULT_OPTIONS = ['show_group_means', 'show_grand_mean', 'variance_components'];
+  const MODELS = [['nested', 'Nested'], ['crossed', 'Crossed'], ['crossed_then_nested', 'Crossed then Nested'], ['nested_then_crossed', 'Nested then Crossed']];
+  const SERVER_KEYS = ['dataset', 'y', 'x', 'part', 'operator', 'standard', 'options', 'model', 'tolerance', 'lsl', 'usl', 'k_sigma', 'interaction_alpha'];
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const fpct = (v) => (v == null ? '' : `${Number(v).toFixed(2)}`);
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const effOptions = () => (Array.isArray(spec.options) ? spec.options : DEFAULT_OPTIONS);
+  const optOn = (id) => effOptions().includes(id);
+  const factorsOf = () => (Array.isArray(spec.x) ? spec.x : spec.x ? [spec.x] : []);
+  function setOptions(nxt, patch = {}, server = true) { if (server) rerun({ options: nxt, ...patch }, { keepView: true }); else { spec = { ...spec, options: nxt, ...patch }; draw(true, true); } }
+  function toggleOpt(id, server) { const cur = effOptions(); setOptions(cur.includes(id) ? cur.filter((v) => v !== id) : [...cur, id], {}, server); }
+  const SERVER_OPTS = ['box_plots', 'variance_components', 'gauge_rr', 'heterogeneity_of_variance'];
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  function pushSpec() {
+    const s = { dataset: spec.dataset };
+    for (const k of SERVER_KEYS) if (k !== 'dataset' && spec[k] !== undefined && spec[k] !== null && spec[k] !== '') s[k] = spec[k];
+    s.options = effOptions();
+    const a = ax.toSpec(); if (a) { for (const k of ['x', 'y']) if (a[k]) a[k] = a[k].map((v) => +v.toPrecision(7)); s.axes = a; }
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  function numbersFor(sc) {
+    const n = { n: sc.n }; const q = sc.numbers || {};
+    for (const k of ['total_variance', 'repeatability_variance', 'gauge_rr_percent']) if (typeof q[k] === 'number') n[k] = q[k];
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const parts = [`Variability chart: ${sc.y} by ${sc.factors.join(' > ')}, n ${sc.n}, ${sc.n_cells} cells, grand mean ${sg(sc.grand_mean, 5)}.`];
+    const vc = sc.variance_components;
+    if (vc) parts.push(`Variance components (${vc.model_used}, EMS): ${vc.rows.map((r) => `${r.component} ${sg(r.variance, 4)} (${fpct(r.percent_of_total)}%)`).join(', ')}; total ${sg(vc.total.variance, 4)}.`);
+    const g = sc.gauge_rr; if (g) { const c = (s) => g.components.find((x) => x.source === s); parts.push(`Gauge R&R ${fpct(c('Gauge R&R').percent_of_total)}% of total variation (repeatability ${fpct(c('Repeatability').percent_of_total)}%, reproducibility ${fpct(c('Reproducibility').percent_of_total)}%), distinct categories ${g.distinct_categories}.`); }
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server (or the in-document engine) ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling variability…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { ax = K.axes.state(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- options menus ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'vr-menu' + (sub ? ' vr-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'vr-sep-i' })); continue; }
+      const row = h('div', { class: 'vr-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'vr-ck', text: it.checked ? '✓' : '' }), h('span', { class: 'vr-ml', text: it.label }), it.sub ? h('span', { class: 'vr-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'vr-has-menu');
+    const btn = h('button', { class: 'vr-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+  function chartMenu() {
+    const vcOn = optOn('variance_components'), model = spec.model || 'nested';
+    return [
+      { label: 'Display Options', sub: [
+        mi('Connect Cell Means', optOn('connect_cell_means'), () => toggleOpt('connect_cell_means', false)),
+        mi('Show Group Means', optOn('show_group_means'), () => toggleOpt('show_group_means', false)),
+        mi('Show Grand Mean', optOn('show_grand_mean'), () => toggleOpt('show_grand_mean', false)),
+        mi('Points Jittered', optOn('points_jittered'), () => toggleOpt('points_jittered', false)),
+        mi('Box Plots', optOn('box_plots'), () => toggleOpt('box_plots', true)),
+        mi('Show Std Dev Chart', optOn('std_dev_chart'), () => toggleOpt('std_dev_chart', false))] },
+      SEP,
+      { label: 'Variance Components', sub: [
+        ...MODELS.map(([id, label]) => mi(label, vcOn && model === id, () => setOptions(effOptions().includes('variance_components') ? effOptions() : [...effOptions(), 'variance_components'], { model: id }))),
+        SEP, mi('Off', !vcOn, () => setOptions(effOptions().filter((o) => o !== 'variance_components'), {}))] },
+      mi('Gauge R&R', optOn('gauge_rr'), () => toggleOpt('gauge_rr', true), { hint: 'Needs a part and an operator column and balanced cells' }),
+      mi('Heterogeneity of Variance Tests', optOn('heterogeneity_of_variance'), () => toggleOpt('heterogeneity_of_variance', true)),
+    ];
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag the axis pans, double-click the axis for Axis Settings' });
+    b.disabled = !ax.toSpec();
+    b.addEventListener('click', () => { ax = K.axes.state(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', { class: 'vr-roles' }, 'Y, Response: ', h('b', null, spec.y), '  X, Grouping: ', h('b', null, factorsOf().join(' > ')),
+      spec.part ? ['  Part: ', h('b', null, spec.part)] : null, spec.standard ? ['  Standard: ', h('b', null, spec.standard)] : null);
+    const line1 = h('div', { class: 'vr-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'vr-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this assay reproducible enough?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'vr-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Response' }, { key: 'x', label: 'X, Grouping', multiple: true }, { key: 'part', label: 'Part, Sample ID' }, { key: 'standard', label: 'Standard' }],
+      values: { y: [spec.y], x: factorsOf(), part: spec.part ? [spec.part] : [], standard: spec.standard ? [spec.standard] : [] },
+      onOk: (v) => {
+        const y = v.y[0], x = v.x.slice(0, 4);
+        if (!y || !x.length) { notice = 'Choose a column for Y, Response and at least one X, Grouping column.'; draw(false, false); return; }
+        launchOpen = false; rerun({ y, x, part: v.part[0] || undefined, standard: v.standard[0] || undefined, operator: undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  let PW = 640, PH = 380; const M = { l: 84, r: 16, t: 12, b: 44 }; const ROWH = 16;
+  let SDH = 0;       // height of the std dev chart region (0 when off)
+  function layout(sc) {
+    const k = sc.factors.length, nC = sc.cells.length;
+    PW = Math.min(1200, Math.max(620, 100 + nC * 11));
+    M.b = 10 + k * ROWH; SDH = optOn('std_dev_chart') ? 118 : 0;
+    PH = 330 + M.b + SDH;
+  }
+  const plotBottom = () => 330;
+  function sized(svg) { svg.setAttribute('class', 'sl-svg vr-plot'); svg.removeAttribute('height'); return svg; }
+  function clipTo(svg, id, rect) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id });
+    const [x, y, w, hh] = rect; cp.append(S.el('rect', { x, y, width: w, height: hh })); defs.append(cp); svg.append(defs);
+  }
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = Math.min(...p), hi = Math.max(...p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.2, hi * 1.2]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function makeScale(axis, values, range) {
+    let log = ax.isLog(axis);
+    const auto = log ? autoLog(values) : S.pad([Math.min(...values), Math.max(...values)]);
+    const dom = ax.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  function interactivePlot(paint) {
+    const svg = sized(S.create(PW, PH));
+    const opts = { plot: [M.l, M.t, PW - M.r, plotBottom()], state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts); K.select.apply(root);
+      const a = ax.toSpec(); if (a) spec = { ...spec, axes: a }; else { spec = { ...spec }; delete spec.axes; }
+      if (resetBtn) resetBtn.disabled = !a;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts);
+    return svg;
+  }
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  // ---------- the variability chart ----------
+  function paintChart(svg, opts, sc) {
+    svg.replaceChildren();
+    const cells = sc.cells, nC = cells.length, k = sc.factors.length, P = sc.points;
+    const pw = PW - M.l - M.r, slot = pw / nC, PB = plotBottom();
+    const cx = (c) => M.l + slot * (c + 0.5);
+    const sy = makeScale('y', P.y.concat(cells.map((c) => c.mean)), [PB, M.t]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: pw, height: PB - M.t, class: 'vr-frame' }));
+    clipTo(svg, 'vr-clip', [M.l, M.t, pw, PB - M.t]);
+    const clip = S.el('g', { 'clip-path': 'url(#vr-clip)' }); svg.append(clip);
+    // group boundaries through the plot: outermost darker
+    for (let f = 1; f <= k; f++) for (const g of sc.groups[f - 1].groups.slice(1)) { const x = M.l + slot * g.cells[0]; clip.append(S.el('line', { x1: x, x2: x, y1: M.t, y2: PB, class: f === 1 && k > 1 ? 'vr-sep0' : 'vr-sep' })); }
+    if (optOn('show_grand_mean')) clip.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(sc.grand_mean), y2: sy(sc.grand_mean), class: 'vr-grand' }));
+    if (optOn('show_group_means')) for (let f = 1; f < k; f++) for (const g of sc.groups[f - 1].groups) {
+      const x0 = M.l + slot * g.cells[0], x1 = M.l + slot * (g.cells[g.cells.length - 1] + 1), yy = sy(g.mean);
+      clip.append(S.el('line', { x1: x0 + 1, x2: x1 - 1, y1: yy, y2: yy, class: 'vr-groupmean', stroke: LEVEL_COLORS[(f - 1) % LEVEL_COLORS.length] }));
+    }
+    const half = Math.min(14, slot * 0.4);
+    if (optOn('box_plots')) cells.forEach((c, i) => { if (c.box) S.boxV(clip, { ...c.box, outliers: [] }, sy, cx(i), Math.max(5, Math.min(22, slot * 0.5)), { mean: false }); });
+    // points: data-i is the row position in the kept rows (the same number the Rows panel uses)
+    const pts = []; const jit = optOn('points_jittered'); const rnd = rng(4321); const gp = S.el('g', { class: 'sl-pts' }); clip.append(gp);
+    P.y.forEach((v, j) => {
+      const c = P.cell[j]; const px = cx(c) + (jit ? (rnd() * 2 - 1) * slot * 0.36 : 0), py = sy(v);
+      if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+      const dot = S.el('circle', { cx: px, cy: py, r: slot < 5 ? 1.6 : 2.6, class: 'sl-pt', 'data-i': P.row[j] });
+      const t = S.el('title'); t.textContent = `${sc.factors.map((f, q) => `${f} = ${cells[c].labels[q]}`).join(', ')}, ${sc.y} = ${sg(v, 6)}`; dot.append(t); gp.append(dot); pts.push({ i: P.row[j], x: px, y: py });
+    });
+    if (optOn('connect_cell_means')) clip.append(S.el('polyline', { points: cells.map((c, i) => `${cx(i)},${sy(c.mean)}`).join(' '), class: 'vr-connect' }));
+    cells.forEach((c, i) => clip.append(S.el('line', { x1: cx(i) - half, x2: cx(i) + half, y1: sy(c.mean), y2: sy(c.mean), class: 'vr-cellmean' })));
+    // stacked labels: innermost factor on the top row, the first factor on the bottom row
+    const ax0 = S.el('g', { class: 'sl-axis' }); svg.append(ax0);
+    for (let f = k; f >= 1; f--) {
+      const r = k - f, y0 = PB + r * ROWH;
+      ax0.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: y0, y2: y0 }));
+      const fl = S.el('text', { x: M.l - 6, y: y0 + 12, 'text-anchor': 'end', class: 'vr-flbl' }); fl.textContent = trunc(sc.factors[f - 1], 14); ax0.append(fl);
+      // Reorder the grouping: drag a factor name to another row (or focus it and press the up or down arrow). The bottom row is the
+      // outermost factor. Only the X columns move; a part column that was added as the last factor stays where it is.
+      { const xs = (spec.x || []).slice(); const at = xs.indexOf(sc.factors[f - 1]);
+        if (xs.length > 1 && at >= 0 && !ctx?.standalone) {
+          fl.classList.add('vr-grab'); fl.setAttribute('tabindex', '0'); fl.setAttribute('role', 'button');
+          fl.setAttribute('aria-label', `${sc.factors[f - 1]}: grouping level ${at + 1} of ${xs.length}. Drag to another row, or press the up or down arrow, to reorder.`);
+          const tt = S.el('title'); tt.textContent = 'Drag to another row to reorder the grouping (or use the arrow keys)'; fl.append(tt);
+          const move = (to) => { if (to < 0 || to >= xs.length || to === at) return; const nx = xs.slice(); const [m] = nx.splice(at, 1); nx.splice(to, 0, m); window.__tileDebug.lastReorder = nx; rerun({ x: nx }, { keepView: true }); };
+          // rows run from the innermost factor (top) to the first factor (bottom): row r shows X index k - 1 - r
+          const rowAt = (clientY) => { const pt = svg.createSVGPoint(); pt.x = 0; pt.y = clientY; const y = pt.matrixTransform(svg.getScreenCTM().inverse()).y; return Math.max(0, Math.min(k - 1, Math.floor((y - PB) / ROWH))); };
+          fl.addEventListener('keydown', (ev) => { if (ev.key === 'ArrowUp') { ev.preventDefault(); move(at + 1); } else if (ev.key === 'ArrowDown') { ev.preventDefault(); move(at - 1); } });
+          fl.addEventListener('pointerdown', (ev) => {
+            if (ev.button) return; ev.preventDefault(); ev.stopPropagation(); let mark = null, target = r; svg.classList.add('vr-dragging');
+            const onMove = (e) => { target = rowAt(e.clientY); const ty = PB + target * ROWH + (target > r ? ROWH : 0); if (!mark) { mark = S.el('line', { class: 'vr-drop', x1: M.l - 40, x2: PW - M.r }); svg.append(mark); } mark.setAttribute('y1', ty); mark.setAttribute('y2', ty); mark.style.display = target === r ? 'none' : ''; };
+            const onUp = () => { window.removeEventListener('pointermove', onMove, true); window.removeEventListener('pointerup', onUp, true); svg.classList.remove('vr-dragging'); if (mark) mark.remove();
+              const toFactor = k - target; const to = xs.indexOf(sc.factors[toFactor - 1]); if (target !== r && to >= 0) move(to); };
+            window.addEventListener('pointermove', onMove, true); window.addEventListener('pointerup', onUp, true);
+          });
+        } }
+      for (const g of sc.groups[f - 1].groups) {
+        const x0 = M.l + slot * g.cells[0], x1 = M.l + slot * (g.cells[g.cells.length - 1] + 1), w = x1 - x0;
+        ax0.append(S.el('line', { x1: x0, x2: x0, y1: y0, y2: y0 + ROWH }));
+        if (w >= 12) { const t = S.el('text', { x: (x0 + x1) / 2, y: y0 + 12, 'text-anchor': 'middle', class: 'vr-lbl' }); t.textContent = trunc(g.labels[f - 1], Math.max(1, Math.floor(w / 6))); ax0.append(t); }
+      }
+      ax0.append(S.el('line', { x1: PW - M.r, x2: PW - M.r, y1: y0, y2: y0 + ROWH }));
+    }
+    ax0.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: PB + k * ROWH, y2: PB + k * ROWH }));
+    S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: sc.y });
+    // optional second chart: the standard deviation of each cell
+    if (SDH) paintSd(svg, sc, slot, cx);
+    delete opts.x; opts.y = { scale: sy, strip: [0, M.t, M.l, PB] }; opts.labels = { y: sc.y }; opts.points = () => pts;
+    K.axes.decorate(svg, ax, { y: sy }, [M.l, M.t, PW - M.r, PB]);
+  }
+  function paintSd(svg, sc, slot, cx) {
+    const top = plotBottom() + sc.factors.length * ROWH + 22, bot = PH - 6, pw = PW - M.l - M.r;
+    const sds = sc.cells.map((c) => c.sd), valid = sds.filter((v) => v != null);
+    svg.append(S.el('rect', { x: M.l, y: top, width: pw, height: bot - top, class: 'vr-frame' }));
+    if (!valid.length) { const t = S.el('text', { x: M.l + pw / 2, y: (top + bot) / 2, 'text-anchor': 'middle', class: 'vr-lbl' }); t.textContent = 'every cell has a single observation: no standard deviations'; svg.append(t); return; }
+    const mx = Math.max(...valid, sc.pooled_sd || 0) * 1.12 || 1; const sy = S.linear([0, mx], [bot, top]);
+    clipTo(svg, 'vr-clip-sd', [M.l, top, pw, bot - top]);
+    const g = S.el('g', { 'clip-path': 'url(#vr-clip-sd)' }); svg.append(g);
+    for (const g1 of sc.groups[0].groups.slice(1)) { const x = M.l + slot * g1.cells[0]; g.append(S.el('line', { x1: x, x2: x, y1: top, y2: bot, class: 'vr-sep' })); }
+    if (sc.pooled_sd != null) g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(sc.pooled_sd), y2: sy(sc.pooled_sd), class: 'vr-pooled' }));
+    if (optOn('connect_cell_means')) g.append(S.el('polyline', { points: sds.map((v, i) => (v == null ? null : `${cx(i)},${sy(v)}`)).filter(Boolean).join(' '), class: 'vr-connect' }));
+    sds.forEach((v, i) => { if (v == null) return; const d = S.el('rect', { x: cx(i) - 2.6, y: sy(v) - 2.6, width: 5.2, height: 5.2, class: 'vr-sd' }); const t = S.el('title'); t.textContent = `${sc.cells[i].labels.join(' / ')}: std dev ${sg(v, 5)} (n ${sc.cells[i].n})`; d.append(t); g.append(d); });
+    S.axisY(svg, sy, M.l, { ticks: S.niceTicks(0, mx, 4), label: 'Std Dev' });
+    const lb = S.el('text', { x: PW - M.r - 4, y: top + 12, 'text-anchor': 'end', class: 'vr-lbl' }); lb.textContent = 'Std Dev of each cell' + (sc.pooled_sd != null ? `; pooled ${sg(sc.pooled_sd, 4)}` : ''); svg.append(lb);
+  }
+
+  // ---------- tables ----------
+  function emsText(a) {
+    const parts = a.ems.slice().reverse().map((e) => (e.component === 'Within' ? 'Within' : `${sg(e.coefficient, 5)} ${e.component}`));
+    return parts.join(' + ');
+  }
+  function varianceNodes(sc) {
+    const vc = sc.variance_components; if (!vc) return sc.variance_components_note ? [K.node('Variance Components', [h('div', { class: 'vr-note', text: sc.variance_components_note[0].toUpperCase() + sc.variance_components_note.slice(1) + '.' })])] : [];
+    const maxPct = Math.max(1, ...vc.rows.map((r) => r.percent_of_total));
+    const rows = vc.rows.map((r) => ({ ...r, bar: r.percent_of_total / maxPct }));
+    rows.push({ component: 'Total', variance: vc.total.variance, percent_of_total: 100, std_dev: vc.total.std_dev, _bold: true });
+    const t = K.table({ columns: [
+      { key: 'component', label: 'Component', align: 'text' },
+      { key: 'variance', label: 'Var Component', align: 'num', fmt: (v) => sg(v, 6) },
+      { key: 'percent_of_total', label: '% of Total', align: 'num', fmt: (v) => fpct(v) },
+      { key: 'bar', label: '', align: 'text', fmt: (v) => (v == null ? '' : h('span', { class: 'vr-pctbar', style: { width: `${Math.round(v * 110)}px` } })) },
+      { key: 'std_dev', label: 'Sqrt(Var Comp)', align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'df', label: 'DF', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) },
+    ], rows });
+    const notes = vc.notes.map((n) => h('div', { class: 'vr-note', text: n[0].toUpperCase() + n.slice(1) + '.' }));
+    const neg = vc.rows.filter((r) => r.raw < 0);
+    if (neg.length) notes.push(h('div', { class: 'vr-note', text: `Raw estimates before bounding at 0: ${neg.map((r) => `${r.component} ${sg(r.raw, 4)}`).join(', ')}.` }));
+    const label = vc.model_used === vc.model ? vc.model : `${vc.model}, run as ${vc.model_used}`;
+    const anova = K.table({ columns: [
+      { key: 'source', label: 'Source', align: 'text' },
+      { key: 'df', label: 'DF', align: 'num', fmt: (v) => fmt.int(v) },
+      { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best },
+      { key: 'ms', label: 'Mean Square', align: 'num', fmt: fmt.best },
+      { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: fmt.f4 },
+      { key: 'prob_f', label: 'Prob > F', align: 'p' },
+      { key: 'denominator', label: 'F Denominator', align: 'text' },
+      { key: 'ems', label: 'Expected Mean Square', align: 'text', fmt: (v) => (v ? h('span', { class: 'vr-ems', text: emsText({ ems: v }) }) : '') },
+    ], rows: vc.anova });
+    return [
+      K.node(`Variance Components (${label} model, EMS)`, [t, ...notes]),
+      K.node('Analysis of Variance and Expected Mean Squares', [anova, h('div', { class: 'vr-note', text: 'F ratios divide by the mean square whose expectation matches; with unbalanced nested data they are approximate.' })], { collapsed: true }),
+    ];
+  }
+  function gaugeNode(sc) {
+    const g = sc.gauge_rr; if (!g) return null;
+    const tol = g.tolerance != null;
+    const cols = [
+      { key: 'source', label: 'Measurement Source', align: 'text', fmt: (v, r) => (r.level > 0 ? '    ' + v : v) },
+      { key: 'variance', label: 'Variance', align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'std_dev', label: 'Std Dev', align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'study_variation', label: `Variation (${sg(g.k_sigma, 4)} sigma)`, align: 'num', fmt: (v) => sg(v, 5) },
+      { key: 'percent_of_total', label: '% of Total', align: 'num', fmt: fpct },
+      { key: 'percent_variance', label: '% of Variance', align: 'num', fmt: fpct },
+      ...(tol ? [{ key: 'percent_tolerance', label: '% of Tolerance', align: 'num', fmt: fpct }] : []),
+    ];
+    const rows = g.components.map((c) => ({ ...c, _bold: c.level === 0 }));
+    const inputs = h('div', { class: 'vr-inputs' });
+    const num = (label, key, val, ph) => { const i = h('input', { type: 'number', step: 'any', value: val == null ? '' : val, placeholder: ph || '' }); i.addEventListener('change', () => { const v = i.value.trim() === '' ? undefined : Number(i.value); rerun({ [key]: Number.isFinite(v) ? v : undefined }, { keepView: true }); }); return h('label', null, label + ' ', i); };
+    inputs.append(num('Tolerance', 'tolerance', spec.tolerance, 'USL - LSL'), num('LSL', 'lsl', spec.lsl), num('USL', 'usl', spec.usl), num('K sigma', 'k_sigma', spec.k_sigma ?? g.k_sigma), num('Pool interaction if p >', 'interaction_alpha', spec.interaction_alpha, 'e.g. 0.25'));
+    const summary = K.kv([['Part', g.part], ['Operator', g.operator], ['Parts x operators x replicates', `${g.parts} x ${g.operators} x ${g.replicates}`],
+      ['Number of distinct categories', g.distinct_categories == null ? '' : String(g.distinct_categories)], ['Discrimination ratio', sg(g.discrimination_ratio, 5)],
+      ...(tol ? [['Tolerance', sg(g.tolerance, 6)], ['Precision to tolerance ratio', sg(g.precision_to_tolerance, 5)]] : []), ['Part by operator interaction', g.interaction_pooled ? 'pooled into repeatability' : 'kept in reproducibility']]);
+    const anova = K.table({ columns: [{ key: 'source', label: 'Source', align: 'text' }, { key: 'df', label: 'DF', align: 'num', fmt: (v) => fmt.int(v) }, { key: 'ss', label: 'Sum of Squares', align: 'num', fmt: fmt.best },
+      { key: 'ms', label: 'Mean Square', align: 'num', fmt: fmt.best }, { key: 'f_ratio', label: 'F Ratio', align: 'num', fmt: fmt.f4 }, { key: 'prob_f', label: 'Prob > F', align: 'p' }], rows: g.anova });
+    return K.node('Gauge R&R', [K.table({ columns: cols, rows }), inputs, K.row(summary, anova), h('div', { class: 'vr-note', text: 'AIAG expected-mean-squares estimates for the crossed part by operator study; negative estimates count as 0; other X columns are pooled into the replicates.' })]);
+  }
+  function hetNode(sc) {
+    const het = sc.heterogeneity; if (!het) return null;
+    const kids = het.map((e) => {
+      if (!e.tests.length) return h('div', { class: 'vr-note', text: `${e.by}: ${e.note || 'not available'}.` });
+      return K.node(`Tests that the Variances are Equal: ${e.by} (${e.groups} groups)`, K.table({ columns: [
+        { key: 'test', label: 'Test', align: 'text' }, { key: 'statistic', label: 'F Ratio / ChiSquare', align: 'num', fmt: fmt.f4 }, { key: 'df_num', label: 'DFNum', align: 'num', fmt: (v) => fmt.int(v) },
+        { key: 'df_den', label: 'DFDen', align: 'num', fmt: (v) => (v == null ? '∞' : fmt.int(v)) }, { key: 'prob', label: 'Prob > F', align: 'p' }], rows: e.tests }));
+    });
+    return K.node('Heterogeneity of Variance', kids);
+  }
+  function standardNode(sc) {
+    const s = sc.standard; if (!s) return null;
+    const t = K.table({ columns: [{ key: 'standard', label: `Standard (${s.column})`, align: 'num', fmt: fmt.best }, { key: 'n', label: 'N', align: 'num', fmt: (v) => fmt.int(v) }, { key: 'mean', label: 'Mean', align: 'num', fmt: (v) => sg(v, 6) },
+      { key: 'std_dev', label: 'Std Dev', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'bias', label: 'Bias (Mean - Standard)', align: 'num', fmt: (v) => sg(v, 5) }, { key: 't_ratio', label: 't Ratio', align: 'num', fmt: fmt.f4 }, { key: 'prob_t', label: 'Prob > |t|', align: 'p' }],
+      rows: [...s.rows, { standard: null, n: s.overall.n, mean: null, std_dev: s.overall.std_dev, bias: s.overall.bias, t_ratio: s.overall.t_ratio, prob_t: s.overall.prob_t, _bold: true, _overall: true }] });
+    const last1 = t.querySelector('tbody tr:last-child td'); if (last1) last1.textContent = 'All rows';
+    return K.node('Bias Report', t);
+  }
+  function cellsNode(sc) {
+    const k = sc.factors.length;
+    const cols = [...sc.factors.map((f, i) => ({ key: `f${i}`, label: f, align: 'text' })), { key: 'n', label: 'N', align: 'num', fmt: (v) => fmt.int(v) }, { key: 'mean', label: 'Mean', align: 'num', fmt: (v) => sg(v, 6) },
+      { key: 'sd', label: 'Std Dev', align: 'num', fmt: (v) => sg(v, 5) }, { key: 'min', label: 'Min', align: 'num', fmt: (v) => sg(v, 6) }, { key: 'max', label: 'Max', align: 'num', fmt: (v) => sg(v, 6) }];
+    const rows = sc.cells.map((c) => ({ ...Object.fromEntries(c.labels.map((l, i) => [`f${i}`, l])), n: c.n, mean: c.mean, sd: c.sd, min: c.min, max: c.max }));
+    const kids = [K.table({ columns: cols, rows }), K.kv([['Grand mean', sg(sc.grand_mean, 7)], ['Pooled within-cell std dev', sc.pooled_sd == null ? 'no replicates' : sg(sc.pooled_sd, 6)], ['Observations', String(sc.n)], ['Cells', String(sc.n_cells)]])];
+    if (k > 1) {
+      for (let f = 0; f < k - 1; f++) kids.push(K.node(`Means for ${sc.factors.slice(0, f + 1).join(' > ')}`, K.table({ columns: [...sc.factors.slice(0, f + 1).map((nm, i) => ({ key: `f${i}`, label: nm, align: 'text' })), { key: 'n', label: 'N', align: 'num', fmt: (v) => fmt.int(v) }, { key: 'mean', label: 'Mean', align: 'num', fmt: (v) => sg(v, 6) }],
+        rows: sc.groups[f].groups.map((g) => ({ ...Object.fromEntries(g.labels.map((l, i) => [`f${i}`, l])), n: g.n, mean: g.mean })) }), { collapsed: true }));
+    }
+    return K.node('Variability Summary Report', kids, { collapsed: sc.cells.length > 12 });
+  }
+
+  // ---------- report ----------
+  function report(sc) {
+    const chart = K.node(`Variability Chart for ${sc.y}`, [interactivePlot((svg, opts) => paintChart(svg, opts, sc))]);
+    return [withMenu(chart, chartMenu), ...varianceNodes(sc), gaugeNode(sc), hetNode(sc), standardNode(sc), cellsNode(sc)].filter(Boolean);
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'vr-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu(); layout(sc);
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'vr-notice', text: notice })] : []),
+      h('div', { class: 'vr-layout' }, sidePanel(), h('div', { class: 'vr-report' }, report(sc))));
+    K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Variability chart · ${sc.n} observations in ${sc.n_cells} cells${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'vr-notice', text: sc.error })); ctx?.status('Variability: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      ax = K.axes.state(spec.axes); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    openMenuAt: () => document.querySelector('.vr-has-menu')?.querySelector('.vr-rt')?.click() };
+  ctx = await K.connect({
+    toolName: 'variability',
+    onInput: () => ctx?.status('Running variability…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

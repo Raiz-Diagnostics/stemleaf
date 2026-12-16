@@ -1,0 +1,56 @@
+{
+  "id": "nist-atmwtag",
+  "min_lre": 9.6,
+  "note": "LRE = -log10(relative error), capped at the printed significant digits",
+  "values": [
+    {
+      "key": "ss_between",
+      "certified": "3.63834187500000E-09",
+      "stemleaf": 3.63834187418415e-9,
+      "lre": 9.6,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_between",
+      "certified": "3.63834187500000E-09",
+      "stemleaf": 3.63834187418415e-9,
+      "lre": 9.6,
+      "digits_printed": 15
+    },
+    {
+      "key": "f_ratio",
+      "certified": "1.59467335677930E+01",
+      "stemleaf": 15.9467335643395,
+      "lre": 9.7,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_within",
+      "certified": "1.04951729166667E-08",
+      "stemleaf": 1.04951729165861e-8,
+      "lre": 11.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_within",
+      "certified": "2.28155932971014E-10",
+      "stemleaf": 2.28155932969264e-10,
+      "lre": 11.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "rsquare",
+      "certified": "2.57426544538321E-01",
+      "stemleaf": 0.257426544567794,
+      "lre": 9.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "residual_sd",
+      "certified": "1.51048314446410E-05",
+      "stemleaf": 0.000015104831444583,
+      "lre": 11.4,
+      "digits_printed": 15
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+{
+  "id": "dce-hif-roc",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 24,
+    "matched": 13,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 11
+  },
+  "convention": null,
+  "note": "All four AUCs reproduced. The AUC intervals do not match: SPSS's interval method is not stated, and neither DeLong (Stemleaf) nor Hanley-McNeil (computed in diagnostics/auc_ci_and_youden.R) gives the printed limits. Sensitivity, specificity and Youden index match for Ktrans L, Ktrans S and Kep S. For Kep L-ROI the paper's cut-off (0.874, Youden 0.520) is not the Youden-optimal point: the cut-off 0.979 gives Youden 0.560 (sensitivity 1.00, specificity 0.56), which Stemleaf picks; the paper's point is the midpoint between 0.862 and 0.886 (diagnostics output).",
+  "values": [
+    {
+      "key": "auc",
+      "label": "AUC, Ktrans L-ROI",
+      "printed": "0.832",
+      "location": "Table 3",
+      "stemleaf": 0.832,
+      "stemleaf_at_printed_precision": 0.832,
+      "match": true
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.691",
+      "location": "Table 3",
+      "stemleaf": 0.689294521146618,
+      "stemleaf_at_printed_precision": 0.689,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.973",
+      "location": "Table 3",
+      "stemleaf": 0.974705478853382,
+      "stemleaf_at_printed_precision": 0.975,
+      "match": false
+    },
+    {
+      "key": "se",
+      "label": "Sensitivity at cut-off 0.375",
+      "printed": "1.00",
+      "location": "Table 3",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": true
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at cut-off 0.375",
+      "printed": "0.76",
+      "location": "Table 3",
+      "stemleaf": 0.76,
+      "stemleaf_at_printed_precision": 0.76,
+      "match": true
+    },
+    {
+      "key": "youden",
+      "label": "Youden index at the cut-off",
+      "printed": "0.760",
+      "location": "Table 3",
+      "stemleaf": 0.76,
+      "stemleaf_at_printed_precision": 0.76,
+      "match": true
+    },
+    {
+      "key": "auc",
+      "label": "AUC, Ktrans S-ROI",
+      "printed": "0.840",
+      "location": "Table 3",
+      "stemleaf": 0.84,
+      "stemleaf_at_printed_precision": 0.84,
+      "match": true
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.693",
+      "location": "Table 3",
+      "stemleaf": 0.689537388974456,
+      "stemleaf_at_printed_precision": 0.69,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.987",
+      "location": "Table 3",
+      "stemleaf": 0.990462611025544,
+      "stemleaf_at_printed_precision": 0.99,
+      "match": false
+    },
+    {
+      "key": "se",
+      "label": "Sensitivity at cut-off 0.487",
+      "printed": "1.00",
+      "location": "Table 3",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": true
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at cut-off 0.487",
+      "printed": "0.72",
+      "location": "Table 3",
+      "stemleaf": 0.72,
+      "stemleaf_at_printed_precision": 0.72,
+      "match": true
+    },
+    {
+      "key": "youden",
+      "label": "Youden index at the cut-off",
+      "printed": "0.720",
+      "location": "Table 3",
+      "stemleaf": 0.72,
+      "stemleaf_at_printed_precision": 0.72,
+      "match": true
+    },
+    {
+      "key": "auc",
+      "label": "AUC, Kep L-ROI",
+      "printed": "0.808",
+      "location": "Table 3",
+      "stemleaf": 0.808,
+      "stemleaf_at_printed_precision": 0.808,
+      "match": true
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.629",
+      "location": "Table 3",
+      "stemleaf": 0.620061357432781,
+      "stemleaf_at_printed_precision": 0.62,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.987",
+      "location": "Table 3",
+      "stemleaf": 0.995938642567219,
+      "stemleaf_at_printed_precision": 0.996,
+      "match": false
+    },
+    {
+      "key": "se",
+      "label": "Sensitivity at cut-off 0.874",
+      "printed": "0.80",
+      "location": "Table 3",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": false
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at cut-off 0.874",
+      "printed": "0.72",
+      "location": "Table 3",
+      "stemleaf": 0.56,
+      "stemleaf_at_printed_precision": 0.56,
+      "match": false
+    },
+    {
+      "key": "youden",
+      "label": "Youden index at the cut-off",
+      "printed": "0.520",
+      "location": "Table 3",
+      "stemleaf": 0.56,
+      "stemleaf_at_printed_precision": 0.56,
+      "match": false
+    },
+    {
+      "key": "auc",
+      "label": "AUC, Kep S-ROI",
+      "printed": "0.808",
+      "location": "Table 3",
+      "stemleaf": 0.808333333333333,
+      "stemleaf_at_printed_precision": 0.808,
+      "match": true
+    },
+    {
+      "key": "auc_lo",
+      "label": "lower 95%",
+      "printed": "0.624",
+      "location": "Table 3",
+      "stemleaf": 0.61359852035412,
+      "stemleaf_at_printed_precision": 0.614,
+      "match": false
+    },
+    {
+      "key": "auc_hi",
+      "label": "upper 95%",
+      "printed": "0.993",
+      "location": "Table 3",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": false
+    },
+    {
+      "key": "se",
+      "label": "Sensitivity at cut-off 1.071",
+      "printed": "1.00",
+      "location": "Table 3",
+      "stemleaf": 1,
+      "stemleaf_at_printed_precision": 1,
+      "match": true
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at cut-off 1.071",
+      "printed": "0.63",
+      "location": "Table 3",
+      "stemleaf": 0.625,
+      "stemleaf_at_printed_precision": 0.63,
+      "match": true
+    },
+    {
+      "key": "youden",
+      "label": "Youden index at the cut-off",
+      "printed": "0.625",
+      "location": "Table 3",
+      "stemleaf": 0.625,
+      "stemleaf_at_printed_precision": 0.625,
+      "match": true
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

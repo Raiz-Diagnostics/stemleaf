@@ -1,0 +1,78 @@
+{
+  "id": "nist-smls03",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 7,
+    "matched": 4,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 3
+  },
+  "convention": null,
+  "note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 4 of 7 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 13.3 (ms_between, f_ratio). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision.",
+  "values": [
+    {
+      "key": "ss_between",
+      "label": "Between-groups sum of squares",
+      "printed": "1.60080000000000E+02",
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "stemleaf": 160.080000000007,
+      "stemleaf_at_printed_precision": 160.080000000007,
+      "match": false
+    },
+    {
+      "key": "ms_between",
+      "label": "Between-groups mean square",
+      "printed": "2.00100000000000E+01",
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "stemleaf": 20.0100000000009,
+      "stemleaf_at_printed_precision": 20.0100000000009,
+      "match": false
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "2.00100000000000E+03",
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "stemleaf": 2001.00000000009,
+      "stemleaf_at_printed_precision": 2001.00000000009,
+      "match": false
+    },
+    {
+      "key": "ss_within",
+      "label": "Within-groups sum of squares",
+      "printed": "1.80000000000000E+02",
+      "location": "SmLs03.dat, Certified Values, line 42",
+      "stemleaf": 180,
+      "stemleaf_at_printed_precision": 180,
+      "match": true
+    },
+    {
+      "key": "ms_within",
+      "label": "Within-groups mean square",
+      "printed": "1.00000000000000E-02",
+      "location": "SmLs03.dat, Certified Values, line 42",
+      "stemleaf": 0.00999999999999999,
+      "stemleaf_at_printed_precision": 0.00999999999999999,
+      "match": true
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "4.70712773465067E-01",
+      "location": "SmLs03.dat, line 44",
+      "stemleaf": 0.470712773465067,
+      "stemleaf_at_printed_precision": 0.470712773465067,
+      "match": true
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "1.00000000000000E-01",
+      "location": "SmLs03.dat, line 47",
+      "stemleaf": 0.1,
+      "stemleaf_at_printed_precision": 0.1,
+      "match": true
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

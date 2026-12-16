@@ -1,0 +1,2 @@
+# Byte-exact storage: table.csv and raw files are pinned by SHA-256 in source.json, so no line-ending conversion.
+* -text

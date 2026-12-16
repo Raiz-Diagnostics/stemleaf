@@ -1,0 +1,51 @@
+{
+  "id": "student-1908-sleep",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 4,
+    "matched": 2,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 2
+  },
+  "convention": "Student's S.D. divides by n; Stemleaf's standard deviation divides by n - 1 (1.17 x sqrt(10/9) = 1.23). Stemleaf has no option for the n divisor, so this cannot count as a stated convention difference under the rules. His probability comes from his own table of z = mean / S.D. for n = 10, interpolated to four places; z sqrt(n - 1) is exactly the t statistic with 9 degrees of freedom, so the one-sided t probability (Stemleaf's Prob < t) is the modern value of the same quantity.",
+  "note": "The means match. The S.D. does not: Student divides by n (1.17), Stemleaf by n - 1 (1.23 = 1.17 x sqrt(10/9) at full precision), and there is no option for the n divisor. The probability is 0.99858 in Stemleaf (one-sided t, 9 df, t = 4.06) against Student's .9985, read by interpolation from his own four-place table; the two differ in the fourth decimal.",
+  "values": [
+    {
+      "key": "mean_diff",
+      "label": "Mean of the differences (2 - 1), hours",
+      "printed": "1.58",
+      "location": "p. 20, table; p. 21 text, Section IX, Illustration I",
+      "stemleaf": 1.58,
+      "stemleaf_at_printed_precision": 1.58,
+      "match": true
+    },
+    {
+      "key": "mean_laevo",
+      "label": "Mean of drug 2 (laevo), hours",
+      "printed": "2.33",
+      "location": "p. 20, table, Mean row",
+      "stemleaf": 2.33,
+      "stemleaf_at_printed_precision": 2.33,
+      "match": true
+    },
+    {
+      "key": "sd_diff",
+      "label": "S.D. of the differences (Student divides by n)",
+      "printed": "1.17",
+      "location": "p. 21 text, Illustration I",
+      "stemleaf": 1.22999548327987,
+      "stemleaf_at_printed_precision": 1.23,
+      "match": false
+    },
+    {
+      "key": "prob",
+      "label": "Probability that 2 is the better soporific (one-sided)",
+      "printed": "0.9985",
+      "location": "p. 21 text, Illustration I (printed '.9985')",
+      "stemleaf": 0.998583554901308,
+      "stemleaf_at_printed_precision": 0.9986,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

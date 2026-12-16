@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Data Table</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.dt-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--sl-rule, #c8c8c8); }
+.dt-wrap table { border-collapse: collapse; white-space: nowrap; }
+.dt-wrap th { position: sticky; top: 0; cursor: pointer; user-select: none; }
+.dt-wrap th .glyph { display: inline-block; margin-right: 4px; }
+.dt-wrap td.rownum, .dt-wrap th.rownum { color: #666; text-align: right; background: var(--sl-header-bg, #eee); }
+.dt-wrap th .dt-name { cursor: pointer; }
+.dt-fx { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 8px; background: var(--sl-pale); border: 1px solid var(--sl-accent); color: var(--sl-text); font-style: italic; font-size: 11px; line-height: 15px; cursor: help; }
+.dt-colmenu { margin-left: 6px; padding: 0 5px; min-width: 20px; line-height: 16px; border: 1px solid transparent; border-radius: 5px; background: none; color: var(--sl-slate); cursor: pointer; font: inherit; }
+.dt-colmenu:hover, .dt-colmenu:focus-visible { border-color: var(--sl-ctl); background: #fff; color: var(--sl-text); }
+.dt-new { width: min(620px, 92vw); }
+.dt-new label.f { display: block; margin: 8px 0 3px; color: var(--sl-slate); }
+.dt-new input[type=text], .dt-new textarea { box-sizing: border-box; width: 100%; padding: 4px 8px; border: 1px solid var(--sl-ctl); border-radius: 6px; background: #fff; color: var(--sl-text); font: inherit; }
+.dt-new textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; min-height: 58px; resize: vertical; }
+.dt-new .dt-hint { font-size: 12px; color: var(--sl-slate); margin: 4px 0 0; }
+.dt-new .dt-hint code { background: var(--sl-bg); padding: 0 3px; border-radius: 3px; cursor: pointer; }
+.dt-prev { margin: 10px 0 0; padding: 8px 10px; background: var(--sl-bg); border: 1px solid var(--sl-rule); border-radius: 8px; min-height: 52px; }
+.dt-prev.err { border-color: #b03a2e; color: #8c2d23; white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.dt-prev table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+.dt-prev th, .dt-prev td { padding: 1px 10px 1px 0; text-align: left; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.dt-prev td.v { font-weight: 600; }
+.dt-prev .warn { color: var(--sl-sig); font-weight: 600; }
+.dt-ask { display: flex; gap: 6px; margin-top: 4px; }
+.dt-ask input { flex: 1; }
+.dt-recode { max-height: 46vh; overflow: auto; margin: 8px 0; border: 1px solid var(--sl-rule); border-radius: 8px; }
+.dt-recode table { border-collapse: collapse; width: 100%; }
+.dt-recode th, .dt-recode td { padding: 3px 8px; text-align: left; border-bottom: 1px solid var(--sl-rule); }
+.dt-recode th { position: sticky; top: 0; background: var(--sl-pale); font-weight: 650; }
+.dt-recode td.n { color: var(--sl-slate); text-align: right; width: 60px; }
+.dt-recode tr.changed td:first-child { font-weight: 600; }
+.dt-row2 { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+.dt-row2 input[type=text] { width: auto; flex: 1; min-width: 160px; }
+.dt-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 6px; }
+.dt-toolbar input { font: inherit; padding: 2px 4px; width: 180px; }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const root = document.getElementById('root');
+  let last = null; let filter = ''; let sortKey = null; let sortDesc = false;
+
+  let filterState = { items: [] };
+  function render(sc) {
+    last = sc; root.replaceChildren();
+    if (sc.error) { root.append(K.h('div', { class: 'sl-status', text: 'Error: ' + sc.error })); return; }
+    const cols = sc.columns; const rows = sc.rows; const rn = sc.row_index;
+    if (sc._spec && sc._spec.filter_state && !filterState.items.length) filterState = sc._spec.filter_state;
+    const colIdx = Object.fromEntries(cols.map((c, j) => [c.name, j]));
+    const pass = K.filter.predicate(filterState, (i, col) => rows[i][colIdx[col]]);
+    let order = rows.map((_, i) => i).filter(pass);
+    if (filter) { const f = filter.toLowerCase(); order = order.filter((i) => rows[i].some((v) => v != null && String(v).toLowerCase().includes(f))); }
+    if (sortKey != null) { const j = sortKey, d = sortDesc ? -1 : 1; order.sort((a, b) => { const x = rows[a][j], y = rows[b][j]; if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * d; }); }
+    const input = K.h('input', { type: 'search', placeholder: 'Filter rows…', value: filter });
+    input.addEventListener('input', () => { filter = input.value; render(last); setTimeout(() => input.focus(), 0); });
+    const noteText = () => `Data table ${sc.name}: ${order.length} of ${sc.nrow} rows shown` + (filterState.items.length ? ` (filter on ${filterState.items.map((it) => it.column || 'row subset').join(', ')})` : '') + (sortKey != null ? `, sorted by ${cols[sortKey].name}${sortDesc ? ' descending' : ''}` : '') + '. ' + K.chat.selectionSummary(order.map((i) => rows[i]), cols, new Set([...K.select.get()].map((i) => order.indexOf(i)).filter((k) => k >= 0)));
+    // Subset by selection: the selected rows become a row item in the Data Filter (kept or excluded).
+    // Row states, subsets and export from the kit; Keep selected adds a row item to this tile's own filter.
+    const rowsBar = K.rows.toolbar({ ctx, dataset: sc.dataset, ids: null, rerun: () => render(last), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); K.select.clear(); render(last); } });
+    const newBtn = K.h('button', { class: 'sl-btn', type: 'button', 'data-dt': 'new', text: 'New column…', title: 'Add a computed column: a transform, a formula, or describe it to Claude' }); newBtn.onclick = () => newColumnDialog({});
+    const toolbar = K.h('div', { class: 'dt-toolbar' }, input, rowsBar, newBtn, K.h('span', { class: 'sl-muted', text:`${order.length} of ${sc.nrow} rows${sc.truncated ? ' (first ' + rows.length + ' loaded)' : ''}` }),
+      K.chat.button(() => noteText() + ' What stands out in this table?', () => spec, () => ({ nrow: order.length, ncol: sc.ncol })), K.display.fullscreenButton());
+    const thead = K.h('thead', null, K.h('tr', null, K.h('th', { class: 'rownum', text: '' }), ...cols.map((c, j) => {
+      const nm = K.h('span', { class: 'dt-name', text: c.name + (sortKey === j ? (sortDesc ? ' ▼' : ' ▲') : '') });
+      const mb = K.h('button', { class: 'dt-colmenu', type: 'button', text: '▾', title: 'Column menu: sort, new columns, recode', 'aria-label': 'Menu for column ' + c.name, 'data-col': c.name });
+      mb.addEventListener('click', (ev) => { ev.stopPropagation(); columnMenu(mb, c, j); });
+      // a computed column carries its formula: the fx badge shows it, and a click opens it for editing
+      const fx = c.formula ? K.h('span', { class: 'dt-fx', text: 'fx', title: 'Computed: ' + c.name + ' = ' + c.formula, 'data-fx': c.name, role: 'button', tabindex: '0', 'aria-label': 'Formula of ' + c.name + ': ' + c.formula }) : null;
+      if (fx) { const open = (ev) => { ev.stopPropagation(); if (live()) newColumnDialog({ title: 'Edit ' + c.name, name: c.name, formula: c.formula, replace: true }); }; fx.addEventListener('click', open); fx.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); }); }
+      const th = K.h('th', { title: c.type + (c.formula ? ', computed: ' + c.formula : '') }, K.h('span', { class: 'glyph ' + (c.type === 'continuous' ? 'sl-type-cont' : 'sl-type-nom') }), nm, fx, mb);
+      th.addEventListener('click', () => { if (sortKey === j) sortDesc = !sortDesc; else { sortKey = j; sortDesc = false; } render(last); });
+      return th;
+    })));
+    const tbody = K.h('tbody', null, ...order.map((i) => {
+      const tr = K.h('tr', { 'data-i': i }, K.h('td', { class: 'rownum', text: rn[i] }), ...rows[i].map((v, j) => K.h('td', { class: cols[j].type === 'continuous' ? 'num' : null, text: v == null ? '•' : (typeof v === 'number' ? K.fmt.best(v) : v) })));
+      tr.addEventListener('click', (ev) => K.select.toggle([i], ev.shiftKey || ev.ctrlKey || ev.metaKey));
+      return tr;
+    }));
+    const table = K.h('table', { class: 'sl-table sl-datatable' }, thead, tbody);
+    const panel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: (st) => { filterState = st; render(last); } });
+    const spec = Object.assign({}, sc._spec, { filter_state: filterState.items.length ? filterState : undefined });
+    const wideNote = sc.more_columns ? K.h('div', { class: 'sl-muted', 'data-dt': 'more-columns', text: `Showing the first ${sc.ncol} of ${sc.ncol_total} columns. Ask Claude to open the table with the columns you want to see.` }) : null;
+    root.append(K.node(`${sc.name} (${order.length} of ${sc.nrow} rows, ${sc.more_columns ? `${sc.ncol} of ${sc.ncol_total}` : sc.ncol} columns)`, [toolbar, wideNote, K.row(panel, K.h('div', { class: 'dt-wrap' }, table))].filter(Boolean)));
+    K.select.apply(root);
+    ctx && ctx.pushContext(spec, { nrow: order.length, ncol: sc.ncol, n: order.length }, filterState.items.length > 0, noteText());
+    ctx && ctx.status(`Data table ${sc.dataset} · ${order.length} of ${sc.nrow} rows · server call #${sc._call}`);
+  }
+  K.select.on(() => { K.select.apply(root); });
+
+
+  // ------------------------------------------------------------------ derived columns
+  // New columns are formulas evaluated by the server (add_column); the formula is stored with the column and shown by the fx badge.
+  // Every route (a quick transform, a typed formula, a recode) goes through one dialog that shows a preview before anything is added.
+  const ref = (n) => '[' + String(n).replace(/\]/g, ']]') + ']';
+  const lit = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  const live = () => !!(ctx && !ctx.standalone && ctx.callTool);
+  const firstLine = (r) => String((r && r.content && r.content[0] && r.content[0].text) || '').replace(/^[a-z_]+ failed:\s*/, '');
+  const freeName = (base) => { const have = new Set((last?.columns || []).map((c) => c.name)); if (!have.has(base)) return base; for (let i = 2; i < 500; i++) if (!have.has(base + ' ' + i)) return base + ' ' + i; return base + ' new'; };
+  const fmtV = (v) => (v == null ? '•' : typeof v === 'number' ? K.fmt.best(v) : String(v));
+  async function refresh(note) {
+    const sc = last; const args = Object.assign({ dataset: sc.dataset }, sc._spec || {}); delete args.filter_state; delete args.columns;
+    try { const r = await ctx.call(args); if (r && r.structuredContent && !r.isError) render(r.structuredContent); } catch { /* the table stays as drawn */ }
+    if (note && K.chat) K.chat.pushNote(note, {}, {}, true);
+  }
+  function modal(title, cls) {
+    const overlay = K.h('div', { class: 'sl-modal' }); const close = () => overlay.remove();
+    const x = K.h('button', { class: 'sl-btn', type: 'button', text: '×', title: 'Close', 'aria-label': 'Close' }); x.onclick = close;
+    const box = K.h('div', { class: 'sl-modal-box ' + cls, role: 'dialog', 'aria-label': title }, K.h('div', { class: 'sl-modal-head' }, K.h('span', { class: 'sl-title', text: title }), x));
+    overlay.append(box); overlay.addEventListener('mousedown', (ev) => { if (ev.target === overlay) close(); }); overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+    document.body.append(overlay); return { box, close };
+  }
+  const EXAMPLES = ['log10([x])', 'sqrt([x])', '[a] / [b]', 'concat([a], "_", [b])', 'if([x] > 10, "high", "low")', 'zscore([x])', 'group_mean([x], [g])', 'cut([x], 10, 20)'];
+
+  /** The one dialog for a new (or edited) formula column. opts: { name, formula, replace, title } */
+  function newColumnDialog(opts = {}) {
+    const sc = last; const { box, close } = modal(opts.title || 'New column', 'dt-new');
+    const nameIn = K.h('input', { type: 'text', maxlength: '80', value: opts.name || freeName('new column'), 'aria-label': 'Column name', 'data-dt': 'name' });
+    const fIn = K.h('textarea', { spellcheck: 'false', 'aria-label': 'Formula', 'data-dt': 'formula', placeholder: 'For example log10([' + ((sc.columns.find((c) => c.type === 'continuous') || sc.columns[0] || {}).name || 'x') + '])' }); fIn.value = opts.formula || '';
+    const hint = K.h('div', { class: 'dt-hint' }, 'Columns go in [brackets]. Click an example to insert it: ');
+    EXAMPLES.forEach((e, i) => { const c = K.h('code', { text: e, title: 'Insert this example' }); c.onclick = () => { fIn.value = e; fIn.focus(); schedule(); }; hint.append(c, i < EXAMPLES.length - 1 ? '  ' : ''); });
+    const colHint = K.h('div', { class: 'dt-hint' }, 'Columns: '); sc.columns.slice(0, 30).forEach((c) => { const b = K.h('code', { text: c.name, title: 'Insert this column' }); b.onclick = () => { const p = fIn.selectionStart ?? fIn.value.length; fIn.value = fIn.value.slice(0, p) + ref(c.name) + fIn.value.slice(fIn.selectionEnd ?? p); fIn.focus(); schedule(); }; colHint.append(b, '  '); });
+    const prev = K.h('div', { class: 'dt-prev', 'data-dt': 'preview', role: 'status', 'aria-live': 'polite', text: 'Type a formula to see what it gives before anything is added.' });
+    const askIn = K.h('input', { type: 'text', placeholder: 'Or say it in plain words, for example: ratio of a to b, as a percent', 'aria-label': 'Describe the column in plain words' });
+    const askBtn = K.h('button', { class: 'sl-btn', type: 'button', text: 'Ask Claude' });
+    const add = K.h('button', { class: 'sl-btn primary', type: 'button', 'data-dt': 'add', text: opts.replace ? 'Replace column' : 'Add column' }); add.disabled = true;
+    const cancel = K.h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' }); cancel.onclick = close;
+    let seq = 0, timer = null, okFor = null;
+    const exists = () => sc.columns.some((c) => c.name === nameIn.value.trim());
+    const sync = () => { const clash = exists() && !opts.replace; add.disabled = !(okFor === fIn.value && nameIn.value.trim() && !clash); add.title = clash ? 'A column with this name exists. Choose another name.' : ''; };
+    async function runPreview() {
+      const f = fIn.value; okFor = null; sync(); if (!f.trim()) { prev.className = 'dt-prev'; prev.textContent = 'Type a formula to see what it gives before anything is added.'; return; }
+      if (!live()) { prev.className = 'dt-prev'; prev.textContent = 'This saved page has no server, so it cannot evaluate a formula. Ask Claude to add the column with add_column.'; return; }
+      const my = ++seq; prev.className = 'dt-prev'; prev.textContent = 'Working…';
+      let r = null; try { r = await ctx.callTool('add_column', { dataset: sc.dataset, name: nameIn.value.trim() || 'new column', formula: f, preview: true }); } catch (e) { r = { isError: true, content: [{ text: String(e && e.message) }] }; }
+      if (my !== seq) return;
+      const p = r && r.structuredContent && r.structuredContent.preview;
+      if (!r || r.isError || !p) { prev.className = 'dt-prev err'; prev.textContent = firstLine(r) || 'The formula could not be evaluated.'; return; }
+      prev.className = 'dt-prev'; prev.replaceChildren();
+      const miss = p.missing ? K.h('span', { class: p.missing > p.n / 2 ? 'warn' : null, text: p.missing + ' of ' + p.n + ' rows come out missing' }) : K.h('span', { text: 'No missing values in ' + p.n + ' rows' });
+      const sum = p.type === 'continuous' ? (p.min != null ? 'Number, from ' + fmtV(p.min) + ' to ' + fmtV(p.max) + ', mean ' + fmtV(p.mean) : 'Number, but every value is missing')
+        : 'Text with ' + p.n_levels + ' level' + (p.n_levels === 1 ? '' : 's') + ': ' + p.levels.map((l) => l.level + ' (' + l.count + ')').join(', ') + (p.n_levels > p.levels.length ? ', …' : '');
+      prev.append(K.h('div', null, K.h('b', { text: 'Preview. ' }), sum + '. ', miss, '.'));
+      const refs = (p.refs || []).slice(0, 3);
+      prev.append(K.h('table', null, K.h('thead', null, K.h('tr', null, K.h('th', { text: 'Row' }), ...refs.map((c) => K.h('th', { text: c })), K.h('th', { text: nameIn.value.trim() || 'new column' }))),
+        K.h('tbody', null, ...p.first.map((q) => K.h('tr', null, K.h('td', { text: q.row }), ...refs.map((_, j) => K.h('td', { text: fmtV(q.inputs[j]) })), K.h('td', { class: 'v', text: fmtV(q.value) }))))));
+      okFor = f; sync();
+    }
+    const schedule = () => { okFor = null; sync(); clearTimeout(timer); timer = setTimeout(runPreview, 350); };
+    fIn.addEventListener('input', schedule); nameIn.addEventListener('input', sync);
+    add.onclick = async () => {
+      add.disabled = true; const nm = nameIn.value.trim(), f = fIn.value;
+      let r = null; try { r = await ctx.callTool('add_column', { dataset: sc.dataset, name: nm, formula: f, ...(opts.replace ? { replace: true } : {}) }); } catch (e) { r = { isError: true, content: [{ text: String(e && e.message) }] }; }
+      if (!r || r.isError) { prev.className = 'dt-prev err'; prev.textContent = firstLine(r) || 'The column was not added.'; sync(); return; }
+      close(); await refresh('The user ' + (opts.replace ? 'replaced' : 'added') + ' the column "' + nm + '" in the data table of ' + sc.dataset + ' with the formula ' + f + '.');
+    };
+    askBtn.onclick = async () => { const w = askIn.value.trim(); if (!w) { askIn.focus(); return; }
+      await K.chat.ask('In Stemleaf table ' + sc.dataset + ' "' + sc.name + '" I want a new column: ' + w + '. Write the formula for add_column, run it with preview: true first and show me the formula and the preview, then add the column when I say yes.', sc._spec || {}, {}); close(); };
+    askIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') askBtn.click(); });
+    box.append(K.h('label', { class: 'f', text: 'Name' }), nameIn, K.h('label', { class: 'f', text: 'Formula' }), fIn, hint, colHint, prev,
+      K.h('label', { class: 'f', text: 'Not sure how to write it?' }), K.h('div', { class: 'dt-ask' }, askIn, askBtn),
+      K.h('div', { class: 'sl-launch-actions-row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, cancel, add));
+    if (opts.formula) runPreview(); (opts.formula ? nameIn : fIn).focus();
+  }
+
+  /** Merge and rename the levels of a text column: builds a match() formula, then the usual preview. */
+  function recodeDialog(col) {
+    const sc = last; const j = sc.columns.findIndex((c) => c.name === col); if (j < 0) return;
+    const fc = (sc._filter_columns || []).find((c) => c.name === col);
+    let levels = fc && fc.levels && (!fc.n_levels || fc.levels.length === fc.n_levels) ? fc.levels.map((l) => ({ level: String(l.value), count: l.count })) : null;
+    if (!levels) { const m = new Map(); for (const r of sc.rows) { const v = r[j]; if (v != null) m.set(String(v), (m.get(String(v)) || 0) + 1); } levels = [...m.entries()].map(([level, count]) => ({ level, count })); }
+    levels.sort((a, b) => a.level.localeCompare(b.level));
+    const { box, close } = modal('Recode ' + col, 'dt-new');
+    if (levels.length > 200) { box.append(K.h('p', { class: 'sl-muted', text: col + ' has ' + levels.length + ' levels, which is too many to recode by hand. Ask Claude to recode it instead.' })); return; }
+    const inputs = levels.map((l) => K.h('input', { type: 'text', value: l.level, 'aria-label': 'New label for ' + l.level, 'data-level': l.level }));
+    const tb = K.h('tbody', null, ...levels.map((l, i) => K.h('tr', null, K.h('td', { text: l.level }), K.h('td', { class: 'n', text: l.count }), K.h('td', null, inputs[i]))));
+    const count = K.h('span', { class: 'sl-muted' });
+    const nameIn = K.h('input', { type: 'text', maxlength: '80', value: freeName(col + ' recoded'), 'aria-label': 'Name of the recoded column', 'data-dt': 'recode-name' });
+    const repl = K.h('input', { type: 'checkbox' }); repl.onchange = () => { nameIn.disabled = repl.checked; };
+    const next = K.h('button', { class: 'sl-btn primary', type: 'button', 'data-dt': 'recode-next', text: 'Preview…' });
+    const cancel = K.h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' }); cancel.onclick = close;
+    const sync = () => { let ch = 0; const out = new Set(); inputs.forEach((inp, i) => { const c = inp.value !== levels[i].level; if (c) ch++; tb.children[i].classList.toggle('changed', c); out.add(inp.value.trim()); });
+      count.textContent = ch ? ch + ' of ' + levels.length + ' levels change; ' + out.size + ' level' + (out.size === 1 ? '' : 's') + ' after.' : 'Type a new label next to a level. Give several levels the same label to merge them; clear a label to make it missing.'; next.disabled = !ch; };
+    inputs.forEach((inp) => inp.addEventListener('input', sync));
+    next.onclick = () => {
+      const pairs = []; inputs.forEach((inp, i) => { if (inp.value !== levels[i].level) pairs.push([levels[i].level, inp.value.trim()]); });
+      // match() takes up to 24 pairs; more are chained through its last ("otherwise") argument. Levels that keep their label fall through to the column itself.
+      let expr = ref(col);
+      for (let k = Math.floor((pairs.length - 1) / 24) * 24; k >= 0; k -= 24) expr = 'match(' + ref(col) + ', ' + pairs.slice(k, k + 24).map(([a, b]) => lit(a) + ', ' + (b === '' ? 'null' : lit(b))).join(', ') + ', ' + expr + ')';
+      if (expr.length > 3900) { count.textContent = 'That is more changes than one formula can hold. Recode in two steps, or ask Claude.'; return; }
+      close(); newColumnDialog({ title: 'Recode ' + col, name: repl.checked ? col : nameIn.value.trim() || freeName(col + ' recoded'), formula: expr, replace: repl.checked });
+    };
+    box.append(K.h('p', { class: 'sl-muted', style: { margin: '0 0 4px' }, text: 'Rename or merge the levels of ' + col + '. The result is a formula column, so the recoding stays visible and the original is kept unless you choose to replace it.' }),
+      K.h('div', { class: 'dt-recode' }, K.h('table', null, K.h('thead', null, K.h('tr', null, K.h('th', { text: 'Level now' }), K.h('th', { text: 'Rows' }), K.h('th', { text: 'New label' }))), tb)), count,
+      K.h('div', { class: 'dt-row2' }, K.h('span', { class: 'sl-muted', text: 'New column' }), nameIn, K.h('label', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, repl, 'Replace ' + col + ' instead')),
+      K.h('div', { class: 'sl-launch-actions-row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, cancel, next));
+    sync(); inputs[0] && inputs[0].focus();
+  }
+
+  function removeDialog(col) {
+    const sc = last; const { box, close } = modal('Remove ' + col, 'dt-new');
+    const go = K.h('button', { class: 'sl-btn primary', type: 'button', 'data-dt': 'remove-ok', text: 'Remove column' }); const cancel = K.h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' }); cancel.onclick = close;
+    const msg = K.h('div', { class: 'sl-launch-msg' });
+    go.onclick = async () => { go.disabled = true; let r = null; try { r = await ctx.callTool('column_info', { dataset: sc.dataset, column: col, delete: true }); } catch (e) { r = { isError: true, content: [{ text: String(e && e.message) }] }; }
+      if (!r || r.isError) { msg.textContent = firstLine(r) || 'The column was not removed.'; go.disabled = false; return; } close(); await refresh('The user removed the column "' + col + '" from ' + sc.dataset + ' in the data table.'); };
+    box.append(K.h('p', { text: 'Remove the column "' + col + '" from this table? This cannot be undone, but the formula below can be used to add it again.' }), K.h('div', { class: 'dt-prev', text: (sc.columns.find((c) => c.name === col) || {}).formula || '' }), msg,
+      K.h('div', { class: 'sl-launch-actions-row', style: { justifyContent: 'flex-end', marginTop: '12px' } }, cancel, go)); cancel.focus();
+  }
+
+  async function setType(col, type) {
+    const sc = last; ctx.status('Changing ' + col + '…'); let r = null; try { r = await ctx.callTool('column_info', { dataset: sc.dataset, column: col, type }); } catch (e) { r = { isError: true, content: [{ text: String(e && e.message) }] }; }
+    if (!r || r.isError) { ctx.status(firstLine(r) || 'The type was not changed.'); return; }
+    await refresh('The user set the column "' + col + '" of ' + sc.dataset + ' to ' + type + ' in the data table.');
+  }
+  const quartiles = (col) => { const sc = last; const j = sc.columns.findIndex((c) => c.name === col); const v = sc.rows.map((r) => r[j]).filter((x) => typeof x === 'number' && Number.isFinite(x)).sort((a, b) => a - b); if (v.length < 4) return null;
+    const q = (p) => { const h = (v.length - 1) * p, lo = Math.floor(h); return v[lo] + (h - lo) * (v[Math.min(v.length - 1, lo + 1)] - v[lo]); }; const out = [q(0.25), q(0.5), q(0.75)].map((x) => Number(x.toPrecision(3))); return out[0] < out[1] && out[1] < out[2] ? out : null; };
+  /** The menu behind the small arrow in a column header. */
+  function columnMenu(btn, c, j) {
+    const can = live(); const t = (label, name, formula) => ({ label, disabled: !can, onClick: () => newColumnDialog({ name: freeName(name), formula }) });
+    const items = [{ label: 'Sort ascending', onClick: () => { sortKey = j; sortDesc = false; render(last); } }, { label: 'Sort descending', onClick: () => { sortKey = j; sortDesc = true; render(last); } }, { hr: true }];
+    if (c.type === 'continuous') {
+      const q = quartiles(c.name);
+      items.push(t('New column: log10', 'log10 ' + c.name, 'log10(' + ref(c.name) + ')'), t('New column: natural log', 'ln ' + c.name, 'log(' + ref(c.name) + ')'), t('New column: square root', 'sqrt ' + c.name, 'sqrt(' + ref(c.name) + ')'),
+        t('New column: z-score', 'z ' + c.name, 'zscore(' + ref(c.name) + ')'), t('New column: rank', 'rank ' + c.name, 'rank(' + ref(c.name) + ')'),
+        t('New column: bins…', c.name + ' bins', 'cut(' + ref(c.name) + ', ' + (q ? q.join(', ') : '0, 1') + ')'), { hr: true },
+        { label: 'Treat as text (categories)', disabled: !can, onClick: () => setType(c.name, 'nominal') });
+    } else {
+      items.push({ label: 'Recode levels…', disabled: !can, onClick: () => recodeDialog(c.name) }, t('New column: upper case', c.name + ' upper', 'upper(' + ref(c.name) + ')'), t('New column: join with another column…', c.name + ' combined', 'concat(' + ref(c.name) + ', "_", ' + ref((last.columns.find((o) => o.name !== c.name) || c).name) + ')'), { hr: true },
+        { label: 'Treat as number', disabled: !can, onClick: () => setType(c.name, 'continuous') });
+    }
+    if (c.formula) items.push({ hr: true }, { label: 'Edit formula…', disabled: !can, onClick: () => newColumnDialog({ title: 'Edit ' + c.name, name: c.name, formula: c.formula, replace: true }) }, { label: 'Remove this column…', disabled: !can, onClick: () => removeDialog(c.name) });
+    K.popMenu(btn, items);
+  }
+
+  window.__tileDebug = { render, get last() { return last; } };
+  const ctx = await K.connect({
+    toolName: 'data_table',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent); else ctx.status('No structured content in result'); },
+  });
+  K.chat.init(ctx);
+</script>
+</body>
+</html>

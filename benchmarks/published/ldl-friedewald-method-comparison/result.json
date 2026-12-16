@@ -1,0 +1,519 @@
+{
+  "id": "ldl-friedewald-method-comparison",
+  "runs": {
+    "Friedewald overall PB": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1301,
+        "pb_intercept": -0.196199701937404,
+        "pb_slope": 0.962742175856929,
+        "r": 0.966324183758039,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1301,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald overall bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1301,
+        "pct_bias": 15.6122028029415,
+        "pct_bias_lo": 14.1695591254152,
+        "pct_bias_hi": 17.0548464804677
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1301,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin overall bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1301,
+        "pct_bias": 10.0339646117111,
+        "pct_bias_lo": 9.37945070398887,
+        "pct_bias_hi": 10.6884785194334
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1301,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG < 1.7 PB": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pb_intercept": -0.161348484848483,
+        "pb_slope": 0.965151515151514,
+        "r": 0.972117338442733,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG < 1.7 bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pct_bias": 12.0727237459398,
+        "pct_bias_lo": 11.3740474285202,
+        "pct_bias_hi": 12.7714000633593
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG < 1.7 PB": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pb_intercept": -0.14521719894122,
+        "pb_slope": 0.955516127333222,
+        "r": 0.972028930582031,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG < 1.7 bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pct_bias": 12.4428415585998,
+        "pct_bias_lo": 11.7449076614508,
+        "pct_bias_hi": 13.1407754557489
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG >= 1.7 PB": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 375,
+        "pb_intercept": -0.420831071913161,
+        "pb_slope": 0.996268656716418,
+        "r": 0.967588180619778,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 375,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG >= 1.7 bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 375,
+        "pct_bias": 24.3523564210311,
+        "pct_bias_lo": 19.7576127199335,
+        "pct_bias_hi": 28.9471001221286
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 375,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG >= 1.7 PB": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 375,
+        "pb_intercept": 0.113171178663584,
+        "pb_slope": 0.904946736860054,
+        "r": 0.968734083688613,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 375,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG >= 1.7 bias": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 375,
+        "pct_bias": 4.08564447086061,
+        "pct_bias_lo": 2.78581524158373,
+        "pct_bias_hi": 5.38547370013749
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 375,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald overall PB | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1223,
+        "pb_intercept": -0.179696969696964,
+        "pb_slope": 0.959595959595958,
+        "r": 0.97187464368328,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1223,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald overall bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1223,
+        "pct_bias": 13.4177853870769,
+        "pct_bias_lo": 12.7652796069793,
+        "pct_bias_hi": 14.0702911671746
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1223,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin overall bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 1223,
+        "pct_bias": 10.9467333640722,
+        "pct_bias_lo": 10.3405965767935,
+        "pct_bias_hi": 11.552870151351
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 1223,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG < 1.7 PB | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pb_intercept": -0.161348484848483,
+        "pb_slope": 0.965151515151514,
+        "r": 0.972117338442733,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG < 1.7 bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pct_bias": 12.0727237459398,
+        "pct_bias_lo": 11.3740474285202,
+        "pct_bias_hi": 12.7714000633593
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG < 1.7 PB | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pb_intercept": -0.14521719894122,
+        "pb_slope": 0.955516127333222,
+        "r": 0.972028930582031,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG < 1.7 bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 926,
+        "pct_bias": 12.4428415585998,
+        "pct_bias_lo": 11.7449076614508,
+        "pct_bias_hi": 13.1407754557489
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 926,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG >= 1.7 PB | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 297,
+        "pb_intercept": -0.332472495657208,
+        "pb_slope": 0.978575564562825,
+        "r": 0.976078866223589,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 297,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Friedewald TG >= 1.7 bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 297,
+        "pct_bias": 17.6114792580972,
+        "pct_bias_lo": 16.1294481895726,
+        "pct_bias_hi": 19.0935103266218
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 297,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG >= 1.7 PB | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 297,
+        "pb_intercept": 0.0683285249191226,
+        "pb_slope": 0.911823870155613,
+        "r": 0.974684751355391,
+        "pb_message": null
+      },
+      "missing": [
+        "pb_message"
+      ],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 297,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    },
+    "Martin TG >= 1.7 bias | reading: Tukey fences on TG": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "n": 297,
+        "pct_bias": 6.28209973399619,
+        "pct_bias_lo": 5.21619932983931,
+        "pct_bias_hi": 7.34800013815307
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 1301,
+          "ncol": 9,
+          "rows_used": 297,
+          "sha256": "a3b3430d3d6bb19e3073f1e14fbac47d18e06e1fafa492ad8d47ba00655da4f0"
+        }
+      }
+    }
+  }
+}

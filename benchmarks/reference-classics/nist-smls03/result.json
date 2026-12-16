@@ -1,0 +1,30 @@
+{
+  "id": "nist-smls03",
+  "runs": {
+    "primary": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "ss_between": 160.080000000007,
+        "ms_between": 20.0100000000009,
+        "f_ratio": 2001.00000000009,
+        "ss_within": 180,
+        "ms_within": 0.00999999999999999,
+        "rsquare": 0.470712773465067,
+        "residual_sd": 0.1
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 18009,
+          "ncol": 2,
+          "rows_used": 18009,
+          "sha256": "d15656dbd45d2948d3c71eacc875b099588a232ff64bda8667131ea2ac28ac4e"
+        }
+      }
+    }
+  }
+}

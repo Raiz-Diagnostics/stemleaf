@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Classifier</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.cl .sl-axis line) { stroke: #444; }
+:where(.cl .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.cl .sl-axis-label) { font-size: 12px; }
+:where(.cl .cl-frame) { fill: none; stroke: #b9b9b9; }
+:where(.cl .cl-diag) { stroke: #999; stroke-dasharray: 5 4; fill: none; }
+:where(.cl .cl-line) { fill: none; stroke-width: 2; }
+:where(.cl .cl-lbl) { font-size: 11px; fill: #222; }
+:where(.cl .cl-cut) { stroke: #111; stroke-width: 1.4; stroke-dasharray: 6 3; }
+.cl-plot { max-width: 100%; height: auto; display: block; }
+.cl-bar-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.cl-bar-row label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.cl-bar-row input[type=number], .cl-bar-row input[type=text], .cl-bar-row select { font: inherit; padding: 1px 3px; }
+.cl-bar-row input[type=number] { width: 70px; }
+.cl-bar-row input[type=text] { width: 120px; }
+.cl-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.cl-warn { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #b58900; color: #5f4a00; background: #fff8dc; font-size: 12px; }
+.cl-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.cl-side { flex: 0 0 220px; max-width: 280px; }
+.cl-report { flex: 1 1 520px; min-width: 0; }
+.cl-plots { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.cl-plots > div { flex: 0 1 400px; min-width: 260px; }
+.cl-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.cl-launch { display: none; margin: 4px 0 8px; }
+.cl-launch.open { display: block; }
+.cl-settings { border: 1px solid #ccc; padding: 6px 8px; margin: 0 0 8px; background: #fafafa; }
+.cl-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.cl-sw { display: inline-block; width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; }
+.cl-ok { background: #e3f1e4; } .cl-bad { background: #f8e1e1; }
+.cl-cm td, .cl-cm th { text-align: right; } .cl-cm td:first-child, .cl-cm th:first-child { text-align: left; }
+.cl-json { width: 100%; height: 120px; font: 11px monospace; box-sizing: border-box; }
+.cl-scroll { max-height: 260px; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="sl-report cl">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null, last = null, spec = {}, columns = [], notice = '', launchOpen = false, settingsOpen = false, busy = false;
+  let fstate = { items: [] }, filterCols = [], fpanel = null, fpanelKey = null, pushTimer = null, pendingChanged = false;
+  let lockedModel = null, jsonOpen = false, predicting = false, predicted = null;
+  let ax = {}; // axes states by plot id
+  const axOf = (k) => (ax[k] = ax[k] || K.axes.state(spec.axes && spec.axes[k]));
+  const selToolbar = K.select.toolbar();
+  K.select.on(() => { K.select.apply(root); schedulePush(false); });
+
+  const PALETTE = window.StemleafKit.palette.slice(0, 12);
+  const SERVER_KEYS = ['dataset', 'class', 'features', 'feature_pattern', 'group', 'method', 'select', 'n_select', 'folds', 'repeats', 'seed', 'loo', 'inner_folds', 'tune', 'param', 'priors', 'n_thresholds', 'n_genes', 'k', 'k_grid', 'distance', 'knn_scale', 'alpha', 'n_lambda', 'lambda_ratio', 'threshold', 'learning_curve', 'lock'];
+  const METHOD_LABEL = { centroids: 'Shrunken centroids', lps: 'Linear predictor score', dlda: 'Diagonal LDA', knn: 'k nearest neighbors', logistic: 'Penalized multinomial regression' };
+
+  // ---------- helpers ----------
+  const sg = (x, d = 4) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const pc = (x, d = 1) => (x == null || Number.isNaN(x) ? '' : `${(100 * x).toFixed(d)}%`);
+  const f3 = (x) => (x == null ? '' : fmt.fixed(x, 3));
+  const colorOf = (k) => PALETTE[k % PALETTE.length];
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const serverArgs = (s) => { const a = {}; for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') a[k] = s[k]; return a; };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+  const ciTxt = (m) => (m && m.estimate != null ? `${f3(m.estimate)}${m.lower != null ? ` (${f3(m.lower)} to ${f3(m.upper)})` : ''}` : '');
+
+  // ---------- push the state to the host ----------
+  function pushSpec() {
+    const s = serverArgs(spec); delete s.lock; delete s.features;
+    const axs = {}; for (const [k, st] of Object.entries(ax)) { const a = st.toSpec(); if (a) axs[k] = a; } if (Object.keys(axs).length) s.axes = axs;
+    if (spec.filter) s.filter = spec.filter; if (spec.filter_state) s.filter_state = spec.filter_state;
+    return s;
+  }
+  function numbersFor(sc) {
+    const n = { n: sc.n, accuracy: sc.accuracy?.estimate, balanced_accuracy: sc.balanced_accuracy, macro_f1: sc.macro_f1, hand_till_auc: sc.hand_till_auc, fraction_called: sc.fraction_called };
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const parts = [`Classifier (${METHOD_LABEL[sc.method]}) for ${spec.class || 'class'}: ${sc.n} samples, ${sc.classes.length} classes, ${sc.p} features, ${sc.loo ? 'leave-one-out' : `${sc.folds}-fold`} cross-validation${sc.repeats > 1 ? ` x${sc.repeats}` : ''}${sc.tuned ? ' (nested tuning)' : ''}, seed ${sc.seed}.`,
+      `Cross-validated accuracy ${pc(sc.accuracy.estimate)}, balanced accuracy ${pc(sc.balanced_accuracy)}, macro F1 ${sg(sc.macro_f1, 3)}, Hand and Till AUC ${sg(sc.hand_till_auc, 4)}.`];
+    if (sc.threshold > 0) parts.push(`Threshold ${sg(sc.threshold, 3)}: ${pc(sc.fraction_called)} called, ${pc(sc.accuracy_called)} correct among called.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} samples selected.`);
+    if (lockedModel) parts.push('A model is locked.');
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+
+  // ---------- rerun ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fl = K.filter.toToolArg(fstate); if (fl) next.filter = fl; else delete next.filter;
+    delete next.lock;
+    busy = true; ctx?.status('Running the classifier (cross-validation)…');
+    try {
+      const r = await callTool({ ...serverArgs(next), ...(fl ? { filter: fl } : {}) });
+      const sc = r.structuredContent; busy = false;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { ax = {}; delete next.axes; K.select.clear(); }
+      lockedModel = null; predicted = null; spec = next; notice = ''; render(sc, true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- lock ----------
+  function withTrained(model, sc) {
+    // a saved document's local rerun has no _provenance of its own: use the one embedded with the document
+    const pv = (sc && sc._provenance) || (window.__STEMLEAF_STANDALONE && window.__STEMLEAF_STANDALONE.result && window.__STEMLEAF_STANDALONE.result.structuredContent._provenance);
+    if (model.trained_on || !pv) return model;
+    return { ...model, class_column: spec.class, trained_on: { table: pv.table, rows_used: sc.n, tool: 'classifier', server: pv.server, r: pv.r, at: sc._served_at || pv.at, spec: sc._spec } };
+  }
+  async function lockModel() {
+    if (!last) return;
+    busy = true; ctx?.status('Fitting the locked model on all samples…'); draw(false, false);
+    try {
+      if (ctx && !ctx.standalone && !window.__tileDebug.callOverride) {
+        const fl = K.filter.toToolArg(fstate); const a = { ...serverArgs(spec), ...(fl ? { filter: fl } : {}) }; delete a.lock;
+        const r = await ctx.callTool('lock_classifier', a);
+        const sc = r.structuredContent;
+        if (r.isError || !sc || !sc.model) throw new Error((sc && sc.error) || r.content?.[0]?.text || 'lock_classifier failed');
+        lockedModel = sc.model;
+      } else {
+        const r = await callTool({ ...serverArgs(spec), lock: true });
+        const sc = r.structuredContent;
+        if (r.isError || !sc || !sc.model) throw new Error((sc && sc.error) || r.content?.[0]?.text || 'lock failed');
+        lockedModel = withTrained(sc.model, sc);
+      }
+      busy = false; notice = ''; draw(true, true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(false, false); return; } notice = 'Lock failed: ' + (e && e.message); draw(false, false); }
+  }
+  // Apply the locked model to a table: the Predict on this table path calls predict_classes (a new table; Excluded rows skipped).
+  async function predictHere() {
+    if (!lockedModel || !last) return;
+    if (ctx && ctx.standalone) { notice = 'Predicting needs the live tile: this saved document cannot make a table. Open the tile in Claude and use "Predict on this table", or save the model JSON and ask Claude to run predict_classes.'; draw(false, false); return; }
+    if (!ctx || !ctx.callTool) { notice = 'No host connection; cannot predict.'; draw(false, false); return; }
+    predicting = true; ctx.status('Applying the locked model to the table…'); draw(false, false);
+    try {
+      const dsId = (spec && spec.dataset) || (last._spec && last._spec.dataset);
+      if (!dsId) throw new Error('the table id is not known here');
+      const r = await ctx.callTool('predict_classes', { dataset: dsId, model: lockedModel });
+      const sc = r && r.structuredContent;
+      if (!r || r.isError || !sc || !sc.id) throw new Error((sc && sc.error) || (r && r.content && r.content[0] && r.content[0].text) || 'predict_classes failed');
+      const calls = Object.entries(sc.calls || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+      predicted = { id: sc.id, nrow: sc.nrow, skipped: sc.n_skipped_excluded || 0, calls };
+      predicting = false; notice = ''; draw(false, false);
+      ctx.status(`Predicted ${sc.nrow} rows into table ${sc.id}${predicted.skipped ? ` (${predicted.skipped} excluded rows skipped)` : ''}.`);
+      if (K.chat) K.chat.pushNote(`The user applied the locked ${lockedModel.method} model to ${dsId}: new table ${sc.id} (${sc.nrow} rows; calls: ${calls}).`, pushSpec(), numbersFor(last), false);
+    } catch (e) { predicting = false; notice = 'Predict failed: ' + (e && e.message); draw(false, false); }
+  }
+  function saveJson(model) {
+    const text = JSON.stringify(model, null, 1);
+    try {
+      const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: `classifier_${model.method}.model.json` });
+      document.body.append(a); a.click(); a.remove();
+    } catch (e) { jsonOpen = true; draw(false, false); }
+  }
+  async function copyJson(model) {
+    try { await navigator.clipboard.writeText(JSON.stringify(model)); ctx?.status('Model JSON copied.'); } catch (e) { jsonOpen = true; draw(false, false); }
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 640, PH = 300, M = { l: 52, r: 14, t: 12, b: 46 };
+  const sized = (svg) => { svg.setAttribute('class', 'sl-svg cl-plot'); svg.removeAttribute('height'); return svg; };
+  const frame = (svg) => svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'cl-frame' }));
+  const tip = (el, text) => { const t = S.el('title'); t.textContent = text; el.append(t); return el; };
+
+  function probPlot(sc) {
+    const K_ = sc.classes.length, n = sc.n, svg = sized(S.create(PW, PH));
+    const order = Array.from({ length: n }, (_, a) => a).sort((a, b) => (sc.y[a] - sc.y[b]) || (sc.probs[b][sc.y[b] - 1] - sc.probs[a][sc.y[a] - 1]) || (a - b));
+    const pw = PW - M.l - M.r, ph = PH - M.t - M.b - 12, w = pw / n;
+    frame(svg);
+    const sy = S.linear([0, 1], [M.t + ph, M.t]); const pts = [];
+    order.forEach((a, pos) => {
+      const x0 = M.l + pos * w; let acc = 0; const i = sc.rows[a];
+      for (let k = 0; k < K_; k++) {
+        const p = sc.probs[a][k]; if (!(p > 0)) continue;
+        const r = S.el('rect', { x: x0, y: sy(acc + p), width: Math.max(w, 0.6), height: Math.max(sy(acc) - sy(acc + p), 0), fill: colorOf(k), 'data-i': i, class: 'cl-bar' });
+        tip(r, `row ${i + 1}: true ${sc.classes[sc.y[a] - 1]}; ` + sc.classes.map((c, j) => `${c} ${sg(sc.probs[a][j], 3)}`).join(', ')); svg.append(r); acc += p;
+      }
+      const t = S.el('rect', { x: x0, y: M.t + ph + 2, width: Math.max(w, 0.6), height: 8, fill: colorOf(sc.y[a] - 1), 'data-i': i }); svg.append(t);
+      pts.push({ i, x: x0 + w / 2, y: M.t + ph / 2 });
+    });
+    S.axisY(svg, sy, M.l, { ticks: [0, 0.25, 0.5, 0.75, 1], label: 'Probability' });
+    const lab = S.el('text', { x: M.l + pw / 2, y: PH - 8, 'text-anchor': 'middle', class: 'sl-axis-label' }); lab.textContent = 'Samples ordered by true class (colored strip), then by the probability of the true class'; svg.append(lab);
+    K.select.bind(svg, { points: () => pts, plot: [M.l, M.t, PW - M.r, PH - M.b] });
+    return svg;
+  }
+  function lineSvg(id, { xs, series, xLabel, yLabel, xDomain, yDomain, vline, points, log, extra }) {
+    const svg = sized(S.create(PW, PH)); const st = axOf(id);
+    const dx = xDomain || S.pad([Math.min(...xs), Math.max(...xs)], 0.05), dy = yDomain || [0, 1.02];
+    const sx = (log ? S.linear : S.linear)(st.get('x', dx), [M.l, PW - M.r]), sy = S.linear(st.get('y', dy), [PH - M.b, M.t]);
+    svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'cl-frame' }));
+    const clip = 'cl-clip-' + id; const defs = S.el('defs'); const cp = S.el('clipPath', { id: clip }); cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+    const g = S.el('g', { 'clip-path': `url(#${clip})` }); svg.append(g);
+    if (extra) extra(g, sx, sy);
+    for (const s of series) {
+      const p = S.path(g, s.x || xs, s.y, sx, sy, 'cl-line'); p.style.stroke = s.color; if (s.dash) p.style.strokeDasharray = s.dash;
+      if (s.dots !== false) (s.x || xs).forEach((x, j) => { if (s.y[j] == null) return; const c = S.el('circle', { cx: sx(x), cy: sy(s.y[j]), r: s.r || 3, fill: s.color, stroke: '#fff', 'stroke-width': 0.8 }); if (s.tip) tip(c, s.tip(j)); g.append(c); });
+    }
+    if (vline != null) g.append(S.el('line', { x1: sx(vline), x2: sx(vline), y1: M.t, y2: PH - M.b, class: 'cl-cut' }));
+    if (points) points(g, sx, sy);
+    S.axisX(svg, sx, PH - M.b, { ticks: K.axes.ticks(st, 'x', sx.domain), label: xLabel }); S.axisY(svg, sy, M.l, { ticks: K.axes.ticks(st, 'y', sy.domain), label: yLabel });
+    return svg;
+  }
+  function legendOf(items) {
+    return h('div', { class: 'cl-legend' }, ...items.map(([c, t]) => h('span', null, h('span', { class: 'cl-sw', style: { background: c } }), t)));
+  }
+
+  // ---------- tables ----------
+  function confusionTable(sc) {
+    const Kc = sc.classes.length, withNo = sc.threshold > 0;
+    const cols = [{ key: 'cls', label: 'True \\ Predicted', align: 'text' }, ...sc.classes.map((c, j) => ({ key: 'c' + j, label: c, align: 'num', fmt: (v) => String(v) })), ...(withNo ? [{ key: 'none', label: 'No call', align: 'num', fmt: (v) => String(v) }] : []), { key: 'n', label: 'N', align: 'num', fmt: (v) => String(v) }];
+    const rows = sc.classes.map((c, i) => { const r = { cls: c, n: sc.class_counts[i], none: sc.confusion[i][Kc] }; sc.classes.forEach((_, j) => { r['c' + j] = sc.confusion[i][j]; }); return r; });
+    const t = K.table({ columns: cols, rows }); t.classList.add('cl-cm');
+    [...t.tBodies[0].rows].forEach((tr, i) => [...tr.cells].forEach((td, j) => { if (j >= 1 && j <= Kc) { if (i === j - 1) td.classList.add('cl-ok'); else if (Number(td.textContent) > 0) td.classList.add('cl-bad'); } }));
+    return t;
+  }
+  function perClassTable(sc) {
+    const rows = sc.per_class.map((q) => ({ cls: q.class, n: q.n, sens: ciTxt(q.sensitivity), spec: ciTxt(q.specificity), ppv: ciTxt(q.ppv), npv: ciTxt(q.npv), f1: q.f1, auc: q.auc }));
+    return K.table({ columns: [{ key: 'cls', label: 'Class', align: 'text' }, { key: 'n', label: 'N', align: 'num', fmt: fmt.int }, { key: 'sens', label: 'Sensitivity (95% Wilson)', align: 'text' }, { key: 'spec', label: 'Specificity', align: 'text' },
+      { key: 'ppv', label: 'PPV', align: 'text' }, { key: 'npv', label: 'NPV', align: 'text' }, { key: 'f1', label: 'F1', align: 'num', fmt: f3 }, { key: 'auc', label: 'AUC (1 vs rest)', align: 'num', fmt: f3 }], rows });
+  }
+  function summaryKv(sc) {
+    const rows = [['Method', METHOD_LABEL[sc.method]], ['Samples (classes)', `${sc.n} (${sc.classes.map((c, i) => `${c} ${sc.class_counts[i]}`).join(', ')})`], ['Features used', `${sc.p}${sc.select !== 'none' ? `; top ${sc.n_select} by ${sc.select === 'f' ? 'F' : 'variance'} chosen inside each fold` : ''}`],
+      ['Validation', `${sc.loo ? 'leave-one-out' : `${sc.folds}-fold stratified`}${sc.repeats > 1 ? `, ${sc.repeats} repeats` : ''}${sc.group ? `, grouped by ${sc.group}` : ''}${sc.tuned ? ', nested (inner folds tune the parameter)' : ''}`],
+      ['Accuracy (95% Wilson)', ciTxt(sc.accuracy)], ['Balanced accuracy', f3(sc.balanced_accuracy)], ['Macro F1', f3(sc.macro_f1)], ['Multi-class AUC (Hand and Till)', fmt.f4(sc.hand_till_auc)], ['Brier score', fmt.f4(sc.brier)], ['Log loss', fmt.f4(sc.log_loss)], ['Calibration error (ECE)', fmt.f4(sc.ece)]];
+    if (sc.repeats > 1) rows.push(['Accuracy by repeat', sc.repeat_accuracy.map((v) => f3(v)).join(', ')]);
+    if (sc.threshold > 0) rows.push([`Threshold ${sg(sc.threshold, 3)}`, `${pc(sc.fraction_called)} called; accuracy among called ${pc(sc.accuracy_called)}`]);
+    return K.kv(rows);
+  }
+
+  // ---------- nodes ----------
+  function indetNode(sc) {
+    const I = sc.indeterminate;
+    const svg = lineSvg('indet', { xs: I.thresholds, xDomain: [-0.01, 1.01], yDomain: [0, 1.02], xLabel: 'Probability threshold', yLabel: 'Fraction', vline: sc.threshold,
+      series: [{ y: I.accuracy_called, color: '#2f6189', r: 2, tip: (j) => `threshold ${sg(I.thresholds[j], 3)}: accuracy among called ${pc(I.accuracy_called[j])}, ${I.n_called[j]} called` }, { y: I.fraction_called, color: '#e69f00', r: 2, tip: (j) => `threshold ${sg(I.thresholds[j], 3)}: fraction called ${pc(I.fraction_called[j])}` }] });
+    const inp = h('input', { type: 'number', min: '0', max: '1', step: '0.05', value: sc.threshold, 'aria-label': 'Threshold' });
+    const apply = h('button', { class: 'sl-btn', type: 'button', text: 'Apply threshold' });
+    const go = () => { const v = Number(inp.value); if (Number.isFinite(v) && v >= 0 && v <= 1) rerun({ threshold: v }, { keepView: true }); };
+    apply.addEventListener('click', go); inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') go(); });
+    return K.node('Indeterminate Zone', [legendOf([['#2f6189', 'Accuracy among called samples'], ['#e69f00', 'Fraction of samples called']]), svg,
+      h('div', { class: 'cl-bar-row' }, h('label', null, 'Threshold ', inp), apply, h('span', { class: 'sl-muted', text: 'A sample whose top probability is below the threshold gets no call. The threshold is part of the locked model.' }), h('span', { class: 'sl-muted', text: 'Class probabilities from shrunken centroids are typically under-confident (on the bundled hard demo the median top probability is about 0.47), so choose the indeterminate threshold from the curve of accuracy against fraction called, not as a familiar probability such as 0.9.' })),
+      h('div', { class: 'cl-note', text: 'Accuracy among called samples against the fraction called, across thresholds; computed from the out-of-fold probabilities.' })], { collapsed: sc.threshold === 0 });
+  }
+  function calibrationNode(sc) {
+    const C = sc.calibration; const kmin = 1 / sc.classes.length;
+    const svg = lineSvg('calib', { xs: C.map((q) => q.confidence), xDomain: [Math.max(0, kmin - 0.05), 1.02], yDomain: [0, 1.02], xLabel: 'Top probability (mean in bin)', yLabel: 'Fraction correct',
+      series: [{ y: C.map((q) => q.accuracy), color: '#2f6189', tip: (j) => `bin ${C[j].bin}: ${C[j].n} samples, mean top probability ${sg(C[j].confidence, 3)}, ${pc(C[j].accuracy)} correct` }],
+      extra: (g, sx, sy) => g.append(S.el('line', { x1: sx(0), y1: sy(0), x2: sx(1), y2: sy(1), class: 'cl-diag' })) });
+    return K.node('Calibration of the Top Probability', [svg, h('div', { class: 'cl-note', text: `Ten equal-width bins of the top class probability; on the dashed line a probability of 0.8 is right 80% of the time. Expected calibration error ${fmt.f4(sc.ece)}.` })], { collapsed: true });
+  }
+  function tuningNode(sc) {
+    const T = sc.tuning; const logx = sc.method === 'logistic';
+    const xs = T.values.map((v) => (logx ? Math.log10(v) : v));
+    const svg = lineSvg('tune', { xs, xDomain: S.pad([Math.min(...xs), Math.max(...xs)], 0.04), yDomain: [0, Math.max(...T.inner_error, 0.05) * 1.1], xLabel: logx ? `log10 of the ${T.label}` : T.label, yLabel: 'Inner CV error rate',
+      series: [{ y: T.inner_error, color: '#d55e00', tip: (j) => `${sg(T.values[j], 4)}: inner error ${pc(T.inner_error[j])}` }],
+      points: (g, sx, sy) => T.chosen.forEach((v) => { const x = sx(logx ? Math.log10(v) : v); g.append(S.el('path', { d: `M${x - 4} ${PH - M.b} L${x + 4} ${PH - M.b} L${x} ${PH - M.b - 8}Z`, fill: '#111', 'fill-opacity': 0.55 })); }) });
+    const cs = T.chosen, mean = cs.reduce((a, b) => a + b, 0) / cs.length;
+    return K.node('Tuning Curve', [svg, h('div', { class: 'cl-note', text: `Inner cross-validation error (mean over the ${cs.length} outer fits) against the ${T.label}. Triangles mark the value each outer fit chose (mean ${sg(mean, 4)}); the performance in this report comes only from samples the tuning never saw. Ties go to the more regularized value.` })]);
+  }
+  function stabilityNode(sc) {
+    const st = sc.stability; const top = st.feature.slice(0, 30);
+    if (!top.length) return K.node('Feature Stability', h('div', { class: 'cl-note', text: 'No feature was used.' }));
+    const rowH = 15, H = M.t + top.length * rowH + 28, w = 640, lx = 120; const svg = sized(S.create(w, H));
+    const sx = S.linear([0, 1], [lx, w - 14]);
+    top.forEach((f, i) => { const y = M.t + i * rowH; const t = S.el('text', { x: lx - 5, y: y + 11, 'text-anchor': 'end', class: 'cl-lbl' }); t.textContent = trunc(f, 16); svg.append(t); const r = S.el('rect', { x: lx, y: y + 2, width: Math.max(sx(st.frequency[i]) - lx, 0), height: rowH - 4, fill: '#2f6189', 'fill-opacity': 0.75 }); tip(r, `${f}: used in ${pc(st.frequency[i], 0)} of ${st.n_fits} outer fits`); svg.append(r); });
+    S.axisX(svg, sx, M.t + top.length * rowH + 2, { ticks: [0, 0.25, 0.5, 0.75, 1], label: 'Share of outer fits in which the feature was used' });
+    const t = K.table({ columns: [{ key: 'feature', label: 'Feature', align: 'text' }, { key: 'frequency', label: 'Share of fits', align: 'num', fmt: (v) => fmt.f2(v) }, { key: 'count', label: 'Fits', align: 'num', fmt: fmt.int }], rows: st.feature.slice(0, 200).map((f, i) => ({ feature: f, frequency: st.frequency[i], count: Math.round(st.frequency[i] * st.n_fits) })) });
+    return K.node('Feature Stability', [svg, h('div', { class: 'cl-note', text: `${st.n_ever} of ${sc.p} features were used in at least one of the ${st.n_fits} outer fits (a feature is used when it survives in-fold selection and has a nonzero weight in the fitted model). Top 30 shown; the table lists up to 200 and can be made into a data table.` }), h('div', { class: 'cl-scroll' }, t)], { collapsed: true });
+  }
+  function learningNode(sc) {
+    const L = sc.learning_curve;
+    const svg = lineSvg('learn', { xs: L.n_train, xDomain: S.pad([Math.min(...L.n_train), Math.max(...L.n_train)], 0.05), yDomain: [Math.max(0, Math.min(...L.accuracy) - 0.1), 1.02], xLabel: 'Training samples per fold', yLabel: 'Cross-validated accuracy',
+      series: [{ y: L.accuracy, color: '#009e73', tip: (j) => `${sg(L.n_train[j], 4)} training samples: accuracy ${pc(L.accuracy[j])}` }] });
+    return K.node('Learning Curve', [svg, h('div', { class: 'cl-note', text: 'Accuracy of the whole pipeline (selection and tuning included) refit on 20, 40, 60, 80 and 100 percent of each training set; a curve still rising suggests more samples would help.' })]);
+  }
+  function modelNode(sc) {
+    const m = lockedModel; const kids = [];
+    if (!m) {
+      const b = h('button', { class: 'sl-btn primary', type: 'button', text: busy ? 'Working…' : 'Lock model' }); b.disabled = busy; b.addEventListener('click', lockModel);
+      kids.push(h('div', { class: 'cl-bar-row' }, b, h('span', { class: 'sl-muted', text: 'Fits the method on all samples with the tuned settings and keeps it with the table, with the hash of the training data.' })));
+    } else {
+      kids.push(K.kv([['Method', METHOD_LABEL[m.method]], ['Classes', m.classes.join(', ')], ['Features', String(m.features.length)], ['Threshold', sg(m.threshold, 3)], ['Seed', String(m.seed)],
+        ['Cross-validated accuracy', f3(m.cv_performance.accuracy)], ['Balanced accuracy', f3(m.cv_performance.balanced_accuracy)], ['Training table', m.trained_on && m.trained_on.table ? `${m.trained_on.table.name} (${m.trained_on.table.nrow} rows)` : ''],
+        ['Training table SHA-256', m.trained_on && m.trained_on.table ? m.trained_on.table.sha256 : '']]));
+      const sv = h('button', { class: 'sl-btn', type: 'button', text: 'Save model JSON' }); sv.addEventListener('click', () => saveJson(m));
+      const cp = h('button', { class: 'sl-btn', type: 'button', text: 'Copy JSON' }); cp.addEventListener('click', () => copyJson(m));
+      const sh = h('button', { class: 'sl-btn', type: 'button', text: jsonOpen ? 'Hide JSON' : 'Show JSON' }); sh.addEventListener('click', () => { jsonOpen = !jsonOpen; draw(false, false); });
+      kids.push(h('div', { class: 'cl-bar-row' }, sv, cp, sh));
+      const pb = h('button', { class: 'sl-btn primary', type: 'button', text: predicting ? 'Working…' : 'Predict on this table', title: 'Apply the locked model to this table with predict_classes: a new table with the predicted class, the call and the class probabilities' }); pb.disabled = predicting; pb.addEventListener('click', predictHere);
+      kids.push(h('div', { class: 'cl-bar-row' }, pb, h('span', { class: 'sl-muted', text: 'Makes a new table with predicted_class, call, max_probability and a probability column per class (rows excluded in the Rows panel are skipped). If this is the table the model was trained on, the predictions are optimistic; evaluate the model on a table of independent samples. Needs the live tile.' })));
+      if (predicted) kids.push(h('div', { class: 'cl-note', text: `Made table ${predicted.id} with ${predicted.nrow} rows${predicted.skipped ? ` (${predicted.skipped} excluded rows skipped)` : ''}. Calls: ${predicted.calls}.` }));
+      if (jsonOpen) { const ta = h('textarea', { class: 'cl-json', readonly: 'readonly' }); ta.value = JSON.stringify(m); ta.addEventListener('focus', () => ta.select()); kids.push(ta); }
+      kids.push(h('div', { class: 'cl-note', text: 'Apply it to another table with predict_classes (a new table with the predicted class, the call after the threshold, and the class probabilities). The cross-validated numbers above are estimates on these samples; evaluate the locked model on independent samples.' }));
+    }
+    return K.node(m ? 'Locked Model' : 'Lock the Model', kids);
+  }
+
+  // ---------- controls ----------
+  function field(label, input, title) { const l = h('label', { title: title || null }, label + ' ', input); return l; }
+  function numIn(k, def, extra = {}) { const i = h('input', { type: 'number', value: spec[k] != null ? spec[k] : def, ...extra }); i.addEventListener('keydown', (ev) => ev.stopPropagation()); return i; }
+  function selIn(opts, cur) { const s = h('select'); for (const [v, t] of opts) { const o = h('option', { value: v, text: t }); if (v === cur) o.selected = true; s.append(o); } return s; }
+  function settingsBox(sc) {
+    const box = h('div', { class: 'cl-settings' });
+    const method = selIn(Object.entries(METHOD_LABEL), spec.method || 'centroids');
+    const selSel = selIn([['none', 'none'], ['f', 'top n by F'], ['variance', 'top n by variance']], spec.select || 'none');
+    const nSel = numIn('n_select', 100, { min: 1, step: 1 }), folds = numIn('folds', 5, { min: 2, step: 1 }), reps = numIn('repeats', 1, { min: 1, max: 50, step: 1 }), seed = numIn('seed', 1, { min: 0, step: 1 });
+    const loo = h('input', { type: 'checkbox' }); loo.checked = !!spec.loo;
+    const tune = h('input', { type: 'checkbox' }); tune.checked = spec.tune !== false;
+    const priors = selIn([['proportional', 'class sizes'], ['equal', 'equal']], spec.priors || 'proportional');
+    const thr = numIn('threshold', 0, { min: 0, max: 1, step: 0.05 });
+    const pat = h('input', { type: 'text', value: spec.feature_pattern || '', placeholder: 'all continuous' }); pat.addEventListener('keydown', (ev) => ev.stopPropagation());
+    const lc = h('input', { type: 'checkbox' }); lc.checked = !!spec.learning_curve;
+    const nGenes = numIn('n_genes', 50, { min: 0, step: 1 }), kk = numIn('k', 5, { min: 1, step: 1 }), dist = selIn([['euclidean', 'Euclidean'], ['correlation', '1 - correlation']], spec.distance || 'euclidean');
+    const alpha = numIn('alpha', 0.5, { min: 0, max: 1, step: 0.1 }), nLam = numIn('n_lambda', 20, { min: 2, step: 1 });
+    const ex = h('div', { class: 'cl-bar-row' });
+    const refreshEx = () => { ex.replaceChildren(); const m = method.value; if (m === 'lps') ex.append(field('Genes in the score', nGenes, '0 uses every selected feature')); if (m === 'knn') ex.append(field('k (when not tuned)', kk), field('Distance', dist)); if (m === 'logistic') ex.append(field('Alpha (0 ridge, 1 lasso)', alpha), field('Penalty path length', nLam)); };
+    method.addEventListener('change', refreshEx); refreshEx();
+    const apply = h('button', { class: 'sl-btn primary', type: 'button', text: 'Run' });
+    apply.addEventListener('click', () => {
+      const v = (el) => Number(el.value);
+      const p = { method: method.value, select: selSel.value, n_select: v(nSel), folds: v(folds), repeats: v(reps), seed: v(seed), loo: loo.checked, tune: tune.checked, priors: priors.value, threshold: v(thr), feature_pattern: pat.value.trim() || undefined, learning_curve: lc.checked, features: pat.value.trim() ? undefined : spec.features };
+      if (method.value === 'lps') p.n_genes = v(nGenes); if (method.value === 'knn') { p.k = v(kk); p.distance = dist.value; } if (method.value === 'logistic') { p.alpha = v(alpha); p.n_lambda = v(nLam); }
+      rerun(p);
+    });
+    box.append(h('div', { class: 'cl-bar-row' }, field('Method', method), field('Feature selection (inside folds)', selSel), field('n', nSel), field('Features', pat)),
+      h('div', { class: 'cl-bar-row' }, field('Folds', folds), field('Repeats', reps), field('Seed', seed), h('label', null, loo, ' leave one out'), h('label', null, tune, ' tune by inner CV'), field('Priors', priors), field('Threshold', thr), h('label', null, lc, ' learning curve')),
+      ex, h('div', { class: 'cl-bar-row' }, apply, h('span', { class: 'sl-muted', text: 'Everything chosen from the data (selection, scaling, centroids, tuning) is chosen inside each training fold.' })));
+    return box;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const setBtn = h('button', { class: 'sl-btn', type: 'button', text: settingsOpen ? 'Hide Settings' : 'Settings…' });
+    setBtn.addEventListener('click', () => { settingsOpen = !settingsOpen; draw(false, false); });
+    const roles = h('span', null, 'Class: ', h('b', null, spec.class || '(auto)'), ` Features: ${sc.p} (${sc.feature_rule})`, spec.group ? [' Group: ', h('b', null, spec.group)] : null);
+    const line1 = h('div', { class: 'cl-bar-row' }, roles, selBtn, setBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    if (sc.n_dropped) line1.append(h('span', { class: 'sl-muted', text: `${sc.n_dropped} rows with a missing class left out` }));
+    const line2 = h('div', { class: 'cl-bar-row' }, selToolbar);
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this classifier ready to lock, and what would you check next?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0; const box = h('div', { class: 'cl-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({ columns, roles: [{ key: 'class', label: 'Class (true labels)' }, { key: 'group', label: 'Group (replicates)' }], values: { class: spec.class ? [spec.class] : [], group: spec.group ? [spec.group] : [] },
+      onOk: (v) => { if (!v.class[0]) { notice = 'Choose the Class column.'; draw(false, false); return; } launchOpen = false; rerun({ class: v.class[0], group: v.group[0] }); }, onCancel: () => { launchOpen = false; draw(false, false); } }));
+    box.append(h('div', { class: 'cl-note', text: 'Feature columns: every continuous column not used in another role, or those matching the Features pattern in Settings (a prefix like "G" or a glob like "ENSG0*").' }));
+    return box;
+  }
+
+  // ---------- report ----------
+  function report(sc) {
+    const kids = [];
+    if (sc.scale_rule === 'count-like') kids.push(h('div', { class: 'cl-warn', text: 'The feature values look like raw counts (non-negative integers, up to 100 or more). These methods assume roughly log-scale values; normalize and log-transform first with the matrix tools. Values were used as given.' }));
+    kids.push(h('div', { class: 'cl-legend' }, ...sc.classes.map((c, k) => h('span', null, h('span', { class: 'cl-sw', style: { background: colorOf(k) } }), c))));
+    kids.push(K.node('Summary', summaryKv(sc)));
+    kids.push(K.node('Confusion Matrix', [confusionTable(sc), h('div', { class: 'cl-note', text: `Rows are the true class, columns the predicted class; every count is from a model that never saw that sample${sc.repeats > 1 ? ' (probabilities averaged over the repeats)' : ''}.` })]));
+    kids.push(K.node('Performance by Class', [perClassTable(sc), h('div', { class: 'cl-note', text: 'One class against all others; a sample with no call counts as not predicted for any class. Intervals are Wilson. AUC is the one-against-rest area from the class probability.' })]));
+    kids.push(K.node('Class Probabilities', [probPlot(sc), h('div', { class: 'cl-note', text: 'One column per sample (select samples with the Box or Lasso tool; selection is shared with the rows table).' })]));
+    kids.push(indetNode(sc));
+    kids.push(calibrationNode(sc));
+    if (sc.tuning) kids.push(tuningNode(sc));
+    kids.push(stabilityNode(sc));
+    if (sc.learning_curve) kids.push(learningNode(sc));
+    kids.push(modelNode(sc));
+    kids.push(h('div', { class: 'cl-note', text: 'Research and assay-development tool. Performance is estimated by cross-validation on the samples given; it is not a claim of clinical validity, and a locked model must be evaluated on independent samples. Methods: nearest shrunken centroids (Tibshirani et al. 2002), a linear predictor score in the style of Wright et al. (2003) (weights are the t statistics of the selected features; class probability from normal densities of the score; it does not reproduce the published method), diagonal LDA, k nearest neighbors, elastic net multinomial regression by coordinate descent (after Friedman, Hastie and Tibshirani 2010), Hand and Till (2001) multi-class AUC. Class probabilities from shrunken centroids are typically under-confident (on the bundled hard demo the median top probability is about 0.47), so choose the indeterminate threshold from the curve of accuracy against fraction called, not as a familiar probability such as 0.9.' }));
+    return K.node(`Classifier: ${METHOD_LABEL[sc.method]}, ${sc.classes.length} classes`, kids);
+  }
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).slice(0, 60).join('|')}`;
+    if (!fpanel || fpanelKey !== key) { fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key; if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed'); }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'cl-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    root.replaceChildren(...bar(sc), launchBox(), ...(settingsOpen ? [settingsBox(sc)] : []), ...(notice ? [h('div', { class: 'cl-notice', text: notice })] : []),
+      h('div', { class: 'cl-layout' }, sidePanel(), h('div', { class: 'cl-report' }, report(sc))));
+    K.select.apply(root);
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Classifier · ${METHOD_LABEL[sc.method]} · accuracy ${pc(sc.accuracy.estimate)}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'cl-notice', text: sc.error })); ctx?.status('Classifier: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      ax = {}; fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+      lockedModel = sc.model ? withTrained(sc.model, sc) : (spec.locked_model || null);
+    } else if (sc.model) lockedModel = withTrained(sc.model, sc);
+    if (!spec.class && sc._spec && sc._spec.class) spec = { ...spec, class: sc._spec.class };
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, get model() { return lockedModel; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'classifier',
+    onInput: () => ctx?.status('Running the classifier…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

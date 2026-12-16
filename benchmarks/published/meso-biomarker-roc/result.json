@@ -1,0 +1,145 @@
+{
+  "id": "meso-biomarker-roc",
+  "runs": {
+    "men mesothelin": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.894723774053383,
+        "auc_lo": 0.84682200727132,
+        "auc_hi": 0.942625540835446,
+        "auc_se": 0.0244401260226748,
+        "n_pos": 90,
+        "n_neg": 179,
+        "tp": 65,
+        "tn": 171,
+        "fp": 8,
+        "fn": 25
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 326,
+          "ncol": 7,
+          "rows_used": 269,
+          "sha256": "c8c2b1fbfd1629d755f43df15b099d680bdbf47ad6d48600a7c2a78044ef1819"
+        }
+      }
+    },
+    "men calretinin": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.931799635929948,
+        "auc_lo": 0.891611108551543,
+        "auc_hi": 0.971988163308353,
+        "auc_se": 0.0205047274824471,
+        "n_pos": 89,
+        "n_neg": 179,
+        "tp": 72,
+        "tn": 171,
+        "fp": 8,
+        "fn": 17
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 326,
+          "ncol": 7,
+          "rows_used": 269,
+          "sha256": "c8c2b1fbfd1629d755f43df15b099d680bdbf47ad6d48600a7c2a78044ef1819"
+        }
+      }
+    },
+    "men miR-103a-3p": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.426908752327747,
+        "auc_lo": 0.355529680156286,
+        "auc_hi": 0.498287824499207,
+        "auc_se": 0.0364185631646751,
+        "n_pos": 90,
+        "n_neg": 179,
+        "tp": 4,
+        "tn": 171,
+        "fp": 8,
+        "fn": 86
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 326,
+          "ncol": 7,
+          "rows_used": 269,
+          "sha256": "c8c2b1fbfd1629d755f43df15b099d680bdbf47ad6d48600a7c2a78044ef1819"
+        }
+      }
+    },
+    "women mesothelin": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.947293447293447,
+        "auc_lo": 0.868907064653686,
+        "auc_hi": 1,
+        "auc_se": 0.0399937872624514,
+        "n_pos": 18,
+        "n_neg": 39,
+        "tp": 16,
+        "tn": 38,
+        "fp": 1,
+        "fn": 2
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 326,
+          "ncol": 7,
+          "rows_used": 57,
+          "sha256": "c8c2b1fbfd1629d755f43df15b099d680bdbf47ad6d48600a7c2a78044ef1819"
+        }
+      }
+    },
+    "women calretinin": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.82977207977208,
+        "auc_lo": 0.707620480903068,
+        "auc_hi": 0.951923678641092,
+        "auc_se": 0.0623233895278324,
+        "n_pos": 18,
+        "n_neg": 39,
+        "tp": 11,
+        "tn": 38,
+        "fp": 1,
+        "fn": 7
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 326,
+          "ncol": 7,
+          "rows_used": 57,
+          "sha256": "c8c2b1fbfd1629d755f43df15b099d680bdbf47ad6d48600a7c2a78044ef1819"
+        }
+      }
+    }
+  }
+}

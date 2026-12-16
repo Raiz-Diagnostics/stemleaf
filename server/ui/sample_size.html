@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample Size and Power</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.ss .sl-axis line) { stroke: #444; }
+:where(.ss .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.ss .sl-axis-label) { font-size: 12px; }
+:where(.ss .ss-line) { fill: none; stroke: #2f6189; stroke-width: 2; }
+:where(.ss .ss-target) { fill: none; stroke: #777; stroke-width: 1; stroke-dasharray: 4 3; }
+:where(.ss .ss-drop) { fill: none; stroke: #d0021b; stroke-width: 1; stroke-dasharray: 3 3; }
+:where(.ss .ss-mark) { fill: #d0021b; stroke: #fff; stroke-width: 1.2; }
+:where(.ss .ss-frame) { fill: none; stroke: #b9b9b9; }
+:where(.ss .ss-lbl) { font-size: 11px; fill: #8a0013; }
+.ss-plot { max-width: 100%; height: auto; display: block; }
+.ss-launch { border: 1px solid #b9b9b9; background: #f4f4f4; padding: 8px 10px; margin: 4px 0 8px; font-size: 12px; }
+.ss-top { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 8px; }
+.ss-top label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.ss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; }
+.ss-f { display: flex; flex-direction: column; gap: 2px; }
+.ss-f span { font-size: 11px; color: #333; }
+.ss-f input, .ss-f select, .ss-top select { font: inherit; font-size: 12px; padding: 2px 4px; box-sizing: border-box; min-width: 0; }
+.ss-f input[type=number] { width: 100%; }
+.ss-f.off { display: none; }
+.ss-hint { font-size: 11px; color: #555; margin: 1px 0 0; }
+.ss-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.ss-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.ss-answer { font-size: 15px; font-weight: 600; margin: 2px 0 6px; }
+.ss-note { font-size: 11px; color: #555; margin: 3px 0 2px; max-width: 760px; }
+.ss-src { font-size: 11px; color: #333; margin: 3px 0 2px; max-width: 760px; }
+.ss-plots { display: flex; flex-wrap: wrap; gap: 10px; }
+.ss-plots > div { flex: 1 1 320px; min-width: 0; }
+.ss-cap { font-size: 12px; font-weight: 600; margin: 2px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report ss">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let sc = null;            // last good structuredContent
+  let spec = null;          // the form state: { calc, solve, ...field values as strings }
+  let notice = '';
+  let busy = false;
+
+  const CALCS = [
+    ['mean2', 'Two means (two-sample t)'], ['mean1', 'One mean (one-sample t)'], ['paired', 'Paired means (paired t)'], ['anova', 'k group means (one-way ANOVA)'],
+    ['prop1', 'One proportion'], ['prop2', 'Two proportions'], ['tost', 'Equivalence or noninferiority of two means (TOST)'],
+    ['diag_ci', 'Sensitivity or specificity: interval half-width'], ['diag_test', 'Sensitivity or specificity above a threshold'],
+    ['sd_ci', 'Precision of an SD or CV'], ['corr', 'Correlation'],
+  ];
+  const EFFECT = { mean1: 'delta', paired: 'delta', mean2: 'delta', anova: 'delta', prop1: 'p1', diag_test: 'p1', prop2: 'p2', tost: 'margin', corr: 'rho', diag_ci: 'halfwidth', sd_ci: 'halfwidth' };
+  const EFFECT_NAME = { mean1: 'Difference to detect', paired: 'Mean difference to detect', mean2: 'Difference in means to detect', anova: 'SD of the group means', prop1: 'True proportion', diag_test: 'True sensitivity (or specificity)', prop2: 'Proportion in group 2',
+    tost: 'Margin', corr: 'Correlation to detect', diag_ci: 'Half-width of the interval', sd_ci: 'Relative half-width' };
+  const NLABEL = { mean1: 'n (subjects)', paired: 'n (pairs)', mean2: 'n in group 1', anova: 'n per group', prop1: 'n (subjects)', prop2: 'n in group 1', tost: 'n in group 1 (pairs if paired)', diag_ci: 'n (cases)', diag_test: 'n (cases)', sd_ci: 'n (replicates)', corr: 'n (subjects)' };
+  // field: key, label, kind (num | sel), options, def, show(spec) -> bool, hint
+  const POWER_CALC = (c) => c !== 'diag_ci' && c !== 'sd_ci';
+  const F = (key, label, def, extra = {}) => ({ key, label, def, kind: 'num', ...extra });
+  const SEL = (key, label, options, def, extra = {}) => ({ key, label, def, kind: 'sel', options, ...extra });
+  const DIRF = SEL('direction', 'Alternative to look for', [['greater', 'Above the null'], ['less', 'Below the null']], 'greater', { show: (s) => s.solve === 'effect' });
+  const FIELDS = {
+    mean1: [F('delta', 'Difference to detect', 5), F('sd', 'Standard deviation', 10)],
+    paired: [F('delta', 'Mean difference to detect', 2), F('sd', 'SD of the differences', 4)],
+    mean2: [F('delta', 'Difference in means to detect', 5), F('sd', 'Standard deviation (group 1)', 10), SEL('variance', 'Variances', [['pooled', 'Equal (pooled t)'], ['welch', 'Unequal (Welch)']], 'pooled'),
+      F('sd2', 'Standard deviation (group 2)', '', { show: (s) => s.variance === 'welch', optional: true, hint: 'blank: same as group 1' }), F('ratio', 'Allocation n2 / n1', 1, { hint: '2 means twice as many in group 2' })],
+    anova: [F('k', 'Number of groups', 3, { step: 1 }), F('delta', 'SD of the group means', 3, { hint: 'sample SD of the k means (k - 1 divisor)' }), F('sd', 'Within-group SD', 5)],
+    prop1: [F('p0', 'Null proportion p0', 0.9), F('p1', 'True proportion p1', 0.95), SEL('method', 'Test', [['exact', 'Exact binomial'], ['normal', 'Normal approximation']], 'exact'), DIRF],
+    prop2: [F('p1', 'Proportion in group 1', 0.5), F('p2', 'Proportion in group 2', 0.65), F('ratio', 'Allocation n2 / n1', 1), DIRF],
+    tost: [F('margin', 'Margin', 5), F('sd', 'Standard deviation', 10), F('delta', 'True difference', 0), SEL('kind', 'Question', [['equivalence', 'Equivalence (both ways)'], ['noninferiority', 'Noninferiority (one way)']], 'equivalence'),
+      SEL('design', 'Design', [['two_sample', 'Two samples'], ['paired', 'Paired']], 'two_sample'), F('ratio', 'Allocation n2 / n1', 1, { show: (s) => s.design !== 'paired' })],
+    diag_ci: [F('p', 'Expected sensitivity (or specificity)', 0.9), F('halfwidth', 'Half-width of the interval', 0.05), F('confidence', 'Confidence level', 0.95),
+      SEL('ci_method', 'Interval', [['wilson', 'Wilson score'], ['clopper_pearson', 'Clopper-Pearson (exact)']], 'wilson'),
+      F('prevalence', 'Prevalence (optional)', '', { optional: true, hint: 'turns cases into total subjects' }), SEL('target', 'Estimating', [['sensitivity', 'Sensitivity (cases)'], ['specificity', 'Specificity (non-cases)']], 'sensitivity', { show: (s) => s.prevalence !== '' && s.prevalence != null })],
+    diag_test: [F('p0', 'Threshold to beat', 0.85), F('p1', 'True sensitivity (or specificity)', 0.95), SEL('method', 'Test', [['exact', 'Exact binomial'], ['normal', 'Normal approximation']], 'exact'), DIRF,
+      F('prevalence', 'Prevalence (optional)', '', { optional: true, hint: 'turns cases into total subjects' }), SEL('target', 'Estimating', [['sensitivity', 'Sensitivity (cases)'], ['specificity', 'Specificity (non-cases)']], 'sensitivity', { show: (s) => s.prevalence !== '' && s.prevalence != null })],
+    sd_ci: [F('halfwidth', 'Relative half-width', 0.2, { hint: '0.2: the interval is about the estimate plus or minus 20 percent' }), F('confidence', 'Confidence level', 0.95), SEL('ci_sides', 'Interval', [['2', 'Two-sided'], ['1', 'Upper limit only']], '2')],
+    corr: [F('rho', 'Correlation to detect', 0.3), F('rho0', 'Correlation under the null', 0), DIRF],
+  };
+  const SIDES_CALC = (c) => ['mean1', 'paired', 'mean2', 'prop1', 'prop2', 'corr', 'diag_test'].includes(c);
+  const SOURCES = {
+    mean: "Noncentral t distribution: Lenth (1989), Applied Statistics 38:185-189 (AS 243), as in R's pt with ncp. Power of the t test as in Cohen (1988), Statistical Power Analysis for the Behavioral Sciences, 2nd ed.",
+    welch: 'Welch (1947) and Satterthwaite (1946) degrees of freedom, evaluated at the planning SDs (an approximation).',
+    anova: "Noncentral F through the noncentral beta distribution: Lenth (1987), Applied Statistics 36 (AS 226) and Frick (1990), Applied Statistics 39:311-312 (AS R84), as in R's pf with ncp.",
+    prop: 'Normal approximation for two proportions after Fleiss, Levin and Paik (2003), Statistical Methods for Rates and Proportions, 3rd ed.; the exact test sums binomial probabilities over the equal-tail rejection region.',
+    tost: 'Two one-sided tests: Schuirmann (1987), Journal of Pharmacokinetics and Biopharmaceutics 15:657-680. Power is integrated numerically over the sampling distribution of the estimated SD.',
+    diag: 'Wilson (1927), Journal of the American Statistical Association 22:209-212; Clopper and Pearson (1934), Biometrika 26:404-413; the two are compared in Brown, Cai and DasGupta (2001), Statistical Science 16:101-133. The interval is evaluated at the expected count (n times the expected proportion, not rounded), so the realized interval depends on the observed count.',
+    sd: 'Chi-square interval for a standard deviation. For a CV the same multipliers are applied to the observed CV, an approximation that holds when the CV is small.',
+    corr: 'Fisher (1921) z transformation: atanh(r) is approximately normal with SD 1 / sqrt(n - 3).',
+  };
+  const sourcesFor = (r) => ({ mean1: ['mean'], paired: ['mean'], mean2: ['mean', ...(r.variance === 'welch' ? ['welch'] : [])], anova: ['anova'], prop1: ['prop'], diag_test: ['prop'], prop2: ['prop'], tost: ['tost', 'mean'], diag_ci: ['diag'], sd_ci: ['sd'], corr: ['corr'] }[r.calc] || []).map((k) => SOURCES[k]);
+
+  const sg = (v, d = 4) => (v == null || !Number.isFinite(v) ? '' : String(+Number(v).toPrecision(d)));
+  const noStop = (el) => { el.addEventListener('keydown', (ev) => ev.stopPropagation()); return el; };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  function defaults(calc) {
+    const s = { calc, solve: 'n', alpha: '0.05', power: '0.8', sides: calc === 'diag_test' ? '1' : '2', strict: true, n: '' };
+    for (const f of FIELDS[calc]) s[f.key] = String(f.def);
+    return s;
+  }
+  function fromSpec(a) {
+    const calc = FIELDS[a.calc] ? a.calc : 'mean2';
+    const s = defaults(calc);
+    for (const [k, v] of Object.entries(a || {})) if (v !== undefined && v !== null && k !== 'dataset' && k !== 'filter' && k !== 'filter_state') s[k] = typeof v === 'boolean' ? v : String(v);
+    return s;
+  }
+  const visible = (s) => {
+    const calc = s.calc, out = new Set();
+    for (const f of FIELDS[calc]) if (!f.show || f.show(s)) out.add(f.key);
+    out.delete(EFFECT[calc]); if (s.solve !== 'effect') out.add(EFFECT[calc]);
+    if (calc === 'diag_ci' && s.solve === 'effect') out.delete('halfwidth');
+    return out;
+  };
+  function toArgs(s) {
+    const a = { calc: s.calc, solve: s.solve };
+    const vis = visible(s);
+    for (const f of FIELDS[s.calc]) {
+      if (!vis.has(f.key)) continue;
+      const v = s[f.key];
+      if (v === '' || v == null) continue;
+      a[f.key] = f.kind === 'num' ? Number(v) : f.key === 'ci_sides' ? Number(v) : v;
+    }
+    if (POWER_CALC(s.calc)) { a.alpha = Number(s.alpha); if (s.solve !== 'power') a.power = Number(s.power); if (SIDES_CALC(s.calc)) { a.sides = Number(s.sides); } a.strict = !!s.strict; }
+    if (s.solve !== 'n') a.n = Number(s.n);
+    return a;
+  }
+
+  // ---------- plots ----------
+  function linePlot(c, xlab, opts = {}) {
+    const W = 360, H = 250, m = { l: 52, r: 14, t: 14, b: 38 };
+    const svg = S.create(W, H, 'ss-plot');
+    const xs = c.x.map(opts.mapX || ((v) => v));
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const ymax = c.y_label === 'Power' ? 1 : Math.max(...c.y, c.target_y || 0) * 1.08;
+    const sx = S.linear([x0, x1], [m.l, W - m.r]), sy = S.linear([0, ymax], [H - m.b, m.t]);
+    S.grid(svg, sx, sy, 'y');
+    svg.append(S.el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: 'ss-frame' }));
+    if (c.target_y != null) svg.append(S.el('line', { x1: m.l, x2: W - m.r, y1: sy(c.target_y), y2: sy(c.target_y), class: 'ss-target' }));
+    S.path(svg, xs, c.y, sx, sy, 'ss-line');
+    const mx = (opts.mapX || ((v) => v))(c.marker_x), my = c.marker_y;
+    svg.append(S.el('line', { x1: sx(mx), x2: sx(mx), y1: sy(my), y2: H - m.b, class: 'ss-drop' }));
+    svg.append(S.el('line', { x1: m.l, x2: sx(mx), y1: sy(my), y2: sy(my), class: 'ss-drop' }));
+    svg.append(S.el('circle', { cx: sx(mx), cy: sy(my), r: 4.5, class: 'ss-mark' }));
+    const right = sx(mx) > (m.l + W - m.r) / 2;
+    S.text(svg, sx(mx) + (right ? -7 : 7), sy(my) + (my > ymax * 0.85 ? 16 : -8), `${opts.markLabel ? opts.markLabel(mx) : sg(mx, 4)}, ${sg(my, 3)}`, { class: 'ss-lbl', 'text-anchor': right ? 'end' : 'start' });
+    S.axisX(svg, sx, H - m.b, { label: xlab, count: 6 }); S.axisY(svg, sy, m.l, { label: c.y_label, count: 5 });
+    return svg;
+  }
+  function effectMap(r) {
+    if (r.calc === 'corr') { const r0 = r.rho0 ?? 0, d = r.direction === 'less' ? -1 : 1; return { mapX: (v) => Math.tanh(Math.atanh(r0) + d * v), label: 'Correlation to detect' }; }
+    if (r.calc === 'prop1' || r.calc === 'diag_test') { const d = r.direction === 'less' ? -1 : 1; return { mapX: (v) => r.p0 + d * v, label: 'True proportion' }; }
+    if (r.calc === 'prop2') { const d = r.direction === 'less' ? -1 : 1; return { mapX: (v) => r.p1 + d * v, label: 'Proportion in group 2' }; }
+    return { mapX: (v) => v, label: null };
+  }
+
+  // ---------- the form ----------
+  function setSpec(patch, recompute) { spec = { ...spec, ...patch }; if (recompute) calculate(); else draw(); }
+  function fieldEl(f) {
+    const vis = visible(spec).has(f.key);
+    let input;
+    if (f.kind === 'sel') {
+      input = noStop(h('select', { 'aria-label': f.label }, ...f.options.map(([v, l]) => h('option', { value: v, text: l }))));
+      input.value = String(spec[f.key]);
+      input.addEventListener('change', () => { spec[f.key] = input.value; draw(); calculate(); });
+    } else {
+      input = noStop(h('input', { type: 'number', step: f.step ?? 'any', value: String(spec[f.key] ?? ''), 'aria-label': f.label }));
+      input.addEventListener('input', () => { spec[f.key] = input.value; });
+      input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); calculate(); } });
+    }
+    return h('label', { class: 'ss-f' + (vis ? '' : ' off') }, h('span', { text: f.label }), input, f.hint ? h('span', { class: 'ss-hint', text: f.hint }) : null);
+  }
+  function generic(key, label, input, hint) { return h('label', { class: 'ss-f' }, h('span', { text: label }), input, hint ? h('span', { class: 'ss-hint', text: hint }) : null); }
+  function numInput(key, aria) {
+    const i = noStop(h('input', { type: 'number', step: 'any', value: String(spec[key] ?? ''), 'aria-label': aria }));
+    i.addEventListener('input', () => { spec[key] = i.value; });
+    i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); calculate(); } });
+    return i;
+  }
+  function launch() {
+    const calc = spec.calc, ci = !POWER_CALC(calc);
+    const calcSel = noStop(h('select', { 'aria-label': 'Calculator' }, ...CALCS.map(([v, l]) => h('option', { value: v, text: l }))));
+    calcSel.value = calc;
+    calcSel.addEventListener('change', () => { const keep = { alpha: spec.alpha, power: spec.power, strict: spec.strict }; spec = { ...defaults(calcSel.value), ...keep, sides: defaults(calcSel.value).sides }; if (spec.solve !== 'n') spec.n = ''; draw(); calculate(); });
+    const solveOpts = ci ? [['n', 'Sample size'], ['effect', 'Interval width']] : [['n', 'Sample size'], ['power', 'Power'], ['effect', EFFECT_NAME[calc]]];
+    const solveSel = noStop(h('select', { 'aria-label': 'Solve for' }, ...solveOpts.map(([v, l]) => h('option', { value: v, text: l }))));
+    if (ci && spec.solve === 'power') spec.solve = 'n';
+    solveSel.value = spec.solve;
+    solveSel.addEventListener('change', () => { spec.solve = solveSel.value; if (spec.solve !== 'n' && !spec.n) spec.n = String(sc?.n ?? 30); draw(); calculate(); });
+    const grid = [];
+    for (const f of FIELDS[calc]) grid.push(fieldEl(f));
+    if (spec.solve !== 'n') grid.push(generic('n', NLABEL[calc], numInput('n', NLABEL[calc])));
+    if (!ci) {
+      grid.push(generic('alpha', 'Significance level (alpha)', numInput('alpha', 'alpha')));
+      if (spec.solve !== 'power') grid.push(generic('power', 'Target power', numInput('power', 'target power')));
+      if (SIDES_CALC(calc)) {
+        const sd = noStop(h('select', { 'aria-label': 'Sides' }, h('option', { value: '2', text: 'Two-sided' }), h('option', { value: '1', text: 'One-sided' }))); sd.value = String(spec.sides);
+        sd.addEventListener('change', () => { spec.sides = sd.value; draw(); calculate(); });
+        grid.push(generic('sides', 'Sides', sd));
+      }
+    }
+    const strict = h('input', { type: 'checkbox' }); strict.checked = !!spec.strict; strict.addEventListener('change', () => { spec.strict = strict.checked; calculate(); });
+    const go = h('button', { class: 'sl-btn primary', type: 'button', text: busy ? 'Calculating…' : 'Calculate' }); go.addEventListener('click', calculate); if (busy) go.disabled = true;
+    return h('div', { class: 'ss-launch' },
+      h('div', { class: 'ss-top' }, h('label', null, 'Calculate for', calcSel), h('label', null, 'Solve for', solveSel)),
+      h('div', { class: 'ss-grid' }, ...grid),
+      h('div', { class: 'ss-btns' }, go, !ci && SIDES_CALC(calc) && spec.sides !== '1' ? h('label', { title: 'Count the far rejection tail too (R\'s power.t.test leaves it out)' }, strict, ' Count both tails of a two-sided test') : null,
+        h('span', { class: 'ss-hint', text: ci ? 'The interval is evaluated at the expected count.' : 'Planning values are your assumptions: the answer is only as good as the SD, rate or effect that goes in.' })));
+  }
+
+  // ---------- the result ----------
+  function headline(r) {
+    const two = r.n2 != null;
+    if (r.calc === 'diag_ci') return r.solve === 'n' ? `n = ${r.n} ${r.target === 'specificity' ? 'non-diseased subjects' : 'cases'}${r.total_subjects != null ? `, about ${r.total_subjects} subjects in total` : ''}` : `Half-width ${sg(r.effect, 4)} at n = ${r.n}`;
+    if (r.calc === 'sd_ci') return r.solve === 'n' ? `n = ${r.n} replicates` : `${r.effect_name} ${sg(r.effect, 4)} at n = ${r.n}`;
+    if (r.solve === 'n') return `n = ${r.n}${two ? ` + ${r.n2} (total ${r.n_total})` : ''}${r.total_subjects != null ? `, about ${r.total_subjects} subjects in total` : ''}`;
+    if (r.solve === 'power') return `Power = ${sg(r.power, 4)}`;
+    return `${r.effect_name} = ${sg(r.effect, 5)}`;
+  }
+  function summaryRows(r) {
+    const rows = [['Calculator', CALCS.find((c) => c[0] === r.calc)?.[1] ?? r.calc], ['Solved for', r.solve === 'n' ? 'Sample size' : r.solve === 'power' ? 'Power' : r.effect_name]];
+    const two = r.n2 != null;
+    rows.push([two ? 'n, group 1' : NLABEL[r.calc], String(r.n)]);
+    if (r.n_exact != null && !r.exact) rows.push(['n, continuous solution', sg(r.n_exact, 7)]);
+    if (two) rows.push(['n, group 2', String(r.n2)], ['n, total', String(r.n_total)]);
+    if (r.total_subjects != null) rows.push([`Total subjects (prevalence ${sg(r.prevalence)})`, String(r.total_subjects)]);
+    if (r.power != null) rows.push([r.solve === 'n' ? 'Power at this n' : 'Power', sg(r.power, 5)]);
+    if (r.target_power != null && r.solve !== 'power') rows.push(['Target power', sg(r.target_power, 3)]);
+    rows.push([r.effect_name, sg(r.effect, 5)]);
+    if (r.calc === 'prop1' || r.calc === 'diag_test') rows.push(['True proportion', sg(r.p1, 5)], ['Null proportion', sg(r.p0, 5)]);
+    if (r.calc === 'prop2') rows.push(['Proportions', `${sg(r.p1, 5)} and ${sg(r.p2, 5)}`]);
+    if (r.calc === 'corr') rows.push(['Correlation', sg(r.rho, 4)]);
+    if (r.calc === 'anova') rows.push(['Cohen f', sg(r.cohen_f, 4)], ['Noncentrality', sg(r.ncp, 5)], ['Degrees of freedom', `${r.df}, ${sg(r.df_error, 5)}`]);
+    else if (r.ncp != null) rows.push(['Noncentrality', sg(r.ncp, 5)]);
+    if (r.df != null && r.calc !== 'anova' && r.calc !== 'sd_ci') rows.push(['Degrees of freedom', sg(r.df, 5)]);
+    if (r.lower != null) rows.push([`${sg(r.confidence * 100, 4)}% interval`, `${sg(r.lower, 4)} to ${sg(r.upper, 4)}`]);
+    if (r.calc === 'sd_ci') rows.push([`${sg(r.confidence * 100, 4)}% interval, times the estimate`, `${sg(r.factor_lower, 4)} to ${sg(r.factor_upper, 4)}`]);
+    if (r.exact) rows.push(['Rejection region', `${r.crit_upper != null ? `${r.crit_upper} or more` : ''}${r.crit_upper != null && r.crit_lower != null ? '; ' : ''}${r.crit_lower != null ? `${r.crit_lower} or fewer` : ''}`], ['Actual size of the test', sg(r.size, 4)]);
+    if (r.calc === 'tost') rows.push(['True difference', sg(r.true_difference, 4)], ['Question', r.kind === 'noninferiority' ? 'Noninferiority (one-sided)' : 'Equivalence (two one-sided tests)']);
+    if (r.alpha != null && r.confidence == null) rows.push([r.calc === 'tost' ? 'Alpha (each one-sided test)' : 'Alpha', sg(r.alpha)]);
+    if (r.alpha != null && r.confidence == null && SIDES_CALC(r.calc)) rows.push(['Test', r.sides === 1 ? 'One-sided' : r.strict ? 'Two-sided, both tails' : 'Two-sided, far tail ignored']);
+    return rows;
+  }
+  function tables(r) {
+    const out = [];
+    const ci = r.calc === 'diag_ci' || r.calc === 'sd_ci', two = r.n2 != null;
+    if (r.by_target?.length) {
+      const cols = [{ key: 'target', label: ci ? (r.calc === 'diag_ci' ? 'Half-width' : 'Relative half-width') : 'Power', align: 'num', fmt: (v) => sg(v, 3) }, { key: 'n', label: two ? 'n, group 1' : 'n', align: 'num', fmt: (v) => (v == null ? 'not reached' : String(v)) }];
+      if (two) cols.push({ key: 'n2', label: 'n, group 2', align: 'num', fmt: (v) => (v == null ? '' : String(v)) });
+      out.push(K.node('Sample size for other targets', K.table({ columns: cols, rows: r.by_target })));
+    }
+    if (r.by_n?.length) {
+      const cols = [{ key: 'n', label: two ? 'n, group 1' : 'n', align: 'num' }];
+      if (two) cols.push({ key: 'n2', label: 'n, group 2', align: 'num' });
+      cols.push({ key: ci ? 'width' : 'power', label: ci ? 'Half-width' : 'Power', align: 'num', fmt: (v) => sg(v, 4) });
+      out.push(K.node(ci ? 'Half-width at other sample sizes' : 'Power at other sample sizes', K.table({ columns: cols, rows: r.by_n.map((x, i) => ({ ...x, _bold: i === 2 })) })));
+    }
+    return out;
+  }
+  function view() {
+    const r = sc;
+    const nodes = [];
+    if (notice) nodes.push(h('div', { class: 'ss-notice', role: 'alert', text: notice }));
+    if (r) {
+      nodes.push(h('div', { class: 'ss-answer', text: headline(r) }));
+      if (r.example) nodes.push(h('div', { class: 'ss-note', text: 'No inputs were given, so this is a built-in example (two means, difference 5, SD 10). Change the values above and press Calculate.' }));
+      const em = effectMap(r);
+      const plots = h('div', { class: 'ss-plots' },
+        h('div', null, h('div', { class: 'ss-cap', text: `${r.curve_n.y_label} against n` }), linePlot(r.curve_n, r.n2 != null ? 'n in group 1' : NLABEL[r.calc])),
+        r.curve_effect ? h('div', null, h('div', { class: 'ss-cap', text: `${r.curve_effect.y_label} against ${(em.label || r.curve_effect.x_label).toLowerCase()}` }), linePlot(r.curve_effect, em.label || r.curve_effect.x_label, { mapX: em.mapX, markLabel: (v) => sg(v, 4) })) : null);
+      nodes.push(K.node('Plots', plots));
+      nodes.push(K.node('Summary', K.kv(summaryRows(r))));
+      nodes.push(...tables(r));
+      nodes.push(K.node('Method and sources', [h('div', { class: 'ss-src', text: r.method + '.' }), ...sourcesFor(r).map((t) => h('div', { class: 'ss-src', text: t })),
+        h('div', { class: 'ss-src', text: "Roots are found with Brent's zeroin iteration (Brent 1973), the one behind R's uniroot. n is the ceiling of the continuous solution except for the exact binomial test, which scans whole n. No standard or guideline is claimed." })], { collapsed: true }));
+    }
+    return nodes;
+  }
+  function draw(push = false) {
+    root.replaceChildren(launch(), ...view());
+    ctx?.status(sc ? `Sample size and power · ${headline(sc)}${sc._local ? ' · computed in this document' : sc._call != null ? ` · server call #${sc._call}` : ''}${busy ? ' · working…' : ''}` : 'Sample size and power');
+    if (push) pushNow();
+  }
+  function pushNow() {
+    if (!sc) return;
+    const nums = {}; for (const k of ['n', 'power']) if (typeof sc[k] === 'number' && Number.isFinite(sc[k])) nums[k] = sc[k];
+    const note = `Sample size and power (${CALCS.find((c) => c[0] === sc.calc)?.[1] ?? sc.calc}): ${headline(sc)}${sc.power != null ? `, power ${sg(sc.power, 4)}` : ''}.`;
+    window.__tileDebug.lastPush = { spec: toArgs(spec), numbers: nums, note };
+    ctx?.pushContext(toArgs(spec), nums, true, note);
+  }
+  async function calculate() {
+    if (busy) return;
+    busy = true; notice = ''; draw();
+    try {
+      const r = await callTool(toArgs(spec));
+      const c = r.structuredContent; busy = false;
+      if (r.isError || !c || c.error) { notice = (c && c.error) || r.content?.[0]?.text || 'The server returned an error'; draw(); return; }
+      sc = c; draw(true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(); return; } notice = 'Call failed: ' + (e && e.message); draw(); }
+  }
+  function render(c) {
+    if (c.error) { notice = c.error; if (c._spec) spec = fromSpec(c._spec); draw(); return; }
+    sc = c; notice = '';
+    spec = fromSpec(c._spec || { calc: c.calc, solve: c.solve });
+    // the form shows the inputs that produced this result
+    if (c.solve !== 'n' && !spec.n) spec.n = String(c.n);
+    draw(true);
+  }
+
+  window.__tileDebug = { render, get spec() { return spec; }, get result() { return sc; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); }, setSpec: (p) => { spec = { ...spec, ...p }; draw(); } };
+  spec = defaults('mean2');
+  ctx = await K.connect({
+    toolName: 'sample_size',
+    onInput: (a) => { if (a && a.calc) spec = fromSpec(a); ctx?.status('Running sample_size…'); },
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent); else ctx.status('No structured content in result'); },
+  });
+  if (!sc) draw();
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

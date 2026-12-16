@@ -1,0 +1,24 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "primary",
+      "tool": "fit_y_by_x",
+      "args": {
+        "y": "Response",
+        "x": "Treatment",
+        "x_nominal": true,
+        "assumptions": false
+      },
+      "extract": {
+        "ss_between": "anova.0.ss",
+        "ms_between": "anova.0.ms",
+        "f_ratio": "anova.0.f_ratio",
+        "ss_within": "anova[source=Error].ss",
+        "ms_within": "anova[source=Error].ms",
+        "rsquare": "summary_of_fit.rsquare",
+        "residual_sd": "summary_of_fit.rmse"
+      }
+    }
+  ]
+}

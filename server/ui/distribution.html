@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Distribution</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local: layout only, plus zero-specificity fallbacks that any kit.css rule overrides */
+.dist-controls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 6px; font-size: 12px; }
+.dist-controls label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; user-select: none; }
+.dist-controls .stepper { display: inline-flex; gap: 2px; align-items: center; }
+.dist-controls .stepper .val { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.dist-controls .stepper .sl-btn { min-width: 26px; padding: 2px 7px; }
+.dist-controls .stepper .sl-btn.auto { min-width: 0; margin-left: 4px; }
+.dist-controls .sl-toolbar { margin: 0; }
+.dist-controls .sl-toolbar .sl-btn { min-width: 0; padding: 2px 8px; }
+.dist-controls .sl-btn.small { min-width: 0; padding: 2px 8px; }
+.dist-main { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; }
+.dist-side { flex: 0 0 210px; }
+.dist-rows { margin: 4px 2px; font-size: 11px; }
+.dist-report { flex: 1 1 380px; min-width: 0; }
+.dist-cols { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.dist-cols > .sl-node { flex: 1 1 300px; min-width: 0; }
+.dist-cols.stack { display: block; }
+.dist-cols.stack > .sl-node { margin-bottom: 8px; }
+.dist-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-start; }
+.dist-row > .sl-node { flex: 0 1 auto; }
+.dist-plot { display: block; max-width: 100%; height: auto; user-select: none; }
+.dist-scroll { max-height: 320px; overflow: auto; }
+.dist-note { margin: 4px 2px; font-size: 11px; }
+.dist-center { text-align: center; margin: 2px 0; font-size: 12px; }
+.dist-q td.word { padding-left: 10px; padding-right: 14px; }
+.dist-freq tbody tr { cursor: pointer; }
+.dist-busy { opacity: .55; pointer-events: none; }
+.dist-err { padding: 6px 8px; margin: 0 0 6px; color: #a00; border: 1px solid #e0b4b4; background: #fdf3f3; font-size: 12px; }
+.dist-inline { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 2px 2px 6px; font-size: 12px; }
+.dist-inline input { font: inherit; width: 84px; padding: 1px 4px; }
+.dist-hyp { font: inherit; width: 72px; padding: 0 3px; text-align: right; }
+.dist-pre { margin: 2px 2px 4px; font: 11px/1.25 Consolas, 'Courier New', monospace; white-space: pre; overflow: auto; max-height: 280px; }
+.dist-sub { margin: 6px 2px 1px; font-weight: 600; font-size: 12px; }
+[data-bin] { cursor: pointer; }
+.dist-menu { position: fixed; z-index: 60; min-width: 190px; max-height: 72vh; overflow: auto; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; font: 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #111; }
+.dist-mi { display: flex; align-items: center; gap: 6px; padding: 3px 16px 3px 6px; cursor: default; white-space: nowrap; user-select: none; }
+.dist-mi:hover { background: #cdebfa; }
+.dist-mi.disabled { color: #999; pointer-events: none; }
+.dist-mi .tick { width: 12px; text-align: center; }
+.dist-mi .arrow { margin-left: auto; padding-left: 14px; color: #555; }
+.dist-msub { padding-left: 14px; background: #fafafa; }
+.dist-msep { height: 1px; background: #ddd; margin: 3px 0; }
+:where(.dist) .sl-bar { fill: var(--sl-bar); stroke: var(--sl-bar-edge); stroke-width: 1; }
+:where(.dist) .dist-panel { fill: #fff; stroke: #888; stroke-width: 1; }
+:where(.dist) .sl-box rect { fill: #fff; stroke: #0f2a3d; stroke-width: 1; }
+:where(.dist) .sl-box line { stroke: #0f2a3d; stroke-width: 1; }
+:where(.dist) .sl-box circle { fill: #0f2a3d; }
+:where(.dist) .sl-diamond polygon { fill: #fff; stroke: var(--sl-deep); stroke-width: 1.25; }
+:where(.dist) .sl-diamond line { stroke: var(--sl-deep); stroke-width: 1; }
+:where(.dist) .sl-axis line { stroke: #444; }
+:where(.dist) .sl-axis text, :where(.dist) .dist-lbl { font-size: 10px; fill: #222; font-family: inherit; }
+:where(.dist) .sl-pt { fill: var(--sl-pt); }
+:where(.dist) .sl-fit, :where(.dist) .dist-red { stroke: var(--sl-red); fill: none; stroke-width: 1.4; }
+:where(.dist) .dist-cdf { stroke: #2f6189; fill: none; stroke-width: 1.4; }
+:where(.dist) .sl-grid line { stroke: #ddd; }
+:where(.dist) .dist-zero { stroke: #2a2; stroke-dasharray: 3 2; }
+</style>
+</head>
+<body>
+<div class="sl-report dist">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const S = K.svg; const h = K.h;
+  const root = document.getElementById('root');
+  const state = { launchOpen: false, seq: 0, caller: null, ax: {}, plots: [], offSel: null, pendingLog: null, clip: 0, filter: { items: [] } };
+  const selToolbar = K.select.toolbar(); // created once so its selected-count listener is not duplicated per render
+  let last = null; let ctx = null; let pushTimer = null;
+
+  const asArray = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  /** Numbers show up to eight significant digits, trailing zeros trimmed (4.2423385, 0.6707726, 63.906766). */
+  const jf = (x) => (x == null || !Number.isFinite(x) ? '' : x === 0 ? '0' : String(+x.toPrecision(8)));
+  const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  const pf = (p) => K.fmt.p(p);
+  const SERVER_OPTS = new Set(['nqp', 'stem', 'cdf', 'test_mean', 'test_sd', 'ci', 'fit_normal', 'fit_lognormal', 'fit_exponential', 'shadowgram', 'test_probs']);
+
+  // ---------------------------------------------------------------- per-column options (the options menu)
+  const optList = (col) => asArray(last?._spec?.options?.[col]);
+  const hasOpt = (col, id) => optList(col).includes(id);
+  const parOf = (col) => last?._spec?.params?.[col] || {};
+  /** What is actually on for a column: the global control bar flags (Stack, Normal Quantile Plot) or its own menu choice. */
+  function eff(r, sc) {
+    const has = (id) => hasOpt(r.column, id);
+    return {
+      quantiles: !has('hide_quantiles'), summary: !has('hide_summary'), horizontal: !!sc.stack || has('horizontal'),
+      nqp: !!sc.normal_quantile || has('nqp'), outlier: !has('hide_outlier_box'), qbox: has('quantile_box'),
+      countAxis: has('count_axis'), probAxis: has('prob_axis'), densAxis: has('density_axis'),
+      stem: !has('hide_stem'), pct: has('show_percents'), cnt: has('show_counts'), shadow: has('shadowgram') && asArray(r.shadow).length > 0,
+      mosaic: has('mosaic'), freq: !has('hide_freq'),
+    };
+  }
+  function cleanOptions(map, columns) {
+    const out = {};
+    for (const c of columns) { const l = [...new Set(asArray(map?.[c]))]; if (l.length) out[c] = l; }
+    return Object.keys(out).length ? out : undefined;
+  }
+  function cleanParams(map, columns) {
+    const out = {};
+    for (const c of columns) {
+      const p = Object.fromEntries(Object.entries(map?.[c] || {}).filter(([, v]) => v !== undefined && v !== null && !(typeof v === 'object' && !Object.keys(v).length)));
+      if (Object.keys(p).length) out[c] = p;
+    }
+    return Object.keys(out).length ? out : undefined;
+  }
+  /** Applies a new options map: straight away when the frame already has the data, through the server when R must compute. */
+  function applyOptions(opts, extra = {}) {
+    const old = last._spec?.options || {};
+    const needsServer = last.columns.some((c) => asArray(opts[c]).some((id) => SERVER_OPTS.has(id) && !asArray(old[c]).includes(id)));
+    const patch = { options: cleanOptions(opts, last.columns) ?? null, ...extra };
+    if (needsServer) { change(patch); return; }
+    const spec = { ...last._spec }; if (patch.options) spec.options = patch.options; else delete spec.options;
+    for (const [k, v] of Object.entries(extra)) { if (v) spec[k] = v; else delete spec[k]; last[k] = !!v; }
+    last._spec = spec; render(last, true);
+  }
+  function toggleOpt(col, id) {
+    const spec = last._spec || {}; const opts = { ...(spec.options || {}) };
+    const global = { nqp: 'normal_quantile', horizontal: 'stack' }[id];
+    if (global && last[global]) { // a control bar flag is on: turn it off for this column only, keep the others on
+      for (const c of last.columns) { const s = new Set(asArray(opts[c])); if (c === col) s.delete(id); else s.add(id); opts[c] = [...s]; }
+      applyOptions(opts, { [global]: false }); return;
+    }
+    const s = new Set(asArray(opts[col])); if (s.has(id)) s.delete(id); else s.add(id);
+    opts[col] = [...s]; applyOptions(opts);
+  }
+  /** Stem and Leaf is on by default (the server sends it for up to 1000 values); this hides it or brings it back, asking the server only when the display was never computed. */
+  function toggleStem(col, r) {
+    const opts = { ...(last._spec?.options || {}) }; const s = new Set(asArray(opts[col]));
+    if (!s.has('hide_stem') && (r.stem?.length || s.has('stem'))) { s.delete('stem'); s.add('hide_stem'); }
+    else { s.delete('hide_stem'); if (!r.stem?.length) s.add('stem'); }
+    opts[col] = [...s]; applyOptions(opts);
+  }
+  function setParam(col, key, value) {
+    const params = { ...(last._spec?.params || {}) }; const p = { ...(params[col] || {}) };
+    if (value === undefined || value === null || Number.isNaN(value)) delete p[key]; else p[key] = value;
+    params[col] = p; change({ params: cleanParams(params, last.columns) ?? null });
+  }
+  function bumpBins(col, delta, r) {
+    if (delta === 0) { setParam(col, 'bins', undefined); return; }
+    const cur = parOf(col).bins || r.histogram.counts.length;
+    setParam(col, 'bins', Math.max(2, Math.min(200, cur + delta)));
+  }
+  function removeColumn(col) { if (last.columns.length > 1) change({ columns: last.columns.filter((c) => c !== col) }); }
+
+  // ---------------------------------------------------------------- the options menu
+  let menuEl = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function onDocDown(ev) { if (menuEl && !menuEl.contains(ev.target)) closeMenu(); }
+  function onMenuKey(ev) { if (ev.key === 'Escape') closeMenu(); }
+  function menuRows(items) {
+    return items.map((it) => {
+      if (it.sep) return h('div', { class: 'dist-msep' });
+      const row = h('div', { class: 'dist-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem' }, h('span', { class: 'tick', text: it.checked ? '✓' : '' }), h('span', { text: it.label }), it.items ? h('span', { class: 'arrow', text: '▸' }) : null);
+      if (it.items) {
+        const sub = h('div', { class: 'dist-msub' }, ...menuRows(it.items)); sub.style.display = 'none';
+        row.addEventListener('click', (ev) => { ev.stopPropagation(); const open = sub.style.display === 'none'; sub.style.display = open ? 'block' : 'none'; row.querySelector('.arrow').textContent = open ? '▾' : '▸'; });
+        return h('div', null, row, sub);
+      }
+      row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); if (it.onClick) it.onClick(); });
+      return row;
+    });
+  }
+  function openMenu(x, y, items) {
+    closeMenu();
+    menuEl = h('div', { class: 'dist-menu', role: 'menu' }, ...menuRows(items));
+    document.body.append(menuEl);
+    const w = menuEl.offsetWidth, hh = menuEl.offsetHeight;
+    menuEl.style.left = Math.max(2, Math.min(x, window.innerWidth - w - 4)) + 'px';
+    menuEl.style.top = Math.max(2, Math.min(y, window.innerHeight - hh - 4)) + 'px';
+    setTimeout(() => { document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true); }, 0);
+  }
+  /** Adds the options button (a cyan pill with three dots) at the right end of the header; right-click on the header opens the menu too. */
+  function attachMenu(el, getItems) {
+    el.classList.add('menu');
+    const head = el.querySelector(':scope > .sl-node-head');
+    const btn = h('button', { class: 'dist-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu', 'aria-haspopup': 'menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); const rc = btn.getBoundingClientRect(); openMenu(rc.left, rc.bottom + 2, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    head.append(btn);
+    head.addEventListener('contextmenu', (ev) => { ev.preventDefault(); openMenu(ev.clientX, ev.clientY, getItems()); });
+  }
+  function continuousMenu(r, sc) {
+    const c = r.column; const E = eff(r, sc);
+    const T = (label, id, extra) => ({ label, checked: hasOpt(c, id), onClick: () => toggleOpt(c, id), ...extra });
+    return [
+      { label: 'Display Options', items: [
+        { label: 'Quantiles', checked: E.quantiles, onClick: () => toggleOpt(c, 'hide_quantiles') },
+        { label: 'Summary Statistics', checked: E.summary, onClick: () => toggleOpt(c, 'hide_summary') },
+        { label: 'Horizontal Layout', checked: E.horizontal, onClick: () => toggleOpt(c, 'horizontal') }] },
+      { label: 'Histogram Options', items: [
+        T('Shadowgram', 'shadowgram'), T('Count Axis', 'count_axis'), T('Prob Axis', 'prob_axis'), T('Density Axis', 'density_axis'),
+        T('Show Percents', 'show_percents'), T('Show Counts', 'show_counts'), { sep: true },
+        { label: 'Fewer Bins', onClick: () => bumpBins(c, -1, r) }, { label: 'More Bins', onClick: () => bumpBins(c, 1, r) },
+        { label: 'Auto Bins', disabled: !parOf(c).bins, onClick: () => bumpBins(c, 0, r) }] },
+      { label: 'Normal Quantile Plot', checked: E.nqp, onClick: () => toggleOpt(c, 'nqp') },
+      { label: 'Outlier Box Plot', checked: E.outlier, onClick: () => toggleOpt(c, 'hide_outlier_box') },
+      T('Quantile Box Plot', 'quantile_box'), { label: 'Stem and Leaf', checked: E.stem && !!r.stem?.length, onClick: () => toggleStem(c, r) }, T('CDF Plot', 'cdf'), { sep: true },
+      T('Test Mean', 'test_mean'), T('Test Std Dev', 'test_sd'), T('Confidence Interval', 'ci'),
+      { label: 'Continuous Fit', items: [T('Normal', 'fit_normal'), T('Lognormal', 'fit_lognormal'), T('Exponential', 'fit_exponential')] }, { sep: true },
+      { label: 'Remove', disabled: sc.columns.length < 2, onClick: () => removeColumn(c) },
+    ];
+  }
+  function nominalMenu(r, sc) {
+    const c = r.column; const E = eff(r, sc);
+    const T = (label, id, extra) => ({ label, checked: hasOpt(c, id), onClick: () => toggleOpt(c, id), ...extra });
+    return [
+      { label: 'Display Options', items: [
+        { label: 'Frequencies', checked: E.freq, onClick: () => toggleOpt(c, 'hide_freq') },
+        { label: 'Horizontal Layout', checked: E.horizontal, onClick: () => toggleOpt(c, 'horizontal') }] },
+      { label: 'Histogram Options', items: [T('Show Percents', 'show_percents'), T('Show Counts', 'show_counts')] },
+      T('Mosaic Plot', 'mosaic'),
+      { label: 'Order By', items: [T('Count Descending', 'order_count')] },
+      T('Test Probabilities', 'test_probs'), T('Confidence Interval', 'ci'), { sep: true },
+      { label: 'Remove', disabled: sc.columns.length < 2, onClick: () => removeColumn(c) },
+    ];
+  }
+
+  // ---------------------------------------------------------------- data preparation
+  /** Index of the histogram bar holding v, using R's convention: (b0,b1], the first bar also includes b0. */
+  function binIndex(bk, v) {
+    if (v < bk[0] || v > bk[bk.length - 1]) return -1;
+    let lo = 0, hi = bk.length - 2;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (v <= bk[mid + 1]) hi = mid; else lo = mid + 1; }
+    return lo;
+  }
+  function normalize(sc) {
+    for (const r of sc.reports || []) {
+      if (r.kind === 'continuous') {
+        r.quantiles = asArray(r.quantiles);
+        r.histogram = { breaks: asArray(r.histogram?.breaks), counts: asArray(r.histogram?.counts) };
+        r.box.outliers = asArray(r.box?.outliers);
+        r.normal_quantile = { x: asArray(r.normal_quantile?.x), z: asArray(r.normal_quantile?.z) };
+        if (r.cdf) r.cdf = { x: asArray(r.cdf.x), p: asArray(r.cdf.p) };
+        if (r.stem) r.stem = asArray(r.stem);
+        if (r.shadow) r.shadow = asArray(r.shadow).map((s) => ({ breaks: asArray(s.breaks), counts: asArray(s.counts) }));
+      } else {
+        r.frequencies = asArray(r.frequencies);
+        if (!r._freq0) r._freq0 = r.frequencies; // R's order, so Order By can be switched off again
+        r.frequencies = hasOpt(r.column, 'order_count') ? [...r._freq0].sort((a, b) => b.count - a.count) : r._freq0;
+        if (r.test_probs?.tests) for (const k of ['levels', 'estimated', 'hypothesized']) r.test_probs[k] = asArray(r.test_probs[k]);
+        if (r.ci?.rows) r.ci.rows = asArray(r.ci.rows);
+      }
+      r._binRows = null; r._outlierRows = null; r._sortedRows = null;
+      if (!r.values) continue; // selection needs the per-row values (the server omits them for big tables)
+      const nbars = r.kind === 'continuous' ? r.histogram.counts.length : r.frequencies.length;
+      r._binRows = Array.from({ length: nbars }, () => []);
+      const levelIdx = r.kind === 'nominal' ? new Map(r.frequencies.map((f, i) => [f.level, i])) : null;
+      r.values.forEach((v, row) => {
+        if (v == null) return;
+        const b = levelIdx ? (levelIdx.get(String(v)) ?? -1) : binIndex(r.histogram.breaks, v);
+        if (b >= 0) r._binRows[b].push(row);
+      });
+      if (r.kind === 'continuous') {
+        const used = new Set();
+        r._outlierRows = r.box.outliers.map((o) => {
+          const tol = 1e-9 * Math.max(1, Math.abs(o));
+          for (let i = 0; i < r.values.length; i++) { const v = r.values[i]; if (v != null && !used.has(i) && Math.abs(v - o) <= tol) { used.add(i); return i; } }
+          return null;
+        });
+      }
+    }
+    return sc;
+  }
+  /** Row index for each position of the sorted data (the order of the normal quantile points). */
+  function sortedRows(r) {
+    if (r._sortedRows) return r._sortedRows;
+    const rows = r.values.map((v, i) => [v, i]).filter((a) => a[0] != null).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((a) => a[1]);
+    return (r._sortedRows = rows.length === r.summary.n ? rows : null);
+  }
+  /** Selected rows per bar, for the dark overlay on the selected part of each bar. */
+  function barSelCounts(r, nbars) {
+    const out = new Array(nbars).fill(0); const sel = K.select.get();
+    if (!sel.size || !r._binRows) return out;
+    r._binRows.forEach((rows, i) => { let c = 0; for (const row of rows) if (sel.has(row)) c++; out[i] = c; });
+    return out;
+  }
+  /** Tags a group of bar rects with their bin index so clicks can select the rows inside; drops empty overlay bars. */
+  function tagBars(g, counts, titleFn, dropEmpty) {
+    [...g.children].forEach((rect, i) => {
+      if (dropEmpty && !counts[i]) { rect.remove(); return; }
+      rect.setAttribute('data-bin', i);
+      if (titleFn) { const t = S.el('title'); t.textContent = titleFn(i); rect.append(t); }
+    });
+  }
+
+  // ---------------------------------------------------------------- value axis state (one per column)
+  /**
+   * Wraps K.axes.state so a column keeps a single value-axis range whether the layout is vertical (the axis is y)
+   * or horizontal (the axis is x). "Scale: Log" in Axis Settings flips the tile's log10 option instead of the axis,
+   * because the log10 transform is applied to the data on the server.
+   */
+  function valueAxis(col, sc) {
+    if (state.ax[col]) return state.ax[col];
+    const ax = K.axes.state(sc._spec?.axes?.[col]);
+    const raw = new Proxy(ax.raw, { get: (t, k) => (k === 'incy' ? t.incx : k === 'oy' ? t.ox : t[k]), set: (t, k, v) => { t[k === 'incy' ? 'incx' : k === 'oy' ? 'ox' : k] = v; return true; }, deleteProperty: (t, k) => delete t[k === 'incy' ? 'incx' : k === 'oy' ? 'ox' : k] });
+    return (state.ax[col] = {
+      get: (_a, auto) => ax.get('x', auto),
+      set: (_a, dom) => ax.set('x', dom),
+      isLog: () => !!(last && last.log),
+      setLog: (_a, on) => { if (!!on !== !!(last && last.log)) { ax.set('x', null); state.pendingLog = !!on; } },
+      raw,
+      toSpec: () => ax.toSpec(),
+    });
+  }
+  function curAxes(columns) {
+    const out = {};
+    for (const [c, v] of Object.entries(state.ax)) { if (columns && !columns.includes(c)) continue; const s = v.toSpec(); if (s) out[c] = s; }
+    return Object.keys(out).length ? out : undefined;
+  }
+  function specNow(sc) { const s = { ...(sc._spec || { dataset: sc.dataset, columns: sc.columns }) }; const a = curAxes(sc.columns); if (a) s.axes = a; else delete s.axes; return s; }
+  /** A host that keeps the saved spec caps it at 1024 hex characters; drop the view-only axes first if it would not fit. */
+  function fitSpec(s) { const t = { ...s }; if (K.spec.encode(t).length > 1024) delete t.axes; return t; }
+  function firstNumbers(sc) {
+    const first = (sc.reports || []).find((r) => r.kind === 'continuous');
+    if (first) return { n: first.summary.n, mean: first.summary.mean, std_dev: first.summary.std_dev };
+    return { n: sc.reports?.[0]?.n ?? 0 };
+  }
+
+  // ---------------------------------------------------------------- the note for Claude (one sentence per report)
+  const pnote = (p) => (p == null ? '' : p < 0.0001 ? '<.0001' : String(+p.toPrecision(3)));
+  function sentence(r, sc) {
+    const sel = K.select.get();
+    if (r.kind === 'nominal') {
+      const top = [...r.frequencies].sort((a, b) => b.count - a.count)[0];
+      let t = `${r.column}: ${r.n_levels} level${r.n_levels === 1 ? '' : 's'}, n=${r.n}${top ? `, most common ${top.level} (${(100 * top.prob).toFixed(1)}%)` : ''}`;
+      const tp = r.test_probs?.tests?.[1]; if (tp) t += `, test of probabilities Pearson ChiSquare ${jf(tp.chisq)} df ${r.test_probs.df} p ${pnote(tp.prob)}`;
+      if (sel.size && r._binRows) { const per = r.frequencies.map((f, i) => [f.level, r._binRows[i].filter((row) => sel.has(row)).length]).filter((a) => a[1]).slice(0, 3); if (per.length) t += `, selected rows by level ${per.map((a) => `${a[0]} ${a[1]}`).join(', ')}`; }
+      return t + '.';
+    }
+    const s = r.summary;
+    let t = `${r.column}${sc.log ? ' (log10)' : ''}: n=${s.n}, mean ${jf(s.mean)}, sd ${jf(s.std_dev)}, median ${jf(r.median)}`;
+    if (r.shapiro) t += `, Shapiro-Wilk p ${pnote(r.shapiro.p)}`;
+    const fits = [];
+    if (r.fit_normal?.mu != null) fits.push(`Normal (mu ${jf(r.fit_normal.mu)}, sigma ${jf(r.fit_normal.sigma)})`);
+    if (r.fit_lognormal?.mu != null) fits.push(`Lognormal (AICc ${jf(r.fit_lognormal.aicc)})`);
+    if (r.fit_exponential?.theta != null) fits.push(`Exponential (AICc ${jf(r.fit_exponential.aicc)})`);
+    if (fits.length) t += `, fits on: ${fits.join(', ')}`;
+    const tm = r.test_mean; if (tm?.t) t += `, Test Mean=${tm.mu0} t ${jf(tm.t.statistic)} p ${pnote(tm.t.prob_two)}${tm.signed_rank?.prob_two != null ? ` (signed-rank p ${pnote(tm.signed_rank.prob_two)})` : ''}`;
+    if (r.test_sd?.chisq != null) t += `, Test Std Dev=${r.test_sd.sd0} ChiSquare ${jf(r.test_sd.chisq)} p ${pnote(r.test_sd.prob_min)}`;
+    if (r.ci?.mean) t += `, ${Math.round(r.ci.level * 1000) / 10}% CI for the mean ${jf(r.ci.mean.lower)} to ${jf(r.ci.mean.upper)}`;
+    if (sel.size && r.values) { const a = [...sel].map((i) => r.values[i]).filter((v) => v != null); if (a.length) t += `, ${a.length} selected rows have mean ${jf(a.reduce((x, y) => x + y, 0) / a.length)}`; }
+    return t + '.';
+  }
+  function noteFor(sc) {
+    const nrow = sc._nrow ?? sc.nrow, total = sc._nrow_total ?? sc.nrow;
+    const filt = nrow < total ? ` Data Filter keeps ${nrow} of ${total} rows.` : '';
+    const sel = K.select.size() ? ` ${K.select.size()} rows are selected in the tile.` : '';
+    return `Distribution report. ${sc.reports.map((r) => sentence(r, sc)).join(' ')}${filt}${sel}`;
+  }
+  function pushNow(changed) { if (ctx && last && last.reports) ctx.pushContext(fitSpec(specNow(last)), firstNumbers(last), changed, noteFor(last)); }
+  function schedulePush(changed = true) { clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(changed), 250); }
+
+  // ---------------------------------------------------------------- continuous plots
+  function domainOf(r) {
+    const bk = r.histogram.breaks;
+    return [Math.min(bk[0], r.box.whisker_low, ...r.box.outliers), Math.max(bk[bk.length - 1], r.box.whisker_high, ...r.box.outliers)];
+  }
+  /** Clicking a bar or an outlier selects its rows; clicking empty plot area clears. Arrow mode only. */
+  function wireClicks(svg, r) {
+    svg.addEventListener('click', (ev) => {
+      if (K.select.mode() !== 'arrow' || !r._binRows) return;
+      const t = ev.target; const dot = t.closest && t.closest('[data-i]'); const bin = t.closest && t.closest('[data-bin]');
+      if (dot) K.select.toggle([+dot.getAttribute('data-i')], ev.shiftKey);
+      else if (bin) K.select.toggle(r._binRows[+bin.getAttribute('data-bin')] || [], ev.shiftKey);
+      else if (t.classList && t.classList.contains('dist-panel') && !ev.shiftKey) K.select.clear();
+    });
+  }
+  function tagOutliers(boxG, r) {
+    const dots = boxG.querySelectorAll('circle');
+    (r._outlierRows || []).forEach((row, k) => { if (row != null && dots[k]) { dots[k].setAttribute('data-i', row); const t = S.el('title'); t.textContent = `Row ${row + 1}: ${jf(r.box.outliers[k])}`; dots[k].append(t); } });
+  }
+  /** The quantile box plot: the 25-75 box, the median, and ticks at 10/90, 2.5/97.5, 0.5/99.5 percent and the extremes. */
+  function quantileBox(g, r, sv, c, w, horiz) {
+    const q = Object.fromEntries(r.quantiles.map((x) => [x.prob, x.value])); const grp = S.el('g', { class: 'sl-box' });
+    const line = (v, half) => grp.append(horiz ? S.el('line', { x1: sv(v), x2: sv(v), y1: c - half, y2: c + half }) : S.el('line', { x1: c - half, x2: c + half, y1: sv(v), y2: sv(v) }));
+    grp.append(horiz ? S.el('line', { x1: sv(q[0]), x2: sv(q[1]), y1: c, y2: c }) : S.el('line', { x1: c, x2: c, y1: sv(q[0]), y2: sv(q[1]) }));
+    grp.append(horiz ? S.el('rect', { x: Math.min(sv(q[0.25]), sv(q[0.75])), y: c - w / 2, width: Math.abs(sv(q[0.75]) - sv(q[0.25])), height: w }) : S.el('rect', { x: c - w / 2, y: Math.min(sv(q[0.25]), sv(q[0.75])), width: w, height: Math.abs(sv(q[0.25]) - sv(q[0.75])) }));
+    line(q[0.5], w / 2);
+    [[0.1, 0.4], [0.9, 0.4], [0.025, 0.3], [0.975, 0.3], [0.005, 0.2], [0.995, 0.2], [0, 0.12], [1, 0.12]].forEach(([p, f]) => line(q[p], w * f * 1.6));
+    g.append(grp); return grp;
+  }
+  /** Density curves of the fits, scaled to the histogram's counts (n times the bin width times the density). */
+  function fitCurves(r) {
+    const out = [];
+    if (r.fit_normal?.mu != null) { const { mu, sigma } = r.fit_normal; out.push({ key: 'normal', color: '#d33', pdf: (x) => Math.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI)) }); }
+    if (r.fit_lognormal?.mu != null) { const { mu, sigma } = r.fit_lognormal; out.push({ key: 'lognormal', color: '#1b8a5a', pdf: (x) => (x > 0 ? Math.exp(-0.5 * ((Math.log(x) - mu) / sigma) ** 2) / (x * sigma * Math.sqrt(2 * Math.PI)) : 0) }); }
+    if (r.fit_exponential?.theta != null) { const { theta } = r.fit_exponential; out.push({ key: 'exponential', color: '#2a6fc9', pdf: (x) => (x >= 0 ? Math.exp(-x / theta) / theta : 0) }); }
+    return out;
+  }
+  /** A right-hand vertical axis (used for the Count, Prob and Density axes of the horizontal layout). */
+  function axisRight(svg, scale, x, ticks, fmtFn, title) {
+    const g = S.el('g', { class: 'sl-axis' });
+    g.append(S.el('line', { x1: x, x2: x, y1: scale.range[0], y2: scale.range[1] }));
+    for (const t of ticks) { const y = scale(t); g.append(S.el('line', { x1: x, x2: x + 4, y1: y, y2: y })); const tx = S.el('text', { x: x + 7, y: y + 3, 'text-anchor': 'start' }); tx.textContent = fmtFn(t); g.append(tx); }
+    const lx = x + 30, ly = (scale.range[0] + scale.range[1]) / 2; const lt = S.el('text', { x: lx, y: ly, 'text-anchor': 'middle', transform: `rotate(90 ${lx} ${ly})`, class: 'dist-lbl' }); lt.textContent = title; g.append(lt);
+    svg.append(g);
+  }
+
+  /**
+   * Histogram with the outlier box plot. Default: the value axis is vertical, bars grow rightward, the box plot is on
+   * the right. Horizontal Layout: the value axis is horizontal, the box plot sits above a vertical histogram.
+   * The svg persists; draw() repaints it after zoom, pan or a selection change.
+   */
+  function histPlot(r, sc, E) {
+    const vertical = !E.horizontal; const vax = valueAxis(r.column, sc);
+    const bk = r.histogram.breaks, ct = r.histogram.counts, s = r.summary, sh = r.shortest_half; const n = s.n;
+    const bw = bk.length > 1 ? bk[1] - bk[0] : 1; const shadow = E.shadow ? r.shadow : null;
+    const nbox = (E.outlier ? 1 : 0) + (E.qbox ? 1 : 0); const nax = (E.countAxis ? 1 : 0) + (E.probAxis ? 1 : 0) + (E.densAxis ? 1 : 0);
+    const maxCount = Math.max(...ct, ...(shadow ? shadow.flatMap((x) => x.counts) : [0]));
+    const labels = E.cnt || E.pct; const cscale = maxCount * (labels ? 1.3 : 1.08);
+    const cid = `dclip${++state.clip}`; const view = {};
+    const V = { L: 44, Wh: 140, Wb: nbox === 0 ? 0 : nbox === 1 ? 92 : 150, T: 8, H: 236, R: 6, foot: (r.log ? 16 : 6) + 26 * nax };
+    const Hz = { L: 18, Wp: 330, Hb: nbox === 0 ? 0 : nbox === 1 ? 58 : 100, Hh: 150, T: 6, R: 18 + 46 * nax, axisH: 34 };
+    const svg = vertical ? S.create(V.L + V.Wh + V.Wb + V.R, V.T + V.H + V.foot, 'dist-plot') : S.create(Hz.L + Hz.Wp + Hz.R, Hz.T + Hz.Hb + Hz.Hh + Hz.axisH, 'dist-plot');
+    const barTitle = (i) => `${jf(bk[i])} to ${jf(bk[i + 1])}: ${ct[i]}`;
+    const barLabel = (i) => (E.cnt && E.pct ? `${ct[i]}, ${(100 * ct[i] / n).toFixed(1)}%` : E.cnt ? String(ct[i]) : `${(100 * ct[i] / n).toFixed(1)}%`);
+    const axisDefs = [E.countAxis && ['Count', 1, (t) => String(t)], E.probAxis && ['Prob', 1 / n, (t) => String(+t.toPrecision(3))], E.densAxis && ['Density', 1 / (n * bw), (t) => String(+t.toPrecision(3))]].filter(Boolean);
+    const shade = (grp) => [...grp.children].forEach((rect) => { rect.setAttribute('fill', '#000'); rect.setAttribute('fill-opacity', 0.07); rect.setAttribute('stroke', 'none'); rect.setAttribute('pointer-events', 'none'); });
+
+    function drawVertical() {
+      const { L, Wh, Wb, T, H } = V;
+      const [lo, hi] = vax.get('y', domainOf(r));
+      const sy = S.linear([lo, hi], [T + H, T]); const sx = S.linear([0, cscale], [L, L + Wh]);
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: cid }); cp.append(S.el('rect', { x: L, y: T, width: Wh + Wb, height: H })); defs.append(cp); svg.append(defs);
+      svg.append(S.el('rect', { x: L, y: T, width: Wh, height: H, class: 'dist-panel' }));
+      if (Wb) svg.append(S.el('rect', { x: L + Wh, y: T, width: Wb, height: H, class: 'dist-panel' }));
+      const g = S.el('g', { 'clip-path': `url(#${cid})` }); svg.append(g);
+      if (shadow) shadow.forEach((x) => shade(S.barsH(g, x.breaks, x.counts, sy, sx)));
+      else {
+        tagBars(S.barsH(g, bk, ct, sy, sx), ct, barTitle);
+        const sel = barSelCounts(r, ct.length);
+        if (sel.some((c) => c > 0)) tagBars(S.barsH(g, bk, sel, sy, sx, { cls: 'sl-sel' }), sel, (i) => `${sel[i]} of ${ct[i]} selected`, true);
+        if (labels) ct.forEach((c, i) => { if (c > 0) S.text(g, sx(c) + 3, (sy(bk[i]) + sy(bk[i + 1])) / 2 + 3.5, barLabel(i), { class: 'dist-lbl' }); });
+      }
+      for (const f of fitCurves(r)) {
+        const xs = [], ys = []; for (let k = 0; k <= 120; k++) { const v = lo + (hi - lo) * k / 120; xs.push(n * bw * f.pdf(v)); ys.push(v); }
+        const p = S.path(g, xs, ys, sx, sy, 'sl-fit'); p.setAttribute('stroke', f.color); p.setAttribute('fill', 'none');
+      }
+      const centers = nbox === 2 ? [L + Wh + Wb * 0.27, L + Wh + Wb * 0.73] : [L + Wh + Wb / 2];
+      let ci = 0;
+      if (E.outlier) {
+        const cx = centers[ci++];
+        tagOutliers(S.boxV(g, r.box, sy, cx, 30, { mean: false }), r);
+        S.diamond(g, cx, 10, s.mean, s.lower_95_mean, s.upper_95_mean, sy);
+        if (sh) { const bx = cx - 15 - 8; g.append(S.el('path', { d: `M${bx + 4} ${sy(sh.high)}H${bx}V${sy(sh.low)}H${bx + 4}`, class: 'dist-red' })); }
+      }
+      if (E.qbox) quantileBox(g, r, sy, centers[ci++], 22, false);
+      S.axisY(svg, sy, L, { ticks: K.axes.ticks(vax, 'x', [lo, hi]) });
+      axisDefs.forEach(([title, unit, fm], j) => { // Count, Prob and Density axes run along the bottom of the histogram
+        const y = T + H + 6 + 26 * j; const ticks = S.niceTicks(0, cscale * unit, 5); const sc2 = (t) => sx(t / unit); sc2.range = sx.range;
+        S.axisX(svg, sc2, y, { ticks, format: fm }); S.text(svg, L - 6, y + 4, title, { 'text-anchor': 'end', class: 'dist-lbl' });
+      });
+      if (r.log) S.text(svg, L, T + H + 13 + 26 * nax, 'log10 scale', { class: 'dist-lbl' });
+      view.scale = sy; view.strip = [0, T - 4, L, T + H + 4]; view.plot = [L, T, L + Wh + Wb, T + H];
+      K.axes.decorate(svg, vax, { y: sy }, view.plot);
+    }
+    function drawHorizontal() {
+      const { L, Wp, Hb, Hh, T, axisH } = Hz;
+      const [lo, hi] = vax.get('x', domainOf(r));
+      const sx = S.linear([lo, hi], [L, L + Wp]); const sy = S.linear([0, cscale], [T + Hb + Hh, T + Hb]);
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: cid }); cp.append(S.el('rect', { x: L, y: T, width: Wp, height: Hb + Hh })); defs.append(cp); svg.append(defs);
+      if (Hb) svg.append(S.el('rect', { x: L, y: T, width: Wp, height: Hb, class: 'dist-panel' }));
+      svg.append(S.el('rect', { x: L, y: T + Hb, width: Wp, height: Hh, class: 'dist-panel' }));
+      const g = S.el('g', { 'clip-path': `url(#${cid})` }); svg.append(g);
+      if (shadow) shadow.forEach((x) => shade(S.bars(g, x.breaks, x.counts, sx, sy)));
+      else {
+        tagBars(S.bars(g, bk, ct, sx, sy), ct, barTitle);
+        const sel = barSelCounts(r, ct.length);
+        if (sel.some((c) => c > 0)) tagBars(S.bars(g, bk, sel, sx, sy, { cls: 'sl-sel' }), sel, (i) => `${sel[i]} of ${ct[i]} selected`, true);
+        if (labels) ct.forEach((c, i) => { if (c > 0) S.text(g, (sx(bk[i]) + sx(bk[i + 1])) / 2, sy(c) - 3, barLabel(i), { 'text-anchor': 'middle', class: 'dist-lbl' }); });
+      }
+      for (const f of fitCurves(r)) {
+        const xs = [], ys = []; for (let k = 0; k <= 120; k++) { const v = lo + (hi - lo) * k / 120; xs.push(v); ys.push(n * bw * f.pdf(v)); }
+        const p = S.path(g, xs, ys, sx, sy, 'sl-fit'); p.setAttribute('stroke', f.color); p.setAttribute('fill', 'none');
+      }
+      const rows = nbox === 2 ? [T + 26, T + 74] : [T + Hb / 2 + (E.outlier ? 4 : 0)]; let ri = 0;
+      if (E.outlier) {
+        const cy = rows[ri++];
+        tagOutliers(S.boxH(g, r.box, sx, cy, 24, { mean: false }), r);
+        const dg = S.el('g', { class: 'sl-diamond' });
+        dg.append(S.el('polygon', { points: `${sx(s.lower_95_mean)},${cy} ${sx(s.mean)},${cy - 8} ${sx(s.upper_95_mean)},${cy} ${sx(s.mean)},${cy + 8}` }));
+        dg.append(S.el('line', { x1: sx(s.mean), x2: sx(s.mean), y1: cy - 8, y2: cy + 8 }));
+        g.append(dg);
+        if (sh) { const by = cy - 12 - 7; g.append(S.el('path', { d: `M${sx(sh.low)} ${by + 4}V${by}H${sx(sh.high)}V${by + 4}`, class: 'dist-red' })); }
+      }
+      if (E.qbox) quantileBox(g, r, sx, rows[ri++], 20, true);
+      S.axisX(svg, sx, T + Hb + Hh, { ticks: K.axes.ticks(vax, 'x', [lo, hi]), label: r.log ? `${r.column} (log10)` : r.column });
+      axisDefs.forEach(([title, unit, fm], j) => axisRight(svg, Object.assign((t) => sy(t / unit), { range: sy.range }), L + Wp + 4 + 46 * j, S.niceTicks(0, cscale * unit, 5), fm, title));
+      view.scale = sx; view.strip = [L - 14, T + Hb + Hh, L + Wp + 14, T + Hb + Hh + axisH]; view.plot = [L, T, L + Wp, T + Hb + Hh];
+      K.axes.decorate(svg, vax, { x: sx }, view.plot);
+    }
+    function draw() { svg.replaceChildren(); (vertical ? drawVertical : drawHorizontal)(); K.select.apply(svg); }
+    const onAxis = () => {
+      if (state.pendingLog !== null) { const v = state.pendingLog; state.pendingLog = null; state.ax = {}; change({ log: v, axes: null }); return; }
+      draw(); schedulePush();
+    };
+    const key = vertical ? 'y' : 'x';
+    K.axes.bind(svg, { [key]: { get scale() { return view.scale; }, get strip() { return view.strip; } }, get plot() { return view.plot; }, state: vax, redraw: onAxis, labels: { [key]: r.column } });
+    wireClicks(svg, r);
+    state.plots.push(draw); draw();
+    return svg;
+  }
+
+  // Probability scale ticks of the Normal Quantile Plot and their normal quantiles.
+  const NQ_TICKS = [[0.01, -2.3263], [0.05, -1.6449], [0.10, -1.2816], [0.25, -0.6745], [0.50, 0], [0.75, 0.6745], [0.90, 1.2816], [0.95, 1.6449], [0.99, 2.3263]];
+  const NQ_TOP = [-1.64, -0.67, 0, 0.67, 1.64]; // +-1.28 is another candidate label; dropped so the labels stay legible at this width
+  function normalQuantilePlot(r) {
+    const { x, z } = r.normal_quantile; const s = r.summary;
+    const L = 44, T = 22, W = 320, H = 220, B = 34, R = 10;
+    const svg = S.create(L + W + R, T + H + B, 'dist-plot');
+    const rows = r._binRows ? sortedRows(r) : null; // row behind each sorted point, so box and lasso select real rows
+    const sx = S.linear([-2.6, 2.6], [L, L + W]);
+    const yAt = (zz) => s.mean + s.std_dev * zz;
+    const ys = [...x, yAt(-2.5), yAt(2.5)];
+    const sy = S.linear(S.pad([Math.min(...ys), Math.max(...ys)], 0.03), [T + H, T]);
+    let pts = [];
+    function draw() {
+      svg.replaceChildren(); pts = [];
+      svg.append(S.el('rect', { x: L, y: T, width: W, height: H, class: 'dist-panel' }));
+      const grid = S.el('g', { class: 'sl-grid' });
+      for (const [, q] of NQ_TICKS) grid.append(S.el('line', { x1: sx(q), x2: sx(q), y1: T, y2: T + H, class: q === 0 ? 'dist-zero' : null }));
+      svg.append(grid);
+      S.axisY(svg, sy, L, { count: 6 });
+      const axisB = S.el('g', { class: 'sl-axis' });
+      for (const [p, q] of NQ_TICKS) { axisB.append(S.el('line', { x1: sx(q), x2: sx(q), y1: T + H, y2: T + H + 4 })); S.text(axisB, sx(q), T + H + 14, p.toFixed(2), { 'text-anchor': 'middle' }); }
+      svg.append(axisB);
+      const axisT = S.el('g', { class: 'sl-axis' });
+      for (const q of NQ_TOP) S.text(axisT, sx(q), T - 6, String(q), { 'text-anchor': 'middle' });
+      svg.append(axisT);
+      S.text(svg, L + W / 2, T + H + 30, 'Normal Quantile Plot', { 'text-anchor': 'middle', class: 'dist-lbl' });
+      S.path(svg, [-2.5, 2.5], [yAt(-2.5), yAt(2.5)], sx, sy, 'sl-fit');
+      const g = S.points(svg, z, x, sx, sy, { r: 2.6, title: (i) => `${jf(x[i])} (z = ${z[i].toFixed(3)})` });
+      [...g.children].forEach((c, k) => {
+        const row = rows ? rows[r.nq_index ? r.nq_index[k] : k] : null;
+        if (row == null) return;
+        c.setAttribute('data-i', row); pts.push({ i: row, x: sx(z[k]), y: sy(x[k]) });
+      });
+      K.select.apply(svg);
+    }
+    if (rows) K.select.bind(svg, { points: () => pts, plot: [L, T, L + W, T + H] });
+    state.plots.push(draw); draw();
+    return svg;
+  }
+
+  /** CDF Plot: the empirical cumulative distribution as a step curve, value axis along the bottom. */
+  function cdfPlot(r) {
+    const { x, p } = r.cdf; const L = 44, T = 10, W = 320, H = 190, B = 34, R = 10;
+    const svg = S.create(L + W + R, T + H + B, 'dist-plot');
+    const [lo, hi] = S.pad([x[0], x[x.length - 1]], 0.04);
+    const sx = S.linear([lo, hi], [L, L + W]); const sy = S.linear([0, 1], [T + H, T]);
+    svg.append(S.el('rect', { x: L, y: T, width: W, height: H, class: 'dist-panel' }));
+    let d = `M${sx(lo)} ${sy(0)}`; let prev = 0;
+    x.forEach((xv, i) => { d += `L${sx(xv)} ${sy(prev)}L${sx(xv)} ${sy(p[i])}`; prev = p[i]; });
+    d += `L${sx(hi)} ${sy(prev)}`;
+    svg.append(S.el('path', { d, class: 'dist-cdf' }));
+    S.axisY(svg, sy, L, { ticks: [0, 0.25, 0.5, 0.75, 1], format: (t) => t.toFixed(2) });
+    S.axisX(svg, sx, T + H, { count: 6, label: r.column });
+    return svg;
+  }
+
+  // ---------------------------------------------------------------- tables and report nodes
+  function quantilesTable(r) {
+    return h('table', { class: 'sl-table sl-kv dist-q' }, h('tbody', null, ...r.quantiles.map((q) => {
+      const [pct, ...rest] = q.label.split(' ');
+      return h('tr', { title: q.label }, h('th', { text: pct }), h('td', { class: 'word', text: rest.join(' ') }), h('td', { class: 'num', text: jf(q.value) }));
+    })));
+  }
+  function summaryTable(r) {
+    const s = r.summary;
+    return K.kv([['Mean', jf(s.mean)], ['Std Dev', jf(s.std_dev)], ['Std Err Mean', jf(s.std_err_mean)], ['Upper 95% Mean', jf(s.upper_95_mean)], ['Lower 95% Mean', jf(s.lower_95_mean)], ['N', String(s.n)], ['N Missing', String(r.n_missing || 0)]]);
+  }
+  function goodnessOfFit(r) {
+    if (!r.shapiro) return h('div', { class: 'sl-muted dist-note', text: 'Shapiro-Wilk needs between 3 and 5000 values.' });
+    return h('div', null,
+      h('div', { class: 'dist-sub' }, 'Shapiro-Wilk W Test'),
+      K.table({ columns: [{ key: 'w', label: 'W', align: 'num', fmt: (v) => v.toFixed(6) }, { key: 'p', label: 'Prob<W', align: 'p' }], rows: [{ w: r.shapiro.w, p: r.shapiro.p }] }),
+      h('div', { class: 'sl-muted dist-note', text: 'Note: Ho = The data is from the Normal distribution. Small p-values reject Ho.' }));
+  }
+  const msg = (m) => h('div', { class: 'sl-muted dist-note', text: m });
+  /** A number input that applies on change (Enter or blur), for hypothesized values and levels. */
+  function numberInput(value, onCommit, opts = {}) {
+    const input = h('input', { type: 'number', step: 'any', value: value == null ? '' : String(value), ...(opts.min != null ? { min: opts.min } : {}), ...(opts.max != null ? { max: opts.max } : {}) });
+    input.addEventListener('change', () => { const v = input.value === '' ? undefined : Number(input.value); if (v === undefined || Number.isFinite(v)) onCommit(v); });
+    return input;
+  }
+  function kvRows(rows) { // like K.kv, but a value may be an element (an input)
+    return h('table', { class: 'sl-table sl-kv' }, h('tbody', null, ...rows.map(([k, v]) => h('tr', null, h('th', { text: k }), h('td', { class: 'num' }, v)))));
+  }
+
+  function fittedNode(r, kind) {
+    const f = r[`fit_${kind}`]; const label = { normal: 'Normal', lognormal: 'Lognormal', exponential: 'Exponential' }[kind];
+    if (f.message) return K.node(`Fitted ${label}`, msg(f.message));
+    const rows = kind === 'exponential'
+      ? [{ type: 'Scale', param: 'θ', est: f.theta, lo: f.theta_lower, hi: f.theta_upper }]
+      : [{ type: 'Location', param: 'μ', est: f.mu, lo: f.mu_lower, hi: f.mu_upper }, { type: 'Dispersion', param: 'σ', est: f.sigma, lo: f.sigma_lower, hi: f.sigma_upper }];
+    const tbl = K.table({ columns: [{ key: 'type', label: 'Type', align: 'text' }, { key: 'param', label: 'Parameter', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: jf }, { key: 'lo', label: 'Lower 95%', align: 'num', fmt: jf }, { key: 'hi', label: 'Upper 95%', align: 'num', fmt: jf }], rows });
+    const kids = [K.node('Parameter Estimates', tbl), K.kv([['-2log(Likelihood)', jf(f.neg2loglik)], ['AICc', jf(f.aicc)]])];
+    if (kind === 'normal') kids.push(K.node('Goodness-of-Fit Test', goodnessOfFit(r)));
+    else kids.push(msg(kind === 'lognormal' ? 'Parameters are on the log scale (maximum likelihood).' : 'Maximum likelihood; the interval is exact (chi-square).'));
+    return K.node(`Fitted ${label}`, kids);
+  }
+  function testMeanNode(r) {
+    const t = r.test_mean; const c = r.column;
+    const input = numberInput(t.mu0 ?? parOf(c).mu0 ?? 0, (v) => setParam(c, 'mu0', v));
+    const kids = [kvRows([['Hypothesized Value', input]])];
+    if (t.message) return K.node(`Test Mean=${jf(parOf(c).mu0 ?? 0)}`, [...kids, msg(t.message)]);
+    kids.push(K.kv([['Actual Estimate', jf(t.estimate)], ['df', String(t.df)], ['Std Dev', jf(t.std_dev)]]));
+    kids.push(h('div', { class: 'dist-sub' }, 't Test'));
+    kids.push(K.kv([['Test Statistic', jf(t.t.statistic)], ['Prob > |t|', pf(t.t.prob_two)], ['Prob > t', pf(t.t.prob_gt)], ['Prob < t', pf(t.t.prob_lt)]]));
+    kids.push(h('div', { class: 'dist-sub' }, 'Signed-Rank'));
+    if (t.signed_rank.message) kids.push(msg(t.signed_rank.message));
+    else {
+      kids.push(K.kv([['Test Statistic S', jf(t.signed_rank.statistic)], ['Prob > |S|', pf(t.signed_rank.prob_two)], ['Prob > S', pf(t.signed_rank.prob_gt)], ['Prob < S', pf(t.signed_rank.prob_lt)]]));
+      kids.push(msg(t.signed_rank.exact ? 'Exact p-values (no ties, fewer than 50 non-zero differences).' : 'Normal approximation with continuity correction (ties or 50 or more non-zero differences).'));
+    }
+    return K.node(`Test Mean=${jf(t.mu0)}`, kids);
+  }
+  function testSdNode(r) {
+    const t = r.test_sd; const c = r.column;
+    const input = numberInput(t.sd0 ?? parOf(c).sd0 ?? 1, (v) => setParam(c, 'sd0', v), { min: 0 });
+    const kids = [kvRows([['Hypothesized Value', input]])];
+    if (t.message) return K.node('Test Standard Deviation', [...kids, msg(t.message)]);
+    kids.push(K.kv([['Actual Estimate', jf(t.estimate)], ['df', String(t.df)], ['Test Statistic ChiSquare', jf(t.chisq)], ['Min PValue', pf(t.prob_min)], ['Prob > ChiSq', pf(t.prob_gt)], ['Prob < ChiSq', pf(t.prob_lt)]]));
+    return K.node(`Test Standard Deviation=${jf(t.sd0)}`, kids);
+  }
+  function levelInput(r) {
+    const c = r.column;
+    return h('div', { class: 'dist-inline' }, 'Confidence level', numberInput(r.ci?.level ?? parOf(c).level ?? 0.95, (v) => { if (v === undefined || (v > 0 && v < 1)) setParam(c, 'level', v); else ctx?.status('Confidence level must be between 0 and 1'); }, { min: 0.01, max: 0.999 }));
+  }
+  function ciNode(r) {
+    const c = r.ci; const alpha = (x) => x.toFixed(3);
+    const tbl = K.table({ columns: [{ key: 'p', label: 'Parameter', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: jf }, { key: 'lo', label: 'Lower CI', align: 'num', fmt: jf }, { key: 'hi', label: 'Upper CI', align: 'num', fmt: jf }, { key: 'a', label: '1-Alpha', align: 'num', fmt: alpha }],
+      rows: [{ p: 'Mean', est: c.mean.estimate, lo: c.mean.lower, hi: c.mean.upper, a: c.level }, { p: 'Std Dev', est: c.std_dev.estimate, lo: c.std_dev.lower, hi: c.std_dev.upper, a: c.level }] });
+    return K.node('Confidence Intervals', [levelInput(r), tbl, msg('Two-sided intervals: Student t for the mean, chi-square for the standard deviation.')]);
+  }
+  function frequenciesTable(r) {
+    const hasCi = !!r.ci?.rows; const ciBy = hasCi ? new Map(r.ci.rows.map((x) => [x.level, x])) : null;
+    const rows = [...r.frequencies.map((f) => ({ level: f.level, count: f.count, prob: f.prob, lo: ciBy?.get(f.level)?.lower, hi: ciBy?.get(f.level)?.upper })), { level: 'Total', count: r.n, prob: 1 }];
+    const columns = [{ key: 'level', label: 'Level', align: 'text' }, { key: 'count', label: 'Count', align: 'num', fmt: (v) => String(v) }, { key: 'prob', label: 'Prob', align: 'num', fmt: (v) => v.toFixed(5) }];
+    if (hasCi) columns.push({ key: 'lo', label: 'Lower CI', align: 'num', fmt: (v) => (v == null ? '' : v.toFixed(5)) }, { key: 'hi', label: 'Upper CI', align: 'num', fmt: (v) => (v == null ? '' : v.toFixed(5)) });
+    const tbl = K.table({ columns, rows });
+    tbl.classList.add('dist-freq');
+    const trs = [...tbl.querySelectorAll('tbody tr')].slice(0, r.frequencies.length);
+    if (r._binRows) { // click a Frequencies row to select its rows
+      trs.forEach((tr, k) => tr.addEventListener('click', (ev) => K.select.toggle(r._binRows[k] || [], ev.shiftKey)));
+      const paint = () => { const sel = K.select.get(); trs.forEach((tr, k) => tr.classList.toggle('sl-sel', sel.size > 0 && (r._binRows[k] || []).some((row) => sel.has(row)))); };
+      state.plots.push(paint); paint();
+    }
+    return h('div', null, hasCi ? levelInput(r) : null, h('div', { class: 'dist-scroll' }, tbl),
+      hasCi ? h('div', { class: 'sl-muted dist-note', text: `Score confidence intervals at ${Math.round(r.ci.level * 1000) / 10}%.` }) : null,
+      h('div', { class: 'dist-center' }, `N Missing  ${r.n_missing || 0}`),
+      h('div', { class: 'dist-center' }, `${r.n_levels} Levels`));
+  }
+  function testProbsNode(r) {
+    const t = r.test_probs; const c = r.column;
+    if (t.message) return K.node('Test Probabilities', msg(t.message));
+    const inputs = t.levels.map((lv, i) => numberInput(+t.hypothesized[i].toFixed(6), () => apply(), { min: 0, max: 1 }));
+    inputs.forEach((i) => i.classList.add('dist-hyp'));
+    const apply = () => setParam(c, 'probs', Object.fromEntries(t.levels.map((lv, i) => [lv, Number(inputs[i].value)]).filter((a) => Number.isFinite(a[1]) && a[1] >= 0)));
+    const prob = h('table', { class: 'sl-table' }, h('thead', null, h('tr', null, h('th', { text: 'Level' }), h('th', { class: 'num', text: 'Estim Prob' }), h('th', { class: 'num', text: 'Hypoth Prob' }))),
+      h('tbody', null, ...t.levels.map((lv, i) => h('tr', null, h('td', { text: lv }), h('td', { class: 'num', text: t.estimated[i].toFixed(5) }), h('td', { class: 'num' }, inputs[i])))));
+    const reset = h('button', { class: 'sl-btn small', type: 'button', text: 'Equal probabilities' }); reset.addEventListener('click', () => setParam(c, 'probs', undefined));
+    const tests = K.table({ columns: [{ key: 'test', label: 'Test', align: 'text' }, { key: 'chisq', label: 'ChiSquare', align: 'num', fmt: jf }, { key: 'df', label: 'DF', align: 'num', fmt: (v) => String(v) }, { key: 'prob', label: 'Prob>ChiSq', align: 'p' }], rows: t.tests });
+    return K.node('Test Probabilities', [prob, h('div', { class: 'dist-inline' }, reset), tests, msg('Hypothesized probabilities are rescaled to sum to 1. Edit a value and press Enter to run the test.')]);
+  }
+
+  // ---------------------------------------------------------------- nominal plots
+  const MOSAIC_COLORS = ['#9fc0dc', '#9fdcf6', '#c9cdd4', '#f3d29a', '#e8b49a', '#8fd3be'];
+  /** Default layout: levels down the left side, bars growing rightward. Horizontal Layout: levels along the bottom. */
+  function catPlot(r, sc, E) {
+    const fr = r.frequencies; const vertical = !E.horizontal; const labels = E.cnt || E.pct;
+    const maxC = Math.max(...fr.map((f) => f.count)) * (labels ? 1.3 : 1.08);
+    const tip = (f) => `${f.level}: ${f.count} (${(100 * f.prob).toFixed(1)}%)`;
+    const lab = (f) => (E.cnt && E.pct ? `${f.count}, ${(100 * f.prob).toFixed(1)}%` : E.cnt ? String(f.count) : `${(100 * f.prob).toFixed(1)}%`);
+    let svg, draw;
+    if (vertical) {
+      const maxLen = Math.max(...fr.map((f) => f.level.length));
+      const L = Math.min(120, 14 + maxLen * 6.2), W = 150, R = 8, T = 6;
+      const rowH = Math.max(14, Math.min(34, 220 / fr.length)); const H = rowH * fr.length;
+      svg = S.create(L + W + R, T + H + 6, 'dist-plot');
+      const sx = S.linear([0, maxC], [L, L + W]);
+      draw = () => {
+        svg.replaceChildren();
+        svg.append(S.el('rect', { x: L, y: T, width: W + 2, height: H, class: 'dist-panel' }));
+        const sel = barSelCounts(r, fr.length);
+        fr.forEach((f, i) => {
+          const bar = S.el('rect', { x: L, y: T + i * rowH, width: sx(f.count) - L, height: rowH, class: 'sl-bar', 'data-bin': i });
+          const t = S.el('title'); t.textContent = tip(f); bar.append(t); svg.append(bar);
+          if (sel[i]) svg.append(S.el('rect', { x: L, y: T + i * rowH, width: sx(sel[i]) - L, height: rowH, class: 'sl-bar sl-sel', 'data-bin': i }));
+          if (labels) S.text(svg, sx(f.count) + 3, T + i * rowH + rowH / 2 + 3.5, lab(f), { class: 'dist-lbl' });
+          S.text(svg, L - 6, T + i * rowH + rowH / 2 + 3.5, trunc(f.level, 18), { 'text-anchor': 'end', class: 'dist-lbl' });
+        });
+      };
+    } else {
+      const colW = Math.max(26, Math.min(60, 330 / fr.length));
+      const L = 14, W = colW * fr.length, T = 8, H = 150, R = 14;
+      svg = S.create(L + W + R, T + H + 28, 'dist-plot');
+      const sy = S.linear([0, maxC], [T + H, T]);
+      draw = () => {
+        svg.replaceChildren();
+        svg.append(S.el('rect', { x: L, y: T, width: W, height: H, class: 'dist-panel' }));
+        const sel = barSelCounts(r, fr.length);
+        fr.forEach((f, i) => {
+          const bar = S.el('rect', { x: L + i * colW, y: sy(f.count), width: colW, height: T + H - sy(f.count), class: 'sl-bar', 'data-bin': i });
+          const t = S.el('title'); t.textContent = tip(f); bar.append(t); svg.append(bar);
+          if (sel[i]) svg.append(S.el('rect', { x: L + i * colW, y: sy(sel[i]), width: colW, height: T + H - sy(sel[i]), class: 'sl-bar sl-sel', 'data-bin': i }));
+          if (labels) S.text(svg, L + i * colW + colW / 2, sy(f.count) - 3, lab(f), { 'text-anchor': 'middle', class: 'dist-lbl' });
+          S.text(svg, L + i * colW + colW / 2, T + H + 14, trunc(f.level, Math.max(3, Math.floor(colW / 6))), { 'text-anchor': 'middle', class: 'dist-lbl' });
+        });
+      };
+    }
+    wireClicks(svg, r);
+    state.plots.push(draw); draw();
+    return svg;
+  }
+  /** Mosaic Plot for one variable: a single bar split into level segments proportional to their probabilities. */
+  function mosaicPlot(r) {
+    const fr = r.frequencies; const L = 36, W = 44, T = 8, H = 220, R = 70;
+    const svg = S.create(L + W + R, T + H + 8, 'dist-plot'); const sy = S.linear([0, 1], [T + H, T]);
+    function draw() {
+      svg.replaceChildren(); svg.append(S.el('rect', { x: L, y: T, width: W, height: H, class: 'dist-panel' }));
+      const sel = barSelCounts(r, fr.length); let cum = 0;
+      fr.forEach((f, i) => {
+        const y0 = sy(cum), y1 = sy(cum + f.prob); cum += f.prob;
+        const seg = S.el('rect', { x: L, y: y1, width: W, height: y0 - y1, class: 'sl-bar', 'data-bin': i }); seg.style.fill = MOSAIC_COLORS[i % MOSAIC_COLORS.length];
+        const t = S.el('title'); t.textContent = `${f.level}: ${f.count} (${(100 * f.prob).toFixed(1)}%)`; seg.append(t); svg.append(seg);
+        if (sel[i]) svg.append(S.el('rect', { x: L, y: y1, width: W * (sel[i] / f.count), height: y0 - y1, class: 'sl-bar sl-sel', 'data-bin': i }));
+        S.text(svg, L + W + 6, (y0 + y1) / 2 + 3.5, trunc(f.level, 10), { class: 'dist-lbl' });
+      });
+      S.axisY(svg, sy, L, { ticks: [0, 0.25, 0.5, 0.75, 1], format: (t) => t.toFixed(2) });
+    }
+    wireClicks(svg, r);
+    state.plots.push(draw); draw();
+    return svg;
+  }
+
+  // ---------------------------------------------------------------- one report per column
+  function columnNode(r, sc) {
+    const E = eff(r, sc);
+    if (r.kind === 'nominal') {
+      if (!r.frequencies.length) return K.node(r.column, msg('No non-missing values.'));
+      const plot = catPlot(r, sc, E);
+      const mosaic = E.mosaic ? K.node('Mosaic Plot', mosaicPlot(r)) : null;
+      const freq = E.freq ? K.node('Frequencies', frequenciesTable(r)) : null;
+      // default layout: the mosaic sits beside the bars, Frequencies below; horizontal layout: all in one row
+      const parts = E.horizontal ? [h('div', { class: 'dist-row' }, plot, mosaic, freq)] : [mosaic ? h('div', { class: 'dist-row' }, plot, mosaic) : plot, freq];
+      if (r.test_probs) parts.push(testProbsNode(r));
+      if (r.ci && !E.freq) parts.push(K.node('Confidence Intervals', [levelInput(r), K.table({ columns: [{ key: 'level', label: 'Level', align: 'text' }, { key: 'lower', label: 'Lower CI', align: 'num', fmt: (v) => v.toFixed(5) }, { key: 'upper', label: 'Upper CI', align: 'num', fmt: (v) => v.toFixed(5) }], rows: r.ci.rows })]));
+      const node = K.node(r.column, parts); attachMenu(node, () => nominalMenu(r, sc)); return node;
+    }
+    const plot = histPlot(r, sc, E);
+    const fits = ['normal', 'lognormal', 'exponential'].filter((k) => r[`fit_${k}`]);
+    const tables = [];
+    if (E.quantiles) tables.push(K.node('Quantiles', quantilesTable(r)));
+    if (E.summary) tables.push(K.node('Summary Statistics', summaryTable(r)));
+    const stemNode = E.stem && r.stem?.length ? K.node('Stem and Leaf', K.stem.render(r.stem, { n: r.summary?.n })) : null;
+    const parts = E.horizontal ? [h('div', { class: 'dist-row' }, plot, stemNode, ...tables)] : [plot, stemNode, ...tables];
+    for (const k of fits) parts.push(fittedNode(r, k));
+    if (!r.fit_normal) parts.push(K.node('Goodness-of-Fit Test', goodnessOfFit(r)));
+    if (r.test_mean) parts.push(testMeanNode(r));
+    if (r.test_sd) parts.push(testSdNode(r));
+    if (r.ci) parts.push(ciNode(r));
+    if (E.nqp && r.normal_quantile.x.length) parts.push(K.node('Normal Quantile Plot', normalQuantilePlot(r)));
+    if (r.cdf) parts.push(K.node('CDF Plot', cdfPlot(r)));
+    const node = K.node(r.column, parts); attachMenu(node, () => continuousMenu(r, sc)); return node;
+  }
+
+  // ---------------------------------------------------------------- controls
+  function currentBins(sc) {
+    if (sc.bins) return sc.bins;
+    const c = (sc.reports || []).find((r) => r.kind === 'continuous');
+    return c ? c.histogram.counts.length : null;
+  }
+  function controls(sc) {
+    const cb = (label, key, checked) => {
+      const input = h('input', { type: 'checkbox' }); input.checked = !!checked;
+      input.addEventListener('change', () => change({ [key]: input.checked }));
+      return h('label', null, input, label);
+    };
+    const launchBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Y, Columns: ' + sc.columns.join(', ') });
+    launchBtn.addEventListener('click', () => { state.launchOpen = !state.launchOpen; render(last, false); });
+    const hasCont = (sc.reports || []).some((r) => r.kind === 'continuous');
+    const nb = currentBins(sc);
+    const step = (d) => { const b = Math.max(2, Math.min(200, (nb || 10) + d)); change({ bins: b }); };
+    const minus = h('button', { class: 'sl-btn', type: 'button', text: '−', title: 'Fewer bins' });
+    const plus = h('button', { class: 'sl-btn', type: 'button', text: '+', title: 'More bins' });
+    minus.addEventListener('click', () => step(-1)); plus.addEventListener('click', () => step(1));
+    const auto = h('button', { class: 'sl-btn auto', type: 'button', text: 'Auto', title: 'Let R choose the bins' });
+    auto.addEventListener('click', () => change({ bins: null }));
+    if (!hasCont) for (const b of [minus, plus, auto]) b.disabled = true;
+    const stepper = h('span', { class: 'stepper', title: 'Approximate number of histogram bars (R pretty breaks)' }, 'Bins', minus, h('span', { class: 'val', text: nb == null ? '' : String(nb) }), plus, sc.bins ? auto : null);
+    const noSel = (sc.reports || []).some((r) => !r.values);
+    const ask = K.chat.button(() => `${noteFor(last)} Anything unusual in this distribution?`, () => specNow(last), () => firstNumbers(last));
+    return h('div', { class: 'dist-controls' }, launchBtn, cb('log10', 'log', sc.log), stepper, cb('Stack', 'stack', sc.stack), cb('Normal Quantile Plot', 'normal_quantile', sc.normal_quantile), selToolbar, ask, K.display.fullscreenButton(),
+      noSel ? h('span', { class: 'sl-muted', text: 'Selection is off above 5000 rows.' }) : null);
+  }
+
+  function launchPanel(sc) {
+    return K.launch({
+      columns: sc.dataset_columns || [], roles: [{ key: 'y', label: 'Y, Columns', multiple: true }], values: { y: sc.columns },
+      onOk: (v) => { if (!v.y.length) return; state.launchOpen = false; change({ columns: v.y.slice(0, 6) }); },
+      onCancel: () => { state.launchOpen = false; render(last, false); },
+    });
+  }
+
+  /** The panel's state is rebuilt from the spec's filter so the saved spec stays small (no duplicate filter_state). */
+  function filterStateFrom(f) {
+    return K.filter.fromToolArg(f); // column items and row subsets (K.rows) alike
+  }
+  function filterPanel(sc) {
+    state.filter = filterStateFrom(sc._spec?.filter);
+    const panel = K.filter.panel({
+      columns: sc._filter_columns || [], state: state.filter,
+      onChange: (st) => { state.filter = st; K.select.clear(); change({ filter: K.filter.toToolArg(st) ?? null }); },
+    });
+    // The linked data table: rows select with the plots; Keep/Exclude selected becomes a row subset in the filter.
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => change({}), spec: () => fitSpec(specNow(last)), onSubset: (item) => { state.filter.items.push(item); K.select.clear(); change({ filter: K.filter.toToolArg(state.filter) ?? null }); } });
+    return h('div', { class: 'dist-side' }, panel, h('div', { class: 'sl-muted dist-rows', text: `${sc._nrow ?? sc.nrow} of ${sc._nrow_total ?? sc.nrow} rows` }), rowsPanel);
+  }
+
+  // ---------------------------------------------------------------- render and interaction
+  function render(sc, changed = false) {
+    closeMenu();
+    last = sc; root.replaceChildren(); root.classList.remove('dist-busy'); state.plots = [];
+    if (!sc || sc.error) { root.append(h('div', { class: 'dist-err', text: 'Error: ' + (sc?.error || 'no data') })); return; }
+    normalize(sc);
+    const cols = h('div', { class: 'dist-cols' + (sc.stack ? ' stack' : '') }, ...sc.reports.map((r) => columnNode(r, sc)));
+    root.append(controls(sc), ...(state.launchOpen ? [launchPanel(sc)] : []),
+      h('div', { class: 'dist-main' }, filterPanel(sc), h('div', { class: 'dist-report' }, K.node('Distributions', cols))));
+    if (state.offSel) state.offSel();
+    state.offSel = K.select.on(() => { state.plots.forEach((f) => f()); schedulePush(false); });
+    if (ctx) {
+      pushNow(changed);
+      ctx.status(`Distribution of ${sc.columns.join(', ')} · ${sc._nrow ?? sc.nrow} of ${sc._nrow_total ?? sc.nrow} rows · server call #${sc._call}`);
+    }
+  }
+
+  function showError(msg2) {
+    root.classList.remove('dist-busy');
+    root.querySelector('.dist-err')?.remove();
+    root.prepend(h('div', { class: 'dist-err', text: msg2 }));
+    ctx?.status(msg2);
+  }
+
+  async function change(patch) {
+    if (!last) return;
+    const spec = { ...(last._spec || { dataset: last.dataset, columns: last.columns }), ...patch };
+    const args = { dataset: spec.dataset, columns: spec.columns, log: !!spec.log, stack: !!spec.stack, normal_quantile: !!spec.normal_quantile };
+    if (spec.bins) args.bins = spec.bins;
+    if (Array.isArray(spec.filter) && spec.filter.length) args.filter = spec.filter;
+    const axes = patch.axes === null ? undefined : curAxes(spec.columns);
+    if (axes) args.axes = axes;
+    const options = cleanOptions(spec.options, spec.columns); if (options) args.options = options;
+    const params = cleanParams(spec.params, spec.columns); if (params) args.params = params;
+    if (last._filename) args.filename = last._filename;
+    const mine = ++state.seq; root.classList.add('dist-busy');
+    try {
+      const res = await (state.caller || ctx.call)(args);
+      if (mine !== state.seq) return;
+      const sc = res?.structuredContent;
+      if (res?.isError || !sc || sc.error) { showError('Error: ' + (sc?.error || res?.content?.[0]?.text || 'call failed')); return; }
+      render(sc, true);
+    } catch (e) { if (e?.standalone) { root.classList.remove('dist-busy'); return; } showError('Call failed: ' + (e?.message || e)); }
+  }
+
+  window.__tileDebug = { render: (sc, changed) => render(sc, changed), setCaller: (fn) => { state.caller = fn; }, setCtx: (c) => { ctx = c; K.chat.init(c); }, noteFor: () => noteFor(last), state, select: K.select };
+  ctx = await K.connect({
+    toolName: 'distribution',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat.init(ctx);
+  if (last && last.reports) render(last, false); // a result can arrive during connect; rebuild so the Ask Claude and Fullscreen buttons see the live host
+</script>
+</body>
+</html>

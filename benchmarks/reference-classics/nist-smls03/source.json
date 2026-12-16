@@ -1,0 +1,104 @@
+{
+  "id": "nist-smls03",
+  "section": "reference-classics",
+  "title": "NIST StRD SmLs03: one-way ANOVA, 9 treatments x 2001 replicates (lower difficulty, generated data)",
+  "citation": {
+    "authors": "NIST Information Technology Laboratory, Statistical Reference Datasets (StRD)",
+    "title": "StRD dataset SmLs03",
+    "journal_or_publisher": "National Institute of Standards and Technology",
+    "year": null,
+    "doi": null,
+    "pmid": null,
+    "data_reference_in_file": "Simon, Stephen D. and Lesage, James P. (1989). \"Assessing the Accuracy of ANOVA Calculations in Statistical Software\". Computational Statistics & Data Analysis, 8, pp. 325-332.",
+    "verified_from": "https://www.itl.nist.gov/div898/strd/ (the .dat file, read 2026-11-12)",
+    "unverified_fields": [
+      "year of certification (not stated in the file)"
+    ]
+  },
+  "license": {
+    "status": "NIST public information (StRD reference datasets, NIST Information Technology Laboratory)",
+    "where_stated": "https://www.nist.gov/oism/copyrights: \"information presented on NIST sites are considered public information and may be distributed or copied\" (applies except material marked as copyrighted; the StRD files carry no copyright mark)",
+    "redistribution": true
+  },
+  "data": {
+    "url": "https://www.itl.nist.gov/div898/strd/anova/SmLs03.dat",
+    "retrieved": "2026-11-12",
+    "raw_file": "SmLs03.dat",
+    "sha256": "e18404d0628b78670580b230a3a3b6cd997d959d00f92a2883a4da942b19377a",
+    "bytes": 469635,
+    "committed": true
+  },
+  "analysis": {
+    "method": "One-way analysis of variance (Y by X, Oneway)",
+    "tool": "fit_y_by_x",
+    "description": "One-way ANOVA of the response on the treatment column treated as nominal.",
+    "curation_decisions": [
+      "The data block of the .dat file is copied digit for digit (curate.mjs, ../lib/nist.mjs); no row is dropped.",
+      "The certified values are read from the same file."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "f7473ebacb775a7ece5f9b64b96dd92cca23627262bb5a07bff4a11278a0ac55"
+  },
+  "published_values": [
+    {
+      "key": "ss_between",
+      "label": "Between-groups sum of squares",
+      "printed": "1.60080000000000E+02",
+      "value": 160.08,
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "quote": "Between Treatment 8 1.60080000000000E+02 2.00100000000000E+01 2.00100000000000E+03"
+    },
+    {
+      "key": "ms_between",
+      "label": "Between-groups mean square",
+      "printed": "2.00100000000000E+01",
+      "value": 20.01,
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "quote": "Between Treatment 8 1.60080000000000E+02 2.00100000000000E+01 2.00100000000000E+03"
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "2.00100000000000E+03",
+      "value": 2001,
+      "location": "SmLs03.dat, Certified Values, line 41",
+      "quote": "Between Treatment 8 1.60080000000000E+02 2.00100000000000E+01 2.00100000000000E+03"
+    },
+    {
+      "key": "ss_within",
+      "label": "Within-groups sum of squares",
+      "printed": "1.80000000000000E+02",
+      "value": 180,
+      "location": "SmLs03.dat, Certified Values, line 42",
+      "quote": "Within Treatment 18000 1.80000000000000E+02 1.00000000000000E-02"
+    },
+    {
+      "key": "ms_within",
+      "label": "Within-groups mean square",
+      "printed": "1.00000000000000E-02",
+      "value": 0.01,
+      "location": "SmLs03.dat, Certified Values, line 42",
+      "quote": "Within Treatment 18000 1.80000000000000E+02 1.00000000000000E-02"
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "4.70712773465067E-01",
+      "value": 0.470712773465067,
+      "location": "SmLs03.dat, line 44",
+      "quote": "Certified R-Squared 4.70712773465067E-01"
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "1.00000000000000E-01",
+      "value": 0.1,
+      "location": "SmLs03.dat, line 47",
+      "quote": "Certified Residual Standard Deviation 1.00000000000000E-01"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 4 of 7 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 13.3 (ms_between, f_ratio). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision."
+}

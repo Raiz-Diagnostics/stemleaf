@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Linearity</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.ln .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.ln .sl-axis line) { stroke: #444; }
+:where(.ln .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.ln .sl-axis-label) { font-size: 12px; }
+:where(.ln .ln-frame) { fill: none; stroke: #b9b9b9; }
+:where(.ln .ln-zero) { stroke: #777; stroke-width: 1; }
+:where(.ln .ln-line) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.ln .ln-best) { fill: none; stroke: #2f6189; stroke-width: 2; stroke-dasharray: 7 4; }
+:where(.ln .ln-other) { fill: none; stroke: #8a8a8a; stroke-width: 1.2; stroke-dasharray: 3 3; }
+:where(.ln .ln-ident) { fill: none; stroke: #999; stroke-width: 1; stroke-dasharray: 2 3; }
+:where(.ln .ln-allow) { fill: rgba(60, 140, 60, .14); stroke: none; }
+:where(.ln .ln-allow-edge) { fill: none; stroke: #2f7d2f; stroke-width: 1.2; stroke-dasharray: 6 3; }
+:where(.ln .ln-dev) { fill: none; stroke: #2f6189; stroke-width: 1.4; }
+:where(.ln .ln-mean) { fill: #fff; stroke: #222; stroke-width: 1.4; }
+:where(.ln .ln-lvl) { fill: #2f6189; stroke: #fff; stroke-width: 1; }
+:where(.ln .ln-lvl.ln-fail) { fill: #d0021b; }
+:where(.ln .ln-ci) { stroke: #444; stroke-width: 1.4; fill: none; }
+.ln-plot { max-width: 100%; height: auto; display: block; }
+.ln-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.ln-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.ln-bar .sl-toolbar { margin: 0; }
+.ln-params input[type=number] { width: 70px; font-size: 12px; }
+.ln-params .ln-deg { display: inline-flex; gap: 0; }
+.ln-params .ln-deg button { padding: 1px 8px; }
+.ln-params .ln-deg button.on { background: #cdebfa; font-weight: 600; }
+.ln-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.ln-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.ln-verdict { margin: 4px 0 8px; padding: 5px 9px; border: 1px solid #2f7d2f; background: #eef7ee; font-size: 12.5px; }
+.ln-verdict.fail { border-color: #b3261e; background: #fdeef0; }
+.ln-verdict b { font-weight: 600; }
+.ln-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.ln-legend .item { display: inline-flex; gap: 6px; align-items: center; }
+.ln-swatch { display: inline-block; width: 22px; height: 0; border-top: 2px solid #d0021b; }
+.ln-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.ln-side { flex: 0 0 220px; max-width: 280px; }
+.ln-report { flex: 1 1 520px; min-width: 0; }
+.ln-cols { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
+.ln-launch { display: none; margin: 4px 0 8px; }
+.ln-launch.open { display: block; }
+.ln-sub { font-weight: 600; margin: 8px 0 2px; font-size: 12px; }
+.sl-table tr.ln-failrow td { color: #8a0013; }
+.sl-table td.ln-ok { color: #1d6b1d; }
+.sl-table td.ln-bad { color: #8a0013; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="sl-report ln">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false;
+  const axStates = new Map(); // one interactive axes state per plot
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const selToolbar = K.select.toolbar();
+  const applySel = () => K.select.apply(root);
+  K.select.on(() => { applySel(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'x', 'y', 'by', 'weighted', 'allowable_pct', 'allowable_abs', 'goal_cv', 'alpha', 'max_degree'];
+  const VIEW_KEYS = ['allfits', 'pct', 'residline'];
+
+  // ---------- helpers ----------
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const pTxt = (p) => (p == null ? 'NA' : p < 0.0001 ? '<.0001' : p.toFixed(4));
+  const view = (k) => !!(spec.view && spec.view[k]);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function setView(k, v) { spec = { ...spec, view: { ...(spec.view || {}), [k]: v } }; draw(true, true); }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset, x: spec.x, y: spec.y };
+    for (const k of ['by', 'allowable_pct', 'allowable_abs', 'goal_cv', 'alpha', 'max_degree']) if (spec[k] != null) s[k] = spec[k];
+    if (spec.weighted) s.weighted = true;
+    const v = {}; for (const k of VIEW_KEYS) if (view(k)) v[k] = true; if (Object.keys(v).length) s.view = v;
+    const a = {}; for (const [k, st] of axStates) { const t = st.toSpec(); if (t) { for (const q of ['x', 'y']) if (t[q]) t[q] = t[q].map((n) => +n.toPrecision(7)); a[k] = t; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const firstGood = (sc) => (sc.reports || []).find((r) => !r.message);
+  function numbersFor(sc) {
+    const r = firstGood(sc); const n = { n: r.n, best_degree: r.best_degree, n_fail: r.verdict.n_fail };
+    if (r.repeatability) n.pooled_cv = r.repeatability.pooled_cv;
+    const worst = r.levels.reduce((m, l) => (Math.abs(l.deviation_pct ?? 0) > Math.abs(m.deviation_pct ?? 0) ? l : m), r.levels[0]);
+    if (worst.deviation_pct != null) n.max_abs_deviation_pct = Math.abs(worst.deviation_pct);
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const r = firstGood(sc); if (!r) return 'Linearity: no report.';
+    const v = r.verdict; const parts = [];
+    parts.push(`Linearity of ${r.y} against ${r.x}${r.level != null ? ` [${sc.by} = ${r.level}]` : ''}, n ${r.n} in ${r.n_levels} levels: best fit degree ${r.best_degree}; ${v.linear ? `every level within ${sg(v.allowable_pct, 3)}% of the line` : `${v.n_fail} level(s) beyond ${sg(v.allowable_pct, 3)}%: ${v.failing.map((q) => sg(q, 4)).join(', ')}`}.`);
+    if (r.range) parts.push(`Linear range ${sg(r.range.from, 4)} to ${sg(r.range.to, 4)}.`);
+    if (r.repeatability) parts.push(`Pooled CV ${sg(r.repeatability.pooled_cv, 3)}%.`);
+    if ((sc.reports || []).length > 1) parts.push(`${sc.reports.length} reports on screen.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} points selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc || !firstGood(sc)) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling linearity on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function numField(label, key, dflt, { min = 0, max, step = 'any', blankOk = false, unit = '' } = {}) {
+    const inp = h('input', { type: 'number', min: String(min), step: String(step), 'aria-label': label });
+    if (max != null) inp.max = String(max);
+    inp.value = spec[key] != null ? String(spec[key]) : (dflt != null ? String(dflt) : '');
+    const apply = () => {
+      const t = inp.value.trim();
+      if (t === '') { if (blankOk) rerun({ [key]: undefined }, { keepView: true }); else inp.value = String(dflt); return; }
+      const v = Number(t); if (!Number.isFinite(v) || v < min || (max != null && v > max)) { inp.value = spec[key] != null ? String(spec[key]) : String(dflt ?? ''); return; }
+      if (v !== (spec[key] ?? dflt)) rerun({ [key]: v }, { keepView: true });
+    };
+    inp.addEventListener('change', apply);
+    inp.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') apply(); });
+    return h('label', null, label, ' ', inp, unit ? ` ${unit}` : '');
+  }
+  function paramBar() {
+    const deg = spec.max_degree ?? 3;
+    const degBox = h('span', { class: 'ln-deg' }, ...[1, 2, 3].map((d) => { const b = h('button', { class: 'sl-btn' + (deg === d ? ' on' : ''), type: 'button', text: String(d), title: `Fit polynomials up to order ${d}` }); b.addEventListener('click', () => { if (deg !== d) rerun({ max_degree: d }, { keepView: true }); }); return b; }));
+    return h('div', { class: 'ln-bar ln-params' }, numField('Allowable nonlinearity', 'allowable_pct', 5, { max: 100, unit: '%' }), numField('Floor', 'allowable_abs', 0), numField('Goal CV', 'goal_cv', null, { min: 0.0001, blankOk: true, unit: '%' }),
+      h('span', null, 'Highest order ', degBox), chk('1/x² weights', spec.weighted, (v) => rerun({ weighted: v || undefined }, { keepView: true })), numField('Alpha', 'alpha', 0.05, { min: 0.0001, max: 0.5, step: 0.01 }));
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', null, 'X, Assigned: ', h('b', null, spec.x || ''), ' Y, Measured: ', h('b', null, spec.y || ''), spec.by ? [' By: ', h('b', null, spec.by)] : null);
+    const line1 = h('div', { class: 'ln-bar' }, roles, selBtn);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'ln-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this assay linear over the range tested, and what would you report as its linear range?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2, paramBar()];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'ln-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'x', label: 'X, Assigned value' }, { key: 'y', label: 'Y, Measured' }, { key: 'by', label: 'By' }], values: { x: spec.x ? [spec.x] : [], y: spec.y ? [spec.y] : [], by: spec.by ? [spec.by] : [] },
+      onOk: (v) => {
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        if (!v.x[0] || !v.y[0] || !cont.has(v.x[0]) || !cont.has(v.y[0]) || v.x[0] === v.y[0]) { notice = 'Choose two different continuous columns: X, Assigned value and Y, Measured.'; draw(false, false); return; }
+        launchOpen = false; rerun({ x: v.x[0], y: v.y[0], by: v.by[0] || undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 520, PH = 320; const M = { l: 62, r: 16, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key) => { if (!axStates.has(key)) axStates.set(key, K.axes.state(spec.axes && spec.axes[key])); return axStates.get(key); };
+  const finite = (a) => a.filter((v) => Number.isFinite(v));
+  function makeScale(ax, axis, values, range) {
+    const all = finite(values); const auto = S.pad([Math.min(...all), Math.max(...all)]);
+    const dom = ax.get(axis, auto);
+    const f = S.linear(dom, range); f.tickList = () => K.axes.ticks(ax, axis, dom); return f;
+  }
+  // cfg: { key, xlab, ylab, xvals, yvals, draw(g, sx, sy), points: [{i, x, y}] }
+  function xyPlot(cfg) {
+    const ax = axFor(cfg.key); const svg = S.create(PW, PH); svg.setAttribute('class', 'sl-svg ln-plot'); svg.removeAttribute('height');
+    const opts = { plot: PRECT(), state: ax, labels: { x: cfg.xlab, y: cfg.ylab }, points: () => [] };
+    const paint = () => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const sx = makeScale(ax, 'x', cfg.xvals, [M.l, PW - M.r]), sy = makeScale(ax, 'y', cfg.yvals, [PH - M.b, M.t]);
+      svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'ln-frame' }));
+      const defs = S.el('defs'); const cp = S.el('clipPath', { id: 'ln-clip-' + cfg.key }); cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+      const g = S.el('g', { 'clip-path': `url(#ln-clip-${cfg.key})` }); svg.append(g);
+      cfg.draw(g, sx, sy);
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: cfg.xlab }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: cfg.ylab });
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.points = () => (cfg.points || []).map((p) => ({ i: p.i, x: sx(p.x), y: sy(p.y) }));
+    };
+    const repaint = () => {
+      paint(); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    paint();
+    if (cfg.points) K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    return svg;
+  }
+  const tipEl = (el, text) => { const t = S.el('title'); t.textContent = text; el.append(t); return el; };
+  function dot(g, cx, cy, i, tip) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    g.append(tipEl(S.el('circle', { cx, cy, r: 2.8, class: 'sl-pt', 'data-i': i }), tip));
+  }
+  const path = (g, xs, ys, sx, sy, cls) => { const d = xs.map((x, k) => `${k ? 'L' : 'M'}${sx(x).toFixed(2)},${sy(ys[k]).toFixed(2)}`).join(''); g.append(S.el('path', { d, class: cls })); };
+  function hline(g, sy, v, x0, x1, cls) { if (Number.isFinite(v)) g.append(S.el('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), class: cls })); }
+  const item = (cls, text, color) => { const sw = h('span', { class: 'ln-swatch' }); if (color) sw.style.borderTopColor = color; if (cls === 'dash') sw.style.borderTopStyle = 'dashed'; return h('span', { class: 'item' }, sw, text); };
+
+  // ---------- plots ----------
+  function fitPlot(key, r) {
+    const P = r.points; const best = r.fits.find((f) => f.best); const line = r.fits[0];
+    const yv = P.y.concat(line.grid_y, best.grid_y, r.levels.map((l) => l.mean));
+    return xyPlot({ key, xlab: r.x, ylab: r.y, xvals: P.x.concat(r.grid), yvals: yv, points: P.x.map((x, k) => ({ i: P.row[k], x, y: P.y[k] })),
+      draw: (g, sx, sy) => {
+        if (view('allfits')) for (const f of r.fits) if (f !== line && f !== best) path(g, r.grid, f.grid_y, sx, sy, 'ln-other');
+        path(g, r.grid, line.grid_y, sx, sy, 'ln-line');
+        if (best !== line) path(g, r.grid, best.grid_y, sx, sy, 'ln-best');
+        r.levels.forEach((l) => { g.append(tipEl(S.el('path', { d: `M${sx(l.x)},${sy(l.mean) - 5}L${sx(l.x) + 5},${sy(l.mean)}L${sx(l.x)},${sy(l.mean) + 5}L${sx(l.x) - 5},${sy(l.mean)}Z`, class: 'ln-mean' }), `${r.x} ${sg(l.x, 6)}: mean ${sg(l.mean, 6)} (n ${l.n})`)); });
+        P.x.forEach((x, k) => dot(g, sx(x), sy(P.y[k]), P.row[k], `Row ${P.row[k] + 1}: ${r.x} ${sg(x, 6)}, ${r.y} ${sg(P.y[k], 6)}`));
+      } });
+  }
+  function fitLegend(r) {
+    const best = r.fits.find((f) => f.best); const out = [item('', `Line (order 1)`, '#d0021b')];
+    if (best.degree > 1) out.push(item('dash', `Best polynomial (order ${best.degree})`, '#2f6189'));
+    if (view('allfits')) for (const f of r.fits) if (f.degree > 1 && !f.best) out.push(item('dash', `Order ${f.degree}`, '#8a8a8a'));
+    out.push(h('span', { class: 'item' }, h('span', { text: '◇' }), 'Level mean'));
+    return h('div', { class: 'ln-legend' }, ...out);
+  }
+  // Difference plot: best polynomial minus the line, with the allowable limits (green band). Levels as dots, red when beyond.
+  function diffPlot(key, r) {
+    const pct = view('pct'); const best = r.fits.find((f) => f.best); const line = r.fits[0];
+    const sc = (v, ln) => (pct ? (ln !== 0 ? (100 * v) / Math.abs(ln) : NaN) : v);
+    const allowG = r.grid.map((_, k) => sc(Math.max((last.allowable_pct / 100) * Math.abs(line.grid_y[k]), last.allowable_abs), line.grid_y[k]));
+    const devG = r.grid.map((_, k) => sc(best.grid_y[k] - line.grid_y[k], line.grid_y[k]));
+    const devL = r.levels.map((l) => (pct ? l.deviation_pct : l.deviation));
+    return xyPlot({ key, xlab: r.x, ylab: pct ? 'Deviation from line (%)' : `Deviation from line (${r.y} units)`, xvals: r.grid, yvals: finite(allowG).concat(finite(allowG.map((v) => -v)), finite(devG), finite(devL), [0]),
+      draw: (g, sx, sy) => {
+        const ok = allowG.every(Number.isFinite);
+        if (ok) { const up = r.grid.map((x, k) => `${k ? 'L' : 'M'}${sx(x).toFixed(2)},${sy(allowG[k]).toFixed(2)}`).join(''); const dn = r.grid.map((x, k) => `L${sx(r.grid[r.grid.length - 1 - k]).toFixed(2)},${sy(-allowG[r.grid.length - 1 - k]).toFixed(2)}`).join(''); g.append(S.el('path', { d: up + dn + 'Z', class: 'ln-allow' }));
+          path(g, r.grid, allowG, sx, sy, 'ln-allow-edge'); path(g, r.grid, allowG.map((v) => -v), sx, sy, 'ln-allow-edge'); }
+        hline(g, sy, 0, M.l, PW - M.r, 'ln-zero');
+        if (devG.every(Number.isFinite)) path(g, r.grid, devG, sx, sy, 'ln-dev');
+        r.levels.forEach((l, k) => { if (!Number.isFinite(devL[k])) return; g.append(tipEl(S.el('circle', { cx: sx(l.x), cy: sy(devL[k]), r: 4.2, class: 'ln-lvl' + (l.pass ? '' : ' ln-fail') }), `${r.x} ${sg(l.x, 6)}: deviation ${sg(l.deviation, 4)} (${l.deviation_pct == null ? 'NA' : sg(l.deviation_pct, 3) + '%'}), allowable ${sg(l.allowable, 4)}${l.pass ? '' : ' EXCEEDED'}`)); });
+      } });
+  }
+  function residPlot(key, r) {
+    const P = r.points; const ys = view('residline') ? P.resid_line : P.resid_best;
+    return xyPlot({ key, xlab: r.x, ylab: view('residline') ? 'Residual from the line' : `Residual from order ${r.best_degree}`, xvals: P.x, yvals: ys.concat([0]), points: P.x.map((x, k) => ({ i: P.row[k], x, y: ys[k] })),
+      draw: (g, sx, sy) => { hline(g, sy, 0, M.l, PW - M.r, 'ln-zero'); P.x.forEach((x, k) => dot(g, sx(x), sy(ys[k]), P.row[k], `Row ${P.row[k] + 1}: ${r.x} ${sg(x, 6)}, residual ${sg(ys[k], 5)}`)); } });
+  }
+  function recPlot(key, r) {
+    const L = r.levels.filter((l) => l.recovery != null);
+    return xyPlot({ key, xlab: r.x, ylab: 'Recovery (%)', xvals: L.map((l) => l.x), yvals: L.flatMap((l) => [l.recovery, l.recovery_lower, l.recovery_upper, 100]).filter((v) => v != null),
+      draw: (g, sx, sy) => {
+        hline(g, sy, 100, M.l, PW - M.r, 'ln-zero');
+        L.forEach((l) => { const x = sx(l.x); if (l.recovery_lower != null) g.append(S.el('path', { d: `M${x},${sy(l.recovery_lower)}L${x},${sy(l.recovery_upper)}M${x - 4},${sy(l.recovery_lower)}L${x + 4},${sy(l.recovery_lower)}M${x - 4},${sy(l.recovery_upper)}L${x + 4},${sy(l.recovery_upper)}`, class: 'ln-ci' }));
+          g.append(tipEl(S.el('circle', { cx: x, cy: sy(l.recovery), r: 3.8, class: 'ln-lvl' }), `${r.x} ${sg(l.x, 6)}: recovery ${sg(l.recovery, 4)}%${l.recovery_lower != null ? ` (${sg(l.recovery_lower, 4)} to ${sg(l.recovery_upper, 4)})` : ''}`)); });
+      } });
+  }
+
+  // ---------- tables ----------
+  const num = (f = (v) => sg(v, 5)) => (v) => (v == null ? '' : f(v));
+  function fitsNode(r) {
+    const rows = r.fits.map((f) => ({ degree: `Order ${f.degree}${f.best ? ' (best)' : ''}`, se: f.se_regression, df: f.df, sse: f.sse, lof: f.lack_of_fit.f_ratio, lofdf: f.lack_of_fit.f_ratio == null ? '' : `${f.lack_of_fit.df}, ${f.lack_of_fit.pe_df}`, p: f.lack_of_fit.prob_f, _bold: f.best }));
+    const t = K.table({ columns: [{ key: 'degree', label: 'Polynomial', align: 'text' }, { key: 'se', label: 'SE of Regression', align: 'num', fmt: num() }, { key: 'df', label: 'DF', align: 'num', fmt: num(fmt.int) }, { key: 'sse', label: r.weighted ? 'Weighted SSE' : 'SSE', align: 'num', fmt: num() },
+      { key: 'lof', label: 'Lack of Fit F', align: 'num', fmt: num() }, { key: 'lofdf', label: 'DF (Lack of Fit, Pure Error)', align: 'text' }, { key: 'p', label: 'Prob > F', align: 'p' }], rows });
+    const co = [];
+    for (const f of r.fits) for (const tm of f.terms) { co.push({ fit: `Order ${f.degree}`, term: tm.term === 'x' ? r.x : tm.term === 'Intercept' ? 'Intercept' : tm.term.replace('x', r.x), est: tm.estimate, se: tm.std_error, t: tm.t_ratio, p: tm.prob_t, nl: tm.nonlinear ? 'nonlinear' : '' }); }
+    const ct = K.table({ columns: [{ key: 'fit', label: 'Fit', align: 'text' }, { key: 'term', label: 'Term', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: num() }, { key: 'se', label: 'Std Error', align: 'num', fmt: num() }, { key: 't', label: 't Ratio', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'p', label: 'Prob > |t|', align: 'p' }, { key: 'nl', label: '', align: 'text' }], rows: co });
+    const sigMsg = r.nonlinear_significant ? `At least one nonlinear coefficient is significant at the ${sg(100 * last.level, 4)}% level.` : 'No nonlinear coefficient is significant.';
+    return K.node('Polynomial Fits', [t, h('div', { class: 'ln-sub', text: 'Coefficients' }), ct, h('div', { class: 'ln-note', text: `Weighted least squares (${r.weighted ? 'weights 1/x²' : 'equal weights'}); the best fit has the smallest standard error of regression (ties go to the lower order). ${sigMsg} Lack of fit compares each fit with the replicate means (pure error); it needs replicates.` })]);
+  }
+  function levelsNode(r) {
+    const goal = last.goal_cv;
+    const rows = r.levels.map((l) => ({ x: l.x, n: l.n, mean: l.mean, sd: l.sd, cv: l.cv, line: l.line, best: l.best, dev: l.deviation, pct: l.deviation_pct, allow: l.allowable, verdict: l.pass ? 'within' : 'exceeds', _l: l }));
+    const t = K.table({ columns: [{ key: 'x', label: r.x, align: 'num', fmt: num() }, { key: 'n', label: 'N', align: 'num', fmt: num(fmt.int) }, { key: 'mean', label: 'Mean', align: 'num', fmt: num() }, { key: 'sd', label: 'Std Dev', align: 'num', fmt: num((v) => sg(v, 4)) },
+      { key: 'cv', label: 'CV %', align: 'num', fmt: num((v) => sg(v, 3)) }, { key: 'line', label: 'Line', align: 'num', fmt: num() }, { key: 'best', label: `Order ${r.best_degree}`, align: 'num', fmt: num() }, { key: 'dev', label: 'Deviation', align: 'num', fmt: num((v) => sg(v, 4)) },
+      { key: 'pct', label: 'Deviation %', align: 'num', fmt: num((v) => sg(v, 3)) }, { key: 'allow', label: 'Allowable', align: 'num', fmt: num((v) => sg(v, 4)) }, { key: 'verdict', label: 'Verdict', align: 'text' }], rows });
+    t.querySelectorAll('tbody tr').forEach((tr, k) => { const l = rows[k]._l; if (!l.pass) tr.classList.add('ln-failrow'); const cells = tr.children; if (goal != null && l.cv_exceeds) cells[4].classList.add('ln-bad'); cells[10].classList.add(l.pass ? 'ln-ok' : 'ln-bad'); });
+    const v = r.verdict; const unit = `${sg(v.allowable_pct, 4)}% of the line${v.allowable_abs > 0 ? ` or ${sg(v.allowable_abs, 4)}, whichever is larger` : ''}`;
+    return K.node('Deviation from Linearity', [t, h('div', { class: 'ln-note', text: `Deviation = best polynomial minus the straight line at the level; percent is relative to the line. A level passes when the absolute deviation is no more than the allowable nonlinearity (${unit}).` })]);
+  }
+  function summaryBlock(r) {
+    const v = r.verdict; const rg = r.range;
+    const unit = `${sg(v.allowable_pct, 4)}%${v.allowable_abs > 0 ? ` (floor ${sg(v.allowable_abs, 4)})` : ''}`;
+    const rangeTxt = !rg ? 'No block of four or more levels meets the allowable nonlinearity.' : `Linear from ${sg(rg.from, 5)} to ${sg(rg.to, 5)} within ${unit} (${rg.n_levels} of ${r.n_levels} levels${rg.all ? ', the whole range tested' : ', polynomial method refit on those levels'}).`;
+    const head = v.linear ? `Within the allowable nonlinearity of ${unit} at every level.` : `Beyond the allowable nonlinearity of ${unit} at ${v.n_fail} of ${r.n_levels} levels (${r.x} ${v.failing.map((q) => sg(q, 5)).join(', ')}).`;
+    const box = h('div', { class: 'ln-verdict' + (v.linear ? '' : ' fail') }, h('b', { text: v.linear ? 'Linear. ' : 'Not linear. ' }), head, ' ', rangeTxt);
+    return [box, ...(r.notes || []).map((n) => h('div', { class: 'ln-note', text: `Note: ${n}.` }))];
+  }
+  function repeatNode(r) {
+    const rp = r.repeatability;
+    if (!rp) return K.node('Repeatability', h('div', { class: 'ln-note', text: 'No level has replicates, so repeatability cannot be estimated.' }));
+    const rows = [['Pooled SD', sg(rp.pooled_sd, 5)], ['DF (replicates)', fmt.int(rp.df)], ['Pooled CV %', rp.pooled_cv == null ? '' : sg(rp.pooled_cv, 4)]];
+    if (rp.goal_cv != null) rows.push(['Goal CV %', sg(rp.goal_cv, 4)], ['Against the goal', rp.exceeds_goal == null ? '' : rp.exceeds_goal ? 'above' : 'within']);
+    return K.node('Repeatability', [K.kv(rows), h('div', { class: 'ln-note', text: 'Pooled SD = sqrt(sum of (n-1) x variance / sum of (n-1)) over the levels with replicates; pooled CV = sqrt(sum of (n-1) x CV² / sum of (n-1)) over levels with a nonzero mean.' })]);
+  }
+  function recoveryNode(r) {
+    const rows = r.levels.map((l) => ({ x: l.x, mean: l.mean, rec: l.recovery, lo: l.recovery_lower, hi: l.recovery_upper, inc: l.recovery_includes_100 == null ? '' : l.recovery_includes_100 ? 'yes' : 'no' }));
+    const t = K.table({ columns: [{ key: 'x', label: `Assigned (${r.x})`, align: 'num', fmt: num() }, { key: 'mean', label: 'Mean measured', align: 'num', fmt: num() }, { key: 'rec', label: 'Recovery %', align: 'num', fmt: num((v) => sg(v, 5)) },
+      { key: 'lo', label: `Lower ${sg(100 * last.level, 4)}%`, align: 'num', fmt: num((v) => sg(v, 5)) }, { key: 'hi', label: `Upper ${sg(100 * last.level, 4)}%`, align: 'num', fmt: num((v) => sg(v, 5)) }, { key: 'inc', label: 'Interval includes 100', align: 'text' }], rows });
+    return K.node('Recovery', [interactiveRec(r), t, h('div', { class: 'ln-note', text: 'Recovery = 100 x mean measured / assigned value, with a t interval from the replicates at the level (needs 2 or more). It is meaningful when the assigned values are in the units of the measurement; it is not defined at an assigned value of 0.' })]);
+  }
+  const interactiveRec = (r) => recPlot(`${r._idx}-rec`, r);
+
+  // ---------- one report ----------
+  function reportNode(sc, r, idx) {
+    const title = `Linearity: ${r.y} against ${r.x}${r.level != null ? ` (${sc.by} = ${r.level})` : ''}`;
+    if (r.message) return K.node(title, h('div', { class: 'ln-note', text: `${r.message}. ${r.n_rows} rows in this group.` }));
+    r._idx = idx; const k = (s) => `${idx}-${s}`;
+    const fitBar = h('div', { class: 'ln-bar' }, chk('Show all polynomial orders', view('allfits'), (v) => setView('allfits', v)));
+    const devBar = h('div', { class: 'ln-bar' }, chk('Percent of the line', view('pct'), (v) => setView('pct', v)));
+    const resBar = h('div', { class: 'ln-bar' }, chk('Residuals from the line instead of the best fit', view('residline'), (v) => setView('residline', v)));
+    const kids = [
+      ...summaryBlock(r),
+      K.node(`Measured by Assigned`, [fitBar, fitPlot(k('fit'), r), fitLegend(r)]),
+      K.node('Difference Plot: Deviation from Linearity', [devBar, diffPlot(k('dev'), r), h('div', { class: 'ln-note', text: 'Blue curve: best polynomial minus the line. Green band: the allowable nonlinearity. Dots are the levels, red where the deviation is beyond the limit.' })]),
+      levelsNode(r), fitsNode(r), repeatNode(r),
+      K.node('Residuals', [resBar, residPlot(k('res'), r)]),
+      recoveryNode(r),
+    ];
+    return K.node(title, kids);
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'ln-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    const reports = sc.reports.map((r, i) => reportNode(sc, r, i));
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'ln-notice', text: notice })] : []),
+      h('div', { class: 'ln-layout' }, sidePanel(), h('div', { class: 'ln-report' }, reports)));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Linearity · ${sc.reports.length} report${sc.reports.length === 1 ? '' : 's'}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'ln-notice', text: sc.error })); ctx?.status('Linearity: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'linearity',
+    onInput: () => ctx?.status('Running linearity…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

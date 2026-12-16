@@ -1,0 +1,330 @@
+{
+  "id": "meso-biomarker-roc",
+  "section": "published",
+  "title": "ROC AUCs with 95% CIs and confusion counts at stated cut-offs for mesothelin, calretinin and miR-103a-3p in pleural mesothelioma, by sex",
+  "citation": {
+    "authors": "Jimenez-Ramirez C, Gilbert Weber D, Aguilar-Madrid G, Brik A, Juarez-Perez CA, Casjens S, Raiko I, Bruning T, Johnen G, Cabello-Lopez A",
+    "title": "Assessment of miR-103a-3p in leukocytes-No diagnostic benefit in combination with the blood-based biomarkers mesothelin and calretinin for malignant pleural mesothelioma diagnosis",
+    "journal": "PLoS One",
+    "year": 2022,
+    "volume_pages": "17(10): e0275936",
+    "doi": "10.1371/journal.pone.0275936",
+    "pmid": "36240245",
+    "pmcid": "PMC9565669",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC9565669"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC9565669), linking https://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Dataset (XLSX), sheet Table: one row per participant (326: 108 cases, 218 controls) with case/control, sex, age, mesothelin, calretinin and miR-103a-3p",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0275936.s005",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0275936.s005.xlsx",
+    "sha256": "05937d303358f1efd7e61ae08193ce63241d9979cbb2f850f61fac3d6c52b9d6",
+    "bytes": 30485,
+    "committed": true,
+    "human_data": "Biomarker values and basic clinical parameters deposited by the authors; sequential IDs, no names or dates"
+  },
+  "analysis": {
+    "method_in_paper": "ROC curves per biomarker, analyzed separately by sex; AUC with 95% CI; sensitivity at fixed specificity with TP/TN/FP/FN at the reported cut-off; Stata 14 SE and GraphPad Prism 6",
+    "tool": "diagnostic",
+    "curation_decisions": [
+      "Truth: CA_CO 1 = case (positive), 0 = control. Sex 1 = men, 2 = women. Each sex analyzed separately with a filter, as in the paper.",
+      "Direction: higher value = positive for every marker (the paper reports AUC 0.426 for miR-103a-3p in men, which is below 0.5 under that direction).",
+      "Confusion counts at the cut-offs printed in Table 3, applied as value >= cut-off.",
+      "Rows with a missing marker value are dropped per marker by the tool (miR-103a-3p is missing for some participants).",
+      "Combinations of markers (logistic regression scores) are not analyzed: the paper does not print the fitted models."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "1b6e062727b1754c3b84e1fd770b401855efaa3689f86df4896a95057e22323c"
+  },
+  "published_values": [
+    {
+      "key": "auc",
+      "run": "men mesothelin",
+      "label": "AUC, mesothelin, men",
+      "printed": "0.894",
+      "value": 0.894,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "Mesothelin 1.379 nmol/L 0.894 (0.847–0.941)"
+    },
+    {
+      "key": "auc_lo",
+      "run": "men mesothelin",
+      "label": "lower 95%",
+      "printed": "0.847",
+      "value": 0.847,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.894 (0.847–0.941)"
+    },
+    {
+      "key": "auc_hi",
+      "run": "men mesothelin",
+      "label": "upper 95%",
+      "printed": "0.941",
+      "value": 0.941,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.894 (0.847–0.941)"
+    },
+    {
+      "key": "tp",
+      "run": "men mesothelin",
+      "label": "TP at 1.379 nmol/L",
+      "printed": "62",
+      "value": 62,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "72.2 95.5 62 174 5 28"
+    },
+    {
+      "key": "tn",
+      "run": "men mesothelin",
+      "label": "TN",
+      "printed": "174",
+      "value": 174,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "72.2 95.5 62 174 5 28"
+    },
+    {
+      "key": "fp",
+      "run": "men mesothelin",
+      "label": "FP",
+      "printed": "5",
+      "value": 5,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "72.2 95.5 62 174 5 28"
+    },
+    {
+      "key": "fn",
+      "run": "men mesothelin",
+      "label": "FN",
+      "printed": "28",
+      "value": 28,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "72.2 95.5 62 174 5 28"
+    },
+    {
+      "key": "auc",
+      "run": "men calretinin",
+      "label": "AUC, calretinin, men",
+      "printed": "0.931",
+      "value": 0.931,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "Calretinin 0.369 ng/ml 0.931 (0.889–0.972)"
+    },
+    {
+      "key": "auc_lo",
+      "run": "men calretinin",
+      "label": "lower 95%",
+      "printed": "0.889",
+      "value": 0.889,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.931 (0.889–0.972)"
+    },
+    {
+      "key": "auc_hi",
+      "run": "men calretinin",
+      "label": "upper 95%",
+      "printed": "0.972",
+      "value": 0.972,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.931 (0.889–0.972)"
+    },
+    {
+      "key": "tp",
+      "run": "men calretinin",
+      "label": "TP at 0.369 ng/ml",
+      "printed": "70",
+      "value": 70,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "80.9 95.5 70 173 6 19"
+    },
+    {
+      "key": "tn",
+      "run": "men calretinin",
+      "label": "TN",
+      "printed": "173",
+      "value": 173,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "80.9 95.5 70 173 6 19"
+    },
+    {
+      "key": "fp",
+      "run": "men calretinin",
+      "label": "FP",
+      "printed": "6",
+      "value": 6,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "80.9 95.5 70 173 6 19"
+    },
+    {
+      "key": "fn",
+      "run": "men calretinin",
+      "label": "FN",
+      "printed": "19",
+      "value": 19,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "80.9 95.5 70 173 6 19"
+    },
+    {
+      "key": "auc",
+      "run": "men miR-103a-3p",
+      "label": "AUC, miR-103a-3p, men",
+      "printed": "0.426",
+      "value": 0.426,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "miR-103a-3p 1782 0.426 (0.355–0.497)"
+    },
+    {
+      "key": "auc_lo",
+      "run": "men miR-103a-3p",
+      "label": "lower 95%",
+      "printed": "0.355",
+      "value": 0.355,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.426 (0.355–0.497)"
+    },
+    {
+      "key": "auc_hi",
+      "run": "men miR-103a-3p",
+      "label": "upper 95%",
+      "printed": "0.497",
+      "value": 0.497,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.426 (0.355–0.497)"
+    },
+    {
+      "key": "auc",
+      "run": "women mesothelin",
+      "label": "AUC, mesothelin, women",
+      "printed": "0.947",
+      "value": 0.947,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "Mesothelin 1.275 nmol/L 0.947 (0.870–1.024)"
+    },
+    {
+      "key": "auc_lo",
+      "run": "women mesothelin",
+      "label": "lower 95%",
+      "printed": "0.870",
+      "value": 0.87,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.947 (0.870–1.024)"
+    },
+    {
+      "key": "auc_hi",
+      "run": "women mesothelin",
+      "label": "upper 95% (printed above 1)",
+      "printed": "1.024",
+      "value": 1.024,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.947 (0.870–1.024)"
+    },
+    {
+      "key": "tp",
+      "run": "women mesothelin",
+      "label": "TP at 1.275 nmol/L",
+      "printed": "16",
+      "value": 16,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "88.9 97.4 16 38 1 2"
+    },
+    {
+      "key": "tn",
+      "run": "women mesothelin",
+      "label": "TN",
+      "printed": "38",
+      "value": 38,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "88.9 97.4 16 38 1 2"
+    },
+    {
+      "key": "fp",
+      "run": "women mesothelin",
+      "label": "FP",
+      "printed": "1",
+      "value": 1,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "88.9 97.4 16 38 1 2"
+    },
+    {
+      "key": "fn",
+      "run": "women mesothelin",
+      "label": "FN",
+      "printed": "2",
+      "value": 2,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "88.9 97.4 16 38 1 2"
+    },
+    {
+      "key": "auc",
+      "run": "women calretinin",
+      "label": "AUC, calretinin, women",
+      "printed": "0.829",
+      "value": 0.829,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "Calretinin 0.726 ng/ml 0.829 (0.706–0.951)"
+    },
+    {
+      "key": "auc_lo",
+      "run": "women calretinin",
+      "label": "lower 95%",
+      "printed": "0.706",
+      "value": 0.706,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.829 (0.706–0.951)"
+    },
+    {
+      "key": "auc_hi",
+      "run": "women calretinin",
+      "label": "upper 95%",
+      "printed": "0.951",
+      "value": 0.951,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "0.829 (0.706–0.951)"
+    },
+    {
+      "key": "tp",
+      "run": "women calretinin",
+      "label": "TP at 0.726 ng/ml",
+      "printed": "11",
+      "value": 11,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "61.1 97.4 11 38 1 7"
+    },
+    {
+      "key": "tn",
+      "run": "women calretinin",
+      "label": "TN",
+      "printed": "38",
+      "value": 38,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "61.1 97.4 11 38 1 7"
+    },
+    {
+      "key": "fp",
+      "run": "women calretinin",
+      "label": "FP",
+      "printed": "1",
+      "value": 1,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "61.1 97.4 11 38 1 7"
+    },
+    {
+      "key": "fn",
+      "run": "women calretinin",
+      "label": "FN",
+      "printed": "7",
+      "value": 7,
+      "location": "Table 3 (Men / Women sections)",
+      "quote": "61.1 97.4 11 38 1 7"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "Women: AUC 0.947 and all eight confusion counts reproduced; the CI upper limit is printed 1.024 (a Wald interval not truncated) while Stemleaf caps the DeLong limit at 1, and the lower limit differs by 0.001. Men: AUCs differ by 0.001 in the third decimal in every case; Stemleaf (and a direct computation in R, diagnostics/auc_ci_and_cutoffs.R) gives 0.89472, 0.93180 and 0.42691, so the printed 0.894, 0.931 and 0.426 look truncated, not rounded (women's calretinin 0.82977 is printed 0.829 too). The AUC intervals match neither DeLong nor Hanley-McNeil; the method is not stated beyond Stata 14. The men's confusion counts printed in Table 3 (62/174/5/28 and 70/173/6/19) do not match Stemleaf at the printed cut-offs (65/171/8/25 and 72/171/8/17). Observation made after the run, not part of the verdict: the paper's own sensitivity and specificity columns (72.2% and 95.5%; 80.9% and 95.5%) equal Stemleaf's counts (65/90, 171/179; 72/89, 171/179) and not the printed counts, so the printed counts look inconsistent with the printed percentages."
+}

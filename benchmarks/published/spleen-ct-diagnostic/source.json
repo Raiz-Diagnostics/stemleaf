@@ -1,0 +1,386 @@
+{
+  "id": "spleen-ct-diagnostic",
+  "section": "published",
+  "title": "Sensitivity, specificity, PPV and NPV of the 13-cm and 12-cm CT spleen-size cut-offs against [18F]FDG-PET",
+  "citation": {
+    "authors": "Berzaczy D, Haug AR, Raderer M, Kiesewetter B, Berzaczy G, Weber M, Mayerhoefer ME",
+    "title": "Is there a reliable size cut-off for splenic involvement in lymphoma? A [18F]FDG-PET controlled study",
+    "journal": "PLoS One",
+    "year": 2019,
+    "volume_pages": "14(3): e0213551",
+    "doi": "10.1371/journal.pone.0213551",
+    "pmid": "30849131",
+    "pmcid": "PMC6407760",
+    "verified_from": "PubMed record (retrieved 2026-11-12) and the Europe PMC full-text XML of PMC6407760"
+  },
+  "license": {
+    "name": "CC BY 4.0",
+    "where_stated": "Article license block in the full text (Europe PMC XML of PMC6407760), linking http://creativecommons.org/licenses/by/4.0/",
+    "quote": "distributed under the terms of the Creative Commons Attribution License",
+    "redistribution": true
+  },
+  "data": {
+    "description": "S1 Dataset (XLSX), sheet Tabelle1: one row per patient (93) with age, sex, histology code, liver and spleen SUVmean and SUVmax, and SpleenCC (cranio-caudal diameter, mm)",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0213551.s001",
+    "retrieved": "2026-11-12",
+    "raw_file": "raw/pone.0213551.s001.xlsx",
+    "sha256": "91941e6ad82efc43dedf0d32e42799356b0fadb10fd0318c486c3707e0f10539",
+    "bytes": 40890,
+    "committed": true,
+    "human_data": "Retrospective imaging measurements deposited by the authors; patient numbers 1 to 93, age, sex, histology code; no names or dates"
+  },
+  "analysis": {
+    "method_in_paper": "ROC analysis with sensitivities, specificities and 95% CIs at cut-offs of the cranio-caudal diameter; [18F]FDG-PET reference (spleen uptake higher than liver = involved); SPSS 22",
+    "tool": "diagnostic",
+    "curation_decisions": [
+      "Reference standard, primary reading: SpleenSUVmean > Liver SUVmean is involved. The paper says only that a spleen with higher uptake than the liver parenchyma was considered involved; the number of involved patients is not printed. Reading named in advance and reported but not used for the verdict: SpleenSUVmax > LiverSUVmax.",
+      "Score: SpleenCC in millimetres; the 13-cm cut-off is applied as diameter >= 130 mm, the 12-cm cut-off as >= 120 mm (decided before running; the paper does not say whether the cut-off value itself is positive).",
+      "Interval method is not stated in the paper: Wilson (Stemleaf default) is the primary run; Clopper-Pearson is the named alternative convention (a tool option).",
+      "No rows excluded: the deposited sheet has the 93 patients the paper analyzed."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "bf7b618f7318cf19c0c5637017ac389ab722e87a0b09622bcb8815bca5130f6c"
+  },
+  "published_values": [
+    {
+      "key": "se",
+      "run": "13 cm",
+      "label": "Sensitivity at 13 cm (%)",
+      "printed": "74.1",
+      "value": 74.1,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 74.1% (95% CI, 55.3–86.8)"
+    },
+    {
+      "key": "se_lo",
+      "run": "13 cm",
+      "label": "lower 95%",
+      "printed": "55.3",
+      "value": 55.3,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 74.1% (95% CI, 55.3–86.8)"
+    },
+    {
+      "key": "se_hi",
+      "run": "13 cm",
+      "label": "upper 95%",
+      "printed": "86.8",
+      "value": 86.8,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 74.1% (95% CI, 55.3–86.8)"
+    },
+    {
+      "key": "sp",
+      "run": "13 cm",
+      "label": "Specificity at 13 cm (%)",
+      "printed": "47",
+      "value": 47,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 47% (95% CI 35.4–58.8)"
+    },
+    {
+      "key": "sp_lo",
+      "run": "13 cm",
+      "label": "lower 95%",
+      "printed": "35.4",
+      "value": 35.4,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 47% (95% CI 35.4–58.8)"
+    },
+    {
+      "key": "sp_hi",
+      "run": "13 cm",
+      "label": "upper 95%",
+      "printed": "58.8",
+      "value": 58.8,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 47% (95% CI 35.4–58.8)"
+    },
+    {
+      "key": "ppv",
+      "run": "13 cm",
+      "label": "PPV at 13 cm (%)",
+      "printed": "36.4",
+      "value": 36.4,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "positive predictive value (PPV) of 36.4% (95% CI 24.9–49.6)"
+    },
+    {
+      "key": "ppv_lo",
+      "run": "13 cm",
+      "label": "lower 95%",
+      "printed": "24.9",
+      "value": 24.9,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "PPV) of 36.4% (95% CI 24.9–49.6)"
+    },
+    {
+      "key": "ppv_hi",
+      "run": "13 cm",
+      "label": "upper 95%",
+      "printed": "49.6",
+      "value": 49.6,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "PPV) of 36.4% (95% CI 24.9–49.6)"
+    },
+    {
+      "key": "npv",
+      "run": "13 cm",
+      "label": "NPV at 13 cm (%)",
+      "printed": "81.6",
+      "value": 81.6,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "negative predictive value (NPV) of 81.6% (95% CI 66.6–90.8)"
+    },
+    {
+      "key": "npv_lo",
+      "run": "13 cm",
+      "label": "lower 95%",
+      "printed": "66.6",
+      "value": 66.6,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "NPV) of 81.6% (95% CI 66.6–90.8)"
+    },
+    {
+      "key": "npv_hi",
+      "run": "13 cm",
+      "label": "upper 95%",
+      "printed": "90.8",
+      "value": 90.8,
+      "scale": 100,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "reading_runs": [
+        "13 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "NPV) of 81.6% (95% CI 66.6–90.8)"
+    },
+    {
+      "key": "se",
+      "run": "12 cm",
+      "label": "Sensitivity at 12 cm (%)",
+      "printed": "81.5",
+      "value": 81.5,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 81.5% (95% CI 63.3–91.8)"
+    },
+    {
+      "key": "se_lo",
+      "run": "12 cm",
+      "label": "lower 95%",
+      "printed": "63.3",
+      "value": 63.3,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 81.5% (95% CI 63.3–91.8)"
+    },
+    {
+      "key": "se_hi",
+      "run": "12 cm",
+      "label": "upper 95%",
+      "printed": "91.8",
+      "value": 91.8,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "sensitivity of 81.5% (95% CI 63.3–91.8)"
+    },
+    {
+      "key": "sp",
+      "run": "12 cm",
+      "label": "Specificity at 12 cm (%)",
+      "printed": "30.3",
+      "value": 30.3,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 30.3% (95% CI 20.6–42.2)"
+    },
+    {
+      "key": "sp_lo",
+      "run": "12 cm",
+      "label": "lower 95%",
+      "printed": "20.6",
+      "value": 20.6,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 30.3% (95% CI 20.6–42.2)"
+    },
+    {
+      "key": "sp_hi",
+      "run": "12 cm",
+      "label": "upper 95%",
+      "printed": "42.2",
+      "value": 42.2,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "specificity of 30.3% (95% CI 20.6–42.2)"
+    },
+    {
+      "key": "ppv",
+      "run": "12 cm",
+      "label": "PPV at 12 cm (%)",
+      "printed": "32.4",
+      "value": 32.4,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "PPV of 32.4% (95% CI 22.4–44.2)"
+    },
+    {
+      "key": "ppv_lo",
+      "run": "12 cm",
+      "label": "lower 95%",
+      "printed": "22.4",
+      "value": 22.4,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "PPV of 32.4% (95% CI 22.4–44.2)"
+    },
+    {
+      "key": "ppv_hi",
+      "run": "12 cm",
+      "label": "upper 95%",
+      "printed": "44.2",
+      "value": 44.2,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "PPV of 32.4% (95% CI 22.4–44.2)"
+    },
+    {
+      "key": "npv",
+      "run": "12 cm",
+      "label": "NPV at 12 cm (%)",
+      "printed": "80",
+      "value": 80,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "NPV of 80% (95% CI 60.9–91.1)"
+    },
+    {
+      "key": "npv_lo",
+      "run": "12 cm",
+      "label": "lower 95%",
+      "printed": "60.9",
+      "value": 60.9,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "NPV of 80% (95% CI 60.9–91.1)"
+    },
+    {
+      "key": "npv_hi",
+      "run": "12 cm",
+      "label": "upper 95%",
+      "printed": "91.1",
+      "value": 91.1,
+      "scale": 100,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "reading_runs": [
+        "12 cm, reading: SUVmax reference"
+      ],
+      "location": "Results, paragraph after Table 1",
+      "quote": "NPV of 80% (95% CI 60.9–91.1)"
+    }
+  ],
+  "convention": "Interval method for proportions (paper does not state it): Wilson in the primary run, Clopper-Pearson in the alternative run.",
+  "verdict_note": "Not reproduced under the primary reading of the reference standard (spleen SUVmean > liver SUVmean, 35 positive). Under the reading named in advance (SUVmax > liver SUVmax), all 24 values match with Wilson intervals (sensitivity 74.1% (55.3 to 86.8), specificity 47% (35.4 to 58.8), PPV 36.4%, NPV 81.6%, and the 12-cm values). The verdict follows the primary reading as the rules require; the choice of primary reading was wrong, not the computation. NPV and its interval match under both readings because the negatives below the cut-off are the same."
+}

@@ -1,0 +1,13 @@
+sample,group,batch,rin
+ctrl_1,ctrl,b1,6.5
+ctrl_2,ctrl,b2,6.3
+ctrl_3,ctrl,b1,6.3
+ctrl_4,ctrl,b2,6.9
+trtA_1,trtA,b1,9.2
+trtA_2,trtA,b2,8.7
+trtA_3,trtA,b1,6.8
+trtA_4,trtA,b2,6.7
+trtB_1,trtB,b1,6.8
+trtB_2,trtB,b2,7.2
+trtB_3,trtB,b1,8.5
+trtB_4,trtB,b2,9.2

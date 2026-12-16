@@ -1,0 +1,167 @@
+{
+  "id": "bland-altman-1986-pefr",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 13,
+    "matched": 6,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 7
+  },
+  "convention": "The paper's limits of agreement are d +/- 2s (it notes 1.96s is more precise). Stemleaf's Bland-Altman limits are d +/- 1.96s by default and, since 2026-11-12, have a limit_multiplier option (1.96 or 2, any value from 1 to 3); the run \"limits at 2 SD\" applies it, and the confidence limits of each limit follow the multiplier. The primary run stays at the default, so the first-run numbers remain in this file.",
+  "note": "Not reproduced, 6 of 13 values match, the same 6 as in the first run. The bias, its SD, standard error and 95% interval, and r match. With the 2 SD option the limits come to -79.6 and 75.4 against -79.7 and 75.5 printed: the paper rounded d and s before computing d +/- 2s (-2.1 - 77.6 = -79.7), and under rule 9 a value matches only when Stemleaf rounded to the printed precision equals it. The standard error of a limit gets further from the printed value (16.6 with multiplier 2 against 16.3; 16.4 at 1.96) because the paper uses the approximation sqrt(3 s^2 / n) and Stemleaf uses the 1999 formula sqrt(s^2 / n + z^2 s^2 / (2 (n - 1))), which is not an option. The limit intervals follow (-114.9 to -44.4 against -114.3 to -45.1; 40.2 to 110.6 against 40.9 to 110.1). These are conventions of the 1986 paper, not errors.",
+  "first_run": {
+    "date": "2026-11-12",
+    "verdict": "not reproduced",
+    "matched": 6,
+    "published_values": 13,
+    "note": "First run, before the limits multiplier existed (fixed at 1.96): 6 of 13 matched; the limits (-78.1 and 73.9), their standard error (16.4) and their intervals did not."
+  },
+  "values": [
+    {
+      "key": "bias",
+      "label": "Mean difference (large minus mini), l/min",
+      "printed": "-2.1",
+      "location": "p. 4 of the reprint, 'Measuring agreement'",
+      "stemleaf": -2.11764705882353,
+      "stemleaf_at_printed_precision": -2.1,
+      "match": true
+    },
+    {
+      "key": "sd_diff",
+      "label": "SD of the differences, l/min",
+      "printed": "38.8",
+      "location": "p. 4",
+      "stemleaf": 38.7651298736074,
+      "stemleaf_at_printed_precision": 38.8,
+      "match": true
+    },
+    {
+      "key": "se_bias",
+      "label": "Standard error of the mean difference",
+      "printed": "9.4",
+      "location": "p. 5, 'Precision of estimated limits of agreement'",
+      "stemleaf": 9.40192500350999,
+      "stemleaf_at_printed_precision": 9.4,
+      "match": true
+    },
+    {
+      "key": "bias_lower",
+      "label": "95% CI of the bias, lower",
+      "printed": "-22.0",
+      "location": "p. 5",
+      "stemleaf": -22.0488376966452,
+      "stemleaf_at_printed_precision": -22,
+      "match": true
+    },
+    {
+      "key": "bias_upper",
+      "label": "95% CI of the bias, upper",
+      "printed": "17.8",
+      "location": "p. 5",
+      "stemleaf": 17.8135435789981,
+      "stemleaf_at_printed_precision": 17.8,
+      "match": true
+    },
+    {
+      "key": "loa_lower",
+      "label": "Lower limit of agreement (d - 2s)",
+      "printed": "-79.7",
+      "location": "p. 4",
+      "stemleaf": -78.097301611094,
+      "stemleaf_at_printed_precision": -78.1,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": -79.6479068060383,
+      "stemleaf_alt_at_printed_precision": -79.6,
+      "match_alt": false
+    },
+    {
+      "key": "loa_upper",
+      "label": "Upper limit of agreement (d + 2s)",
+      "printed": "75.5",
+      "location": "p. 4 (the reprint's equation line shows '-75.5', a sign slip: -2.1 + 77.6 = 75.5 and the next sentence says 76 l/min above)",
+      "stemleaf": 73.8620074934469,
+      "stemleaf_at_printed_precision": 73.9,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": 75.4126126883912,
+      "stemleaf_alt_at_printed_precision": 75.4,
+      "match_alt": false
+    },
+    {
+      "key": "se_loa",
+      "label": "Standard error of a limit, approximately sqrt(3 s^2 / n)",
+      "printed": "16.3",
+      "location": "p. 5",
+      "stemleaf": 16.3951079847145,
+      "stemleaf_at_printed_precision": 16.4,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": 16.6204123154732,
+      "stemleaf_alt_at_printed_precision": 16.6,
+      "match_alt": false
+    },
+    {
+      "key": "loa_lower_lo",
+      "label": "95% CI of the lower limit, lower",
+      "printed": "-114.3",
+      "location": "p. 5",
+      "stemleaf": -112.853377909195,
+      "stemleaf_at_printed_precision": -112.9,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": -114.881606948852,
+      "stemleaf_alt_at_printed_precision": -114.9,
+      "match_alt": false
+    },
+    {
+      "key": "loa_lower_hi",
+      "label": "95% CI of the lower limit, upper",
+      "printed": "-45.1",
+      "location": "p. 5",
+      "stemleaf": -43.341225312993,
+      "stemleaf_at_printed_precision": -43.3,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": -44.4142066632245,
+      "stemleaf_alt_at_printed_precision": -44.4,
+      "match_alt": false
+    },
+    {
+      "key": "loa_upper_lo",
+      "label": "95% CI of the upper limit, lower",
+      "printed": "40.9",
+      "location": "p. 5",
+      "stemleaf": 39.1059311953459,
+      "stemleaf_at_printed_precision": 39.1,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": 40.1789125455775,
+      "stemleaf_alt_at_printed_precision": 40.2,
+      "match_alt": false
+    },
+    {
+      "key": "loa_upper_hi",
+      "label": "95% CI of the upper limit, upper",
+      "printed": "110.1",
+      "location": "p. 5",
+      "stemleaf": 108.618083791548,
+      "stemleaf_at_printed_precision": 108.6,
+      "match": false,
+      "alt_run": "limits at 2 SD",
+      "stemleaf_alt": 110.646312831205,
+      "stemleaf_alt_at_printed_precision": 110.6,
+      "match_alt": false
+    },
+    {
+      "key": "r",
+      "label": "Pearson correlation of the two meters",
+      "printed": "0.94",
+      "location": "p. 2, 'Inappropriate use of correlation coefficient'",
+      "stemleaf": 0.943279446890946,
+      "stemleaf_at_printed_precision": 0.94,
+      "match": true
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,82 @@
+{
+  "id": "student-1908-sleep",
+  "section": "reference-classics",
+  "title": "Student (1908), Illustration I: hours of sleep gained with dextro- and laevo-hyoscyamine (Cushny and Peebles), 10 patients, paired",
+  "citation": {
+    "authors": "Student (William Sealy Gosset)",
+    "title": "The Probable Error of a Mean",
+    "journal_or_publisher": "Biometrika",
+    "year": 1908,
+    "volume_pages": "6(1); the sleep table is on p. 20, Section IX, Illustration I",
+    "doi": null,
+    "pmid": null,
+    "verified_from": "Wikisource transcription https://en.wikisource.org/wiki/The_Probable_Error_of_a_Mean (rendered page saved in raw/), and the scanned page 20 of 'Biometrika - Volume 6, Issue 1.djvu' on Wikimedia Commons, read 2026-11-12",
+    "unverified_fields": [
+      "doi (not looked up)"
+    ]
+  },
+  "license": {
+    "status": "Public domain in the United States (published 1908)",
+    "where_stated": "Wikisource page footer: 'in the public domain in the United States because it was published before January 1, 1931' (template PD/US|1937)",
+    "raw_file_attribution": "The saved page in raw/ is the Wikisource rendering of the 1908 text. Wikisource's transcription and page markup are by Wikisource contributors and are available under the Creative Commons Attribution-ShareAlike License (https://creativecommons.org/licenses/by-sa/4.0/); source: https://en.wikisource.org/wiki/The_Probable_Error_of_a_Mean",
+    "redistribution": true
+  },
+  "data": {
+    "url": "https://en.wikisource.org/w/index.php?title=The_Probable_Error_of_a_Mean&action=render",
+    "retrieved": "2026-11-12",
+    "raw_file": "The_Probable_Error_of_a_Mean.render.html",
+    "sha256": "1d9b304ead5f1dfdd796a3701658f7d88fe596121a622a7f9d3f686349ffc6d8",
+    "bytes": 729439,
+    "committed": true
+  },
+  "analysis": {
+    "method": "Paired comparison: mean and SD of the differences and the probability that the mean difference is positive (Student's z table with n = 10, equivalent to a one-sided t with 9 degrees of freedom)",
+    "tool": "matched_pairs, y1 = dextro, y2 = laevo (difference laevo - dextro, the paper's '2 - 1')",
+    "description": "Ten patients, additional hours of sleep with each drug.",
+    "curation_decisions": [
+      "The table is read from the Wikisource rendering, keeping the hidden alignment digits Wikisource inserts (curate.mjs explains).",
+      "Patient 5's dextro value is printed '- 1' in the 1908 original (checked on the scan, p. 20), but the printed difference for patient 5 is 0 and the printed dextro mean is +.75; both need -0.1. The table uses -0.1 (= laevo - printed difference). Every other row satisfies laevo - dextro = printed difference exactly.",
+      "Because of that correction, the printed dextro mean (+.75) is not used as a comparison value (it would be circular)."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "23c7b1e079fbc95c635f244f1dba991fc1d9adb5f8286b31cbdece2be667921b"
+  },
+  "published_values": [
+    {
+      "key": "mean_diff",
+      "label": "Mean of the differences (2 - 1), hours",
+      "printed": "1.58",
+      "value": 1.58,
+      "location": "p. 20, table; p. 21 text, Section IX, Illustration I",
+      "quote": "The mean value of this series is +1.58 while the S.D. is 1.17"
+    },
+    {
+      "key": "mean_laevo",
+      "label": "Mean of drug 2 (laevo), hours",
+      "printed": "2.33",
+      "value": 2.33,
+      "location": "p. 20, table, Mean row",
+      "quote": "Mean + 2.33"
+    },
+    {
+      "key": "sd_diff",
+      "label": "S.D. of the differences (Student divides by n)",
+      "printed": "1.17",
+      "value": 1.17,
+      "location": "p. 21 text, Illustration I",
+      "quote": "The mean value of this series is +1.58 while the S.D. is 1.17"
+    },
+    {
+      "key": "prob",
+      "label": "Probability that 2 is the better soporific (one-sided)",
+      "printed": "0.9985",
+      "value": 0.9985,
+      "location": "p. 21 text, Illustration I (printed '.9985')",
+      "quote": "From the table the probability is .9985"
+    }
+  ],
+  "convention": "Student's S.D. divides by n; Stemleaf's standard deviation divides by n - 1 (1.17 x sqrt(10/9) = 1.23). Stemleaf has no option for the n divisor, so this cannot count as a stated convention difference under the rules. His probability comes from his own table of z = mean / S.D. for n = 10, interpolated to four places; z sqrt(n - 1) is exactly the t statistic with 9 degrees of freedom, so the one-sided t probability (Stemleaf's Prob < t) is the modern value of the same quantity.",
+  "verdict_note": "The means match. The S.D. does not: Student divides by n (1.17), Stemleaf by n - 1 (1.23 = 1.17 x sqrt(10/9) at full precision), and there is no option for the n divisor. The probability is 0.99858 in Stemleaf (one-sided t, 9 df, t = 4.06) against Student's .9985, read by interpolation from his own four-place table; the two differ in the fourth decimal."
+}

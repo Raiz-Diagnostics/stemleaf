@@ -1,0 +1,1649 @@
+{
+  "table": "table.csv",
+  "runs": [
+    {
+      "label": "5-fluorouracil | CU428 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouracil | CU428 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | CU428 RT | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | CU428 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouracil | NP1 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouracil | NP1 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | NP1 RT | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | NP1 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouracil | CU428 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouracil | CU428 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | CU428 37C | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | CU428 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouracil | NP1 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouracil | NP1 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouracil"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | NP1 37C | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouracil | NP1 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "floxuridine | CU428 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "floxuridine | CU428 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | CU428 RT | ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | CU428 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "floxuridine | NP1 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "floxuridine | NP1 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | NP1 RT | ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | NP1 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "floxuridine | CU428 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "floxuridine | CU428 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | CU428 37C | ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | CU428 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "floxuridine | NP1 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "floxuridine | NP1 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "floxuridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | NP1 37C | ic50": "fits.0.ec[percent=50].x",
+        "floxuridine | NP1 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | CU428 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | CU428 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | CU428 RT | ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | CU428 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | NP1 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | NP1 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | NP1 RT | ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | NP1 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | CU428 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | CU428 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | CU428 37C | ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | CU428 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | NP1 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5'-deoxy-5-fluorouridine | NP1 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5'-deoxy-5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | NP1 37C | ic50": "fits.0.ec[percent=50].x",
+        "5'-deoxy-5-fluorouridine | NP1 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouridine | CU428 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouridine | CU428 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | CU428 RT | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | CU428 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouridine | NP1 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouridine | NP1 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | NP1 RT | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | NP1 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouridine | CU428 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouridine | CU428 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | CU428 37C | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | CU428 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "5-fluorouridine | NP1 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "5-fluorouridine | NP1 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "5-fluorouridine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | NP1 37C | ic50": "fits.0.ec[percent=50].x",
+        "5-fluorouridine | NP1 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "gemcitabine | CU428 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "gemcitabine | CU428 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | CU428 RT | ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | CU428 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "gemcitabine | NP1 RT | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x",
+        "ec50_rep5": "fits[group=rep5].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "gemcitabine | NP1 RT | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 RT"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | NP1 RT | ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | NP1 RT | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "gemcitabine | CU428 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "gemcitabine | CU428 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "CU428 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | CU428 37C | ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | CU428 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    },
+    {
+      "label": "gemcitabine | NP1 37C | per replicate",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "group": "replicate",
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ec50_rep1": "fits[group=rep1].ec[percent=50].x",
+        "ec50_rep2": "fits[group=rep2].ec[percent=50].x",
+        "ec50_rep3": "fits[group=rep3].ec[percent=50].x",
+        "ec50_rep4": "fits[group=rep4].ec[percent=50].x"
+      }
+    },
+    {
+      "label": "gemcitabine | NP1 37C | reading: pooled fit",
+      "tool": "dose_response",
+      "args": {
+        "x": "conc_mm",
+        "y": "od",
+        "model": "logistic4",
+        "log_x": true,
+        "ci_band": false,
+        "residuals": false,
+        "compare_parameters": false,
+        "filter": [
+          {
+            "column": "analog",
+            "in": [
+              "gemcitabine"
+            ]
+          },
+          {
+            "column": "condition",
+            "in": [
+              "NP1 37C"
+            ]
+          }
+        ]
+      },
+      "extract": {
+        "ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | NP1 37C | ic50": "fits.0.ec[percent=50].x",
+        "gemcitabine | NP1 37C | sem_post_hoc": "fits.0.ec[percent=50].std_error",
+        "ec50_iterations": "fits.0.iterations",
+        "converged": "fits.0.converged"
+      }
+    }
+  ],
+  "derived": {
+    "5-fluorouracil | CU428 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouracil | CU428 RT | per replicate.ec50_rep1",
+        "5-fluorouracil | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | CU428 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouracil | CU428 RT | per replicate.ec50_rep1",
+        "5-fluorouracil | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | NP1 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouracil | NP1 RT | per replicate.ec50_rep1",
+        "5-fluorouracil | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | NP1 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouracil | NP1 RT | per replicate.ec50_rep1",
+        "5-fluorouracil | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | CU428 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouracil | CU428 37C | per replicate.ec50_rep1",
+        "5-fluorouracil | CU428 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | CU428 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouracil | CU428 37C | per replicate.ec50_rep1",
+        "5-fluorouracil | CU428 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | NP1 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouracil | NP1 37C | per replicate.ec50_rep1",
+        "5-fluorouracil | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouracil | NP1 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouracil | NP1 37C | per replicate.ec50_rep1",
+        "5-fluorouracil | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | CU428 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "floxuridine | CU428 RT | per replicate.ec50_rep1",
+        "floxuridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | CU428 RT | sem": {
+      "op": "sem",
+      "of": [
+        "floxuridine | CU428 RT | per replicate.ec50_rep1",
+        "floxuridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | NP1 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "floxuridine | NP1 RT | per replicate.ec50_rep1",
+        "floxuridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | NP1 RT | sem": {
+      "op": "sem",
+      "of": [
+        "floxuridine | NP1 RT | per replicate.ec50_rep1",
+        "floxuridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | CU428 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "floxuridine | CU428 37C | per replicate.ec50_rep1",
+        "floxuridine | CU428 37C | per replicate.ec50_rep2",
+        "floxuridine | CU428 37C | per replicate.ec50_rep3"
+      ]
+    },
+    "floxuridine | CU428 37C | sem": {
+      "op": "sem",
+      "of": [
+        "floxuridine | CU428 37C | per replicate.ec50_rep1",
+        "floxuridine | CU428 37C | per replicate.ec50_rep2",
+        "floxuridine | CU428 37C | per replicate.ec50_rep3"
+      ]
+    },
+    "floxuridine | NP1 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "floxuridine | NP1 37C | per replicate.ec50_rep1",
+        "floxuridine | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "floxuridine | NP1 37C | sem": {
+      "op": "sem",
+      "of": [
+        "floxuridine | NP1 37C | per replicate.ec50_rep1",
+        "floxuridine | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | CU428 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5'-deoxy-5-fluorouridine | CU428 RT | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | CU428 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5'-deoxy-5-fluorouridine | CU428 RT | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | NP1 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5'-deoxy-5-fluorouridine | NP1 RT | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | NP1 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5'-deoxy-5-fluorouridine | NP1 RT | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | CU428 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5'-deoxy-5-fluorouridine | CU428 37C | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | CU428 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | CU428 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5'-deoxy-5-fluorouridine | CU428 37C | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | CU428 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | NP1 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5'-deoxy-5-fluorouridine | NP1 37C | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5'-deoxy-5-fluorouridine | NP1 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5'-deoxy-5-fluorouridine | NP1 37C | per replicate.ec50_rep1",
+        "5'-deoxy-5-fluorouridine | NP1 37C | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouridine | CU428 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouridine | CU428 RT | per replicate.ec50_rep1",
+        "5-fluorouridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouridine | CU428 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouridine | CU428 RT | per replicate.ec50_rep1",
+        "5-fluorouridine | CU428 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouridine | NP1 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouridine | NP1 RT | per replicate.ec50_rep1",
+        "5-fluorouridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouridine | NP1 RT | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouridine | NP1 RT | per replicate.ec50_rep1",
+        "5-fluorouridine | NP1 RT | per replicate.ec50_rep2"
+      ]
+    },
+    "5-fluorouridine | CU428 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep1",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep2",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep3",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "5-fluorouridine | CU428 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep1",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep2",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep3",
+        "5-fluorouridine | CU428 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "5-fluorouridine | NP1 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep1",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep2",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep3",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "5-fluorouridine | NP1 37C | sem": {
+      "op": "sem",
+      "of": [
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep1",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep2",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep3",
+        "5-fluorouridine | NP1 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | CU428 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "gemcitabine | CU428 RT | per replicate.ec50_rep1",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep2",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep3",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | CU428 RT | sem": {
+      "op": "sem",
+      "of": [
+        "gemcitabine | CU428 RT | per replicate.ec50_rep1",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep2",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep3",
+        "gemcitabine | CU428 RT | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | NP1 RT | ic50": {
+      "op": "mean",
+      "of": [
+        "gemcitabine | NP1 RT | per replicate.ec50_rep1",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep2",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep3",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep4",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep5"
+      ]
+    },
+    "gemcitabine | NP1 RT | sem": {
+      "op": "sem",
+      "of": [
+        "gemcitabine | NP1 RT | per replicate.ec50_rep1",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep2",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep3",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep4",
+        "gemcitabine | NP1 RT | per replicate.ec50_rep5"
+      ]
+    },
+    "gemcitabine | CU428 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "gemcitabine | CU428 37C | per replicate.ec50_rep1",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep2",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep3",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | CU428 37C | sem": {
+      "op": "sem",
+      "of": [
+        "gemcitabine | CU428 37C | per replicate.ec50_rep1",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep2",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep3",
+        "gemcitabine | CU428 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | NP1 37C | ic50": {
+      "op": "mean",
+      "of": [
+        "gemcitabine | NP1 37C | per replicate.ec50_rep1",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep2",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep3",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep4"
+      ]
+    },
+    "gemcitabine | NP1 37C | sem": {
+      "op": "sem",
+      "of": [
+        "gemcitabine | NP1 37C | per replicate.ec50_rep1",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep2",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep3",
+        "gemcitabine | NP1 37C | per replicate.ec50_rep4"
+      ]
+    }
+  }
+}

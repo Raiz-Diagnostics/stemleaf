@@ -1,0 +1,109 @@
+{
+  "id": "dce-hif-roc",
+  "runs": {
+    "Ktrans L-ROI": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.832,
+        "auc_lo": 0.689294521146618,
+        "auc_hi": 0.974705478853382,
+        "auc_se": 0.0728102556878722,
+        "cutoff": 0.3755,
+        "se": 1,
+        "sp": 0.76,
+        "youden": 0.76
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Ktrans S-ROI": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.84,
+        "auc_lo": 0.689537388974456,
+        "auc_hi": 0.990462611025544,
+        "auc_se": 0.0767680489092522,
+        "cutoff": 0.4865,
+        "se": 1,
+        "sp": 0.72,
+        "youden": 0.72
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Kep L-ROI": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.808,
+        "auc_lo": 0.620061357432781,
+        "auc_hi": 0.995938642567219,
+        "auc_se": 0.0958888245139478,
+        "cutoff": 0.999,
+        "se": 1,
+        "sp": 0.56,
+        "youden": 0.56
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    },
+    "Kep S-ROI": {
+      "tool": "diagnostic",
+      "error": null,
+      "values": {
+        "auc": 0.808333333333333,
+        "auc_lo": 0.61359852035412,
+        "auc_hi": 1,
+        "auc_se": 0.0993563221137002,
+        "cutoff": 1.071,
+        "se": 1,
+        "sp": 0.625,
+        "youden": 0.625
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "diagnostic",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 30,
+          "ncol": 10,
+          "rows_used": 30,
+          "sha256": "a7d5693f01b62d5e436fa69d21d8065ccef0295063c1003378770fac3901945d"
+        }
+      }
+    }
+  }
+}

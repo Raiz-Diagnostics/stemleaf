@@ -1,0 +1,29 @@
+{
+  "id": "student-1908-sleep",
+  "runs": {
+    "primary": {
+      "tool": "matched_pairs",
+      "error": null,
+      "values": {
+        "mean_diff": 1.58,
+        "mean_laevo": 2.33,
+        "sd_diff": 1.22999548327987,
+        "prob": 0.998583554901308,
+        "t_ratio": 4.06212768338204,
+        "df": 9
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "matched_pairs",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 10,
+          "ncol": 4,
+          "rows_used": 10,
+          "sha256": "abeffe1f52bae351c22c03d09d8cc0f955d61d944082534de81545678f899e09"
+        }
+      }
+    }
+  }
+}

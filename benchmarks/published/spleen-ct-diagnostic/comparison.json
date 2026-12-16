@@ -1,0 +1,495 @@
+{
+  "id": "spleen-ct-diagnostic",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 24,
+    "matched": 6,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 18
+  },
+  "convention": "Interval method for proportions (paper does not state it): Wilson in the primary run, Clopper-Pearson in the alternative run.",
+  "note": "Not reproduced under the primary reading of the reference standard (spleen SUVmean > liver SUVmean, 35 positive). Under the reading named in advance (SUVmax > liver SUVmax), all 24 values match with Wilson intervals (sensitivity 74.1% (55.3 to 86.8), specificity 47% (35.4 to 58.8), PPV 36.4%, NPV 81.6%, and the 12-cm values). The verdict follows the primary reading as the rules require; the choice of primary reading was wrong, not the computation. NPV and its interval match under both readings because the negatives below the cut-off are the same.",
+  "values": [
+    {
+      "key": "se",
+      "label": "Sensitivity at 13 cm (%)",
+      "printed": "74.1",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.8,
+      "stemleaf_at_printed_precision": 80,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.8,
+      "stemleaf_alt_at_printed_precision": 80,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.740740740740741,
+          "at_printed_precision": 74.1,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "se_lo",
+      "label": "lower 95%",
+      "printed": "55.3",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.641083869343344,
+      "stemleaf_at_printed_precision": 64.1,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.630621155477555,
+      "stemleaf_alt_at_printed_precision": 63.1,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.553214286854469,
+          "at_printed_precision": 55.3,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "se_hi",
+      "label": "upper 95%",
+      "printed": "86.8",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.899575535262014,
+      "stemleaf_at_printed_precision": 90,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.915593983839436,
+      "stemleaf_alt_at_printed_precision": 91.6,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.868296254380928,
+          "at_printed_precision": 86.8,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at 13 cm (%)",
+      "printed": "47",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.53448275862069,
+      "stemleaf_at_printed_precision": 53,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.53448275862069,
+      "stemleaf_alt_at_printed_precision": 53,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.46969696969697,
+          "at_printed_precision": 47,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp_lo",
+      "label": "lower 95%",
+      "printed": "35.4",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.408001750439952,
+      "stemleaf_at_printed_precision": 40.8,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.398724907194383,
+      "stemleaf_alt_at_printed_precision": 39.9,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.354304284963777,
+          "at_printed_precision": 35.4,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp_hi",
+      "label": "upper 95%",
+      "printed": "58.8",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.656679776747137,
+      "stemleaf_at_printed_precision": 65.7,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.666599650355953,
+      "stemleaf_alt_at_printed_precision": 66.7,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.588423142734014,
+          "at_printed_precision": 58.8,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv",
+      "label": "PPV at 13 cm (%)",
+      "printed": "36.4",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.509090909090909,
+      "stemleaf_at_printed_precision": 50.9,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.509090909090909,
+      "stemleaf_alt_at_printed_precision": 50.9,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.363636363636364,
+          "at_printed_precision": 36.4,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv_lo",
+      "label": "lower 95%",
+      "printed": "24.9",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.380762598469722,
+      "stemleaf_at_printed_precision": 38.1,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.370705345105322,
+      "stemleaf_alt_at_printed_precision": 37.1,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.249305315303073,
+          "at_printed_precision": 24.9,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv_hi",
+      "label": "upper 95%",
+      "printed": "49.6",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.636232221509967,
+      "stemleaf_at_printed_precision": 63.6,
+      "match": false,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.64646379684206,
+      "stemleaf_alt_at_printed_precision": 64.6,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.495772385001587,
+          "at_printed_precision": 49.6,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv",
+      "label": "NPV at 13 cm (%)",
+      "printed": "81.6",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.815789473684211,
+      "stemleaf_at_printed_precision": 81.6,
+      "match": true,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.815789473684211,
+      "stemleaf_alt_at_printed_precision": 81.6,
+      "match_alt": true,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.815789473684211,
+          "at_printed_precision": 81.6,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv_lo",
+      "label": "lower 95%",
+      "printed": "66.6",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.665811419288686,
+      "stemleaf_at_printed_precision": 66.6,
+      "match": true,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.656738005689079,
+      "stemleaf_alt_at_printed_precision": 65.7,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.665811419288686,
+          "at_printed_precision": 66.6,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv_hi",
+      "label": "upper 95%",
+      "printed": "90.8",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.907782348147787,
+      "stemleaf_at_printed_precision": 90.8,
+      "match": true,
+      "alt_run": "13 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.922573148161151,
+      "stemleaf_alt_at_printed_precision": 92.3,
+      "match_alt": false,
+      "other_readings": {
+        "13 cm, reading: SUVmax reference": {
+          "stemleaf": 0.907782348147787,
+          "at_printed_precision": 90.8,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "se",
+      "label": "Sensitivity at 12 cm (%)",
+      "printed": "81.5",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.857142857142857,
+      "stemleaf_at_printed_precision": 85.7,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.857142857142857,
+      "stemleaf_alt_at_printed_precision": 85.7,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.814814814814815,
+          "at_printed_precision": 81.5,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "se_lo",
+      "label": "lower 95%",
+      "printed": "63.3",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.706244459134049,
+      "stemleaf_at_printed_precision": 70.6,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.697428648309048,
+      "stemleaf_alt_at_printed_precision": 69.7,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.633013163814516,
+          "at_printed_precision": 63.3,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "se_hi",
+      "label": "upper 95%",
+      "printed": "91.8",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.937397689205663,
+      "stemleaf_at_printed_precision": 93.7,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.951939221596361,
+      "stemleaf_alt_at_printed_precision": 95.2,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.918192928570235,
+          "at_printed_precision": 91.8,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp",
+      "label": "Specificity at 12 cm (%)",
+      "printed": "30.3",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.344827586206897,
+      "stemleaf_at_printed_precision": 34.5,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.344827586206897,
+      "stemleaf_alt_at_printed_precision": 34.5,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.303030303030303,
+          "at_printed_precision": 30.3,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp_lo",
+      "label": "lower 95%",
+      "printed": "20.6",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.235610893319502,
+      "stemleaf_at_printed_precision": 23.6,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.224900934366337,
+      "stemleaf_alt_at_printed_precision": 22.5,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.205540210580195,
+          "at_printed_precision": 20.6,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "sp_hi",
+      "label": "upper 95%",
+      "printed": "42.2",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.473322234338596,
+      "stemleaf_at_printed_precision": 47.3,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.481197315123564,
+      "stemleaf_alt_at_printed_precision": 48.1,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.422188069455443,
+          "at_printed_precision": 42.2,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv",
+      "label": "PPV at 12 cm (%)",
+      "printed": "32.4",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.441176470588235,
+      "stemleaf_at_printed_precision": 44.1,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.441176470588235,
+      "stemleaf_alt_at_printed_precision": 44.1,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.323529411764706,
+          "at_printed_precision": 32.4,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv_lo",
+      "label": "lower 95%",
+      "printed": "22.4",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.329462339695302,
+      "stemleaf_at_printed_precision": 32.9,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.320820064673709,
+      "stemleaf_alt_at_printed_precision": 32.1,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.2243760409533,
+          "at_printed_precision": 22.4,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "ppv_hi",
+      "label": "upper 95%",
+      "printed": "44.2",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.559181346954118,
+      "stemleaf_at_printed_precision": 55.9,
+      "match": false,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.566821923149619,
+      "stemleaf_alt_at_printed_precision": 56.7,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.44155501899496,
+          "at_printed_precision": 44.2,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv",
+      "label": "NPV at 12 cm (%)",
+      "printed": "80",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.8,
+      "stemleaf_at_printed_precision": 80,
+      "match": true,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.8,
+      "stemleaf_alt_at_printed_precision": 80,
+      "match_alt": true,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.8,
+          "at_printed_precision": 80,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv_lo",
+      "label": "lower 95%",
+      "printed": "60.9",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.608690496304597,
+      "stemleaf_at_printed_precision": 60.9,
+      "match": true,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.592962567721323,
+      "stemleaf_alt_at_printed_precision": 59.3,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.608690496304597,
+          "at_printed_precision": 60.9,
+          "match": true
+        }
+      }
+    },
+    {
+      "key": "npv_hi",
+      "label": "upper 95%",
+      "printed": "91.1",
+      "location": "Results, paragraph after Table 1",
+      "stemleaf": 0.911394153131974,
+      "stemleaf_at_printed_precision": 91.1,
+      "match": true,
+      "alt_run": "12 cm, Clopper-Pearson",
+      "stemleaf_alt": 0.931688535987516,
+      "stemleaf_alt_at_printed_precision": 93.2,
+      "match_alt": false,
+      "other_readings": {
+        "12 cm, reading: SUVmax reference": {
+          "stemleaf": 0.911394153131974,
+          "at_printed_precision": 91.1,
+          "match": true
+        }
+      }
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,123 @@
+{
+  "id": "dce-hif-mannwhitney",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 12,
+    "matched": 8,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 4
+  },
+  "convention": null,
+  "note": "All eight Mann-Whitney p-values reproduced at the printed three decimals (Stemleaf: normal approximation of the rank-sum test). The four means and SDs of Ktrans L-ROI do not match (low: 0.84 (0.89) against 0.88 (0.96); high: 0.28 (0.08) against 0.30 (0.07)) although the rank test does; cause unknown (the descriptive table may have been computed on a different version of the values; group sizes 25 and 5 agree with Table 1).",
+  "values": [
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Ktrans L-ROI",
+      "printed": "0.021",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.0209060635123346,
+      "stemleaf_at_printed_precision": 0.021,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Ktrans S-ROI",
+      "printed": "0.018",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.0180267427506726,
+      "stemleaf_at_printed_precision": 0.018,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Kep L-ROI",
+      "printed": "0.032",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.0321553829500729,
+      "stemleaf_at_printed_precision": 0.032,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Kep S-ROI",
+      "printed": "0.033",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.0326634416849114,
+      "stemleaf_at_printed_precision": 0.033,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Ve L-ROI",
+      "printed": "0.388",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.388382540660264,
+      "stemleaf_at_printed_precision": 0.388,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Ve S-ROI",
+      "printed": "0.420",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.419720826925863,
+      "stemleaf_at_printed_precision": 0.42,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Vp L-ROI",
+      "printed": "0.419",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.418923440946383,
+      "stemleaf_at_printed_precision": 0.419,
+      "match": true
+    },
+    {
+      "key": "p",
+      "label": "Mann-Whitney p, Vp S-ROI",
+      "printed": "0.488",
+      "location": "Table 2, p-value column",
+      "stemleaf": 0.488422316622594,
+      "stemleaf_at_printed_precision": 0.488,
+      "match": true
+    },
+    {
+      "key": "mean_low",
+      "label": "Ktrans L-ROI mean, HIF low",
+      "printed": "0.88",
+      "location": "Table 2",
+      "stemleaf": 0.83564,
+      "stemleaf_at_printed_precision": 0.84,
+      "match": false
+    },
+    {
+      "key": "sd_low",
+      "label": "Ktrans L-ROI SD, HIF low",
+      "printed": "0.96",
+      "location": "Table 2",
+      "stemleaf": 0.890223983051457,
+      "stemleaf_at_printed_precision": 0.89,
+      "match": false
+    },
+    {
+      "key": "mean_high",
+      "label": "Ktrans L-ROI mean, HIF high",
+      "printed": "0.30",
+      "location": "Table 2",
+      "stemleaf": 0.2838,
+      "stemleaf_at_printed_precision": 0.28,
+      "match": false
+    },
+    {
+      "key": "sd_high",
+      "label": "Ktrans L-ROI SD, HIF high",
+      "printed": "0.07",
+      "location": "Table 2",
+      "stemleaf": 0.0769428359238208,
+      "stemleaf_at_printed_precision": 0.08,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

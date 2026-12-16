@@ -1,0 +1,34 @@
+{
+  "name": "stemleaf",
+  "version": "0.5.8",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Stemleaf: interactive statistics tiles for Claude, an MCP App server with an R backend.",
+  "author": "Raiz Diagnostics",
+  "homepage": "https://github.com/Raiz-Diagnostics/stemleaf#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/Raiz-Diagnostics/stemleaf.git", "directory": "server" },
+  "bugs": { "url": "https://github.com/Raiz-Diagnostics/stemleaf/issues" },
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "verify": "node verify.mjs",
+    "verify:quick": "node verify.mjs --quick",
+    "check": "node check.mjs",
+    "check:standalone": "node check-standalone.mjs",
+    "compare": "node r/compare.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "express": "5.3.0",
+    "jose": "^6.2.12",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.0"
+  }
+}

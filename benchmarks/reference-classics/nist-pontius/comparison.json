@@ -1,0 +1,132 @@
+{
+  "id": "nist-pontius",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 13,
+    "matched": 4,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 9
+  },
+  "convention": null,
+  "note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 4 of 13 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.2 (B0_estimate). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision. Fit with polynomial centering off so the coefficients are in the certified (uncentered) parameterization.",
+  "values": [
+    {
+      "key": "B0_estimate",
+      "label": "Intercept B0 estimate",
+      "printed": "0.673565789473684E-03",
+      "location": "Pontius.dat, Certified Regression Statistics, line 31",
+      "stemleaf": 0.00067356578947325,
+      "stemleaf_at_printed_precision": 0.00067356578947325,
+      "match": false
+    },
+    {
+      "key": "B0_se",
+      "label": "Intercept B0 standard deviation of estimate",
+      "printed": "0.107938612033077E-03",
+      "location": "Pontius.dat, Certified Regression Statistics, line 31",
+      "stemleaf": 0.000107938612033069,
+      "stemleaf_at_printed_precision": 0.000107938612033069,
+      "match": false
+    },
+    {
+      "key": "B1_estimate",
+      "label": "Linear B1 estimate",
+      "printed": "0.732059160401003E-06",
+      "location": "Pontius.dat, Certified Regression Statistics, line 32",
+      "stemleaf": 7.32059160401003e-7,
+      "stemleaf_at_printed_precision": 7.32059160401003e-7,
+      "match": true
+    },
+    {
+      "key": "B1_se",
+      "label": "Linear B1 standard deviation of estimate",
+      "printed": "0.157817399981659E-09",
+      "location": "Pontius.dat, Certified Regression Statistics, line 32",
+      "stemleaf": 1.57817399981647e-10,
+      "stemleaf_at_printed_precision": 1.57817399981647e-10,
+      "match": false
+    },
+    {
+      "key": "B2_estimate",
+      "label": "Quadratic B2 estimate",
+      "printed": "-0.316081871345029E-14",
+      "location": "Pontius.dat, Certified Regression Statistics, line 33",
+      "stemleaf": -3.16081871345033e-15,
+      "stemleaf_at_printed_precision": -3.16081871345033e-15,
+      "match": false
+    },
+    {
+      "key": "B2_se",
+      "label": "Quadratic B2 standard deviation of estimate",
+      "printed": "0.486652849992036E-16",
+      "location": "Pontius.dat, Certified Regression Statistics, line 33",
+      "stemleaf": 4.86652849991999e-17,
+      "stemleaf_at_printed_precision": 4.86652849991999e-17,
+      "match": false
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "0.205177424076185E-03",
+      "location": "Pontius.dat, line 36",
+      "stemleaf": 0.000205177424076169,
+      "stemleaf_at_printed_precision": 0.000205177424076169,
+      "match": false
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "0.999999900178537",
+      "location": "Pontius.dat, line 38",
+      "stemleaf": 0.999999900178537,
+      "stemleaf_at_printed_precision": 0.999999900178537,
+      "match": true
+    },
+    {
+      "key": "ss_model",
+      "label": "Regression sum of squares",
+      "printed": "15.6040343244198",
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "stemleaf": 15.6040343244198,
+      "stemleaf_at_printed_precision": 15.6040343244198,
+      "match": true
+    },
+    {
+      "key": "ms_model",
+      "label": "Regression mean square",
+      "printed": "7.80201716220991",
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "stemleaf": 7.80201716220991,
+      "stemleaf_at_printed_precision": 7.80201716220991,
+      "match": true
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "185330865.995752",
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 46",
+      "stemleaf": 185330865.99578,
+      "stemleaf_at_printed_precision": 185330865.99578,
+      "match": false
+    },
+    {
+      "key": "ss_error",
+      "label": "Residual sum of squares",
+      "printed": "0.155761768796992E-05",
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 47",
+      "stemleaf": 0.00000155761768796969,
+      "stemleaf_at_printed_precision": 0.00000155761768796969,
+      "match": false
+    },
+    {
+      "key": "ms_error",
+      "label": "Residual mean square",
+      "printed": "0.420977753505385E-07",
+      "location": "Pontius.dat, Certified Analysis of Variance Table, line 47",
+      "stemleaf": 4.20977753505321e-8,
+      "stemleaf_at_printed_precision": 4.20977753505321e-8,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

@@ -1,0 +1,154 @@
+{
+  "id": "nist-longley",
+  "min_lre": 12.4,
+  "note": "LRE = -log10(relative error), capped at the printed significant digits",
+  "values": [
+    {
+      "key": "B0_estimate",
+      "certified": "-3482258.63459582",
+      "stemleaf": -3482258.63459587,
+      "lre": 13.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "B0_se",
+      "certified": "890420.383607373",
+      "stemleaf": 890420.383607254,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_estimate",
+      "certified": "15.0618722713733",
+      "stemleaf": 15.0618722713796,
+      "lre": 12.4,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_se",
+      "certified": "84.9149257747669",
+      "stemleaf": 84.9149257747556,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B2_estimate",
+      "certified": "-0.358191792925910E-01",
+      "stemleaf": -0.0358191792925929,
+      "lre": 13.3,
+      "digits_printed": 15
+    },
+    {
+      "key": "B2_se",
+      "certified": "0.334910077722432E-01",
+      "stemleaf": 0.0334910077722387,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B3_estimate",
+      "certified": "-2.02022980381683",
+      "stemleaf": -2.02022980381685,
+      "lre": 14,
+      "digits_printed": 15
+    },
+    {
+      "key": "B3_se",
+      "certified": "0.488399681651699",
+      "stemleaf": 0.488399681651634,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B4_estimate",
+      "certified": "-1.03322686717359",
+      "stemleaf": -1.03322686717361,
+      "lre": 13.7,
+      "digits_printed": 15
+    },
+    {
+      "key": "B4_se",
+      "certified": "0.214274163161675",
+      "stemleaf": 0.214274163161647,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B5_estimate",
+      "certified": "-0.511041056535807E-01",
+      "stemleaf": -0.0511041056535762,
+      "lre": 13.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "B5_se",
+      "certified": "0.226073200069370",
+      "stemleaf": 0.22607320006934,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B6_estimate",
+      "certified": "1829.15146461355",
+      "stemleaf": 1829.15146461358,
+      "lre": 13.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "B6_se",
+      "certified": "455.478499142212",
+      "stemleaf": 455.478499142151,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "residual_sd",
+      "certified": "304.854073561965",
+      "stemleaf": 304.854073561924,
+      "lre": 12.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "rsquare",
+      "certified": "0.995479004577296",
+      "stemleaf": 0.995479004577297,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_model",
+      "certified": "184172401.944494",
+      "stemleaf": 184172401.944494,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_model",
+      "certified": "30695400.3240823",
+      "stemleaf": 30695400.3240824,
+      "lre": 14.5,
+      "digits_printed": 15
+    },
+    {
+      "key": "f_ratio",
+      "certified": "330.285339234588",
+      "stemleaf": 330.285339234677,
+      "lre": 12.6,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_error",
+      "certified": "836424.055505915",
+      "stemleaf": 836424.055505691,
+      "lre": 12.6,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_error",
+      "certified": "92936.0061673238",
+      "stemleaf": 92936.006167299,
+      "lre": 12.6,
+      "digits_printed": 15
+    }
+  ]
+}

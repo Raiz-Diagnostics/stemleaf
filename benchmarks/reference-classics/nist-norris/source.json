@@ -1,0 +1,136 @@
+{
+  "id": "nist-norris",
+  "section": "reference-classics",
+  "title": "NIST StRD Norris: simple linear regression (36 observations, lower difficulty)",
+  "citation": {
+    "authors": "NIST Information Technology Laboratory, Statistical Reference Datasets (StRD)",
+    "title": "StRD dataset Norris",
+    "journal_or_publisher": "National Institute of Standards and Technology",
+    "year": null,
+    "doi": null,
+    "pmid": null,
+    "data_reference_in_file": "Norris, J., NIST. Calibration of Ozone Monitors.",
+    "verified_from": "https://www.itl.nist.gov/div898/strd/ (the .dat file, read 2026-11-12)",
+    "unverified_fields": [
+      "year of certification (not stated in the file)"
+    ]
+  },
+  "license": {
+    "status": "NIST public information (StRD reference datasets, NIST Information Technology Laboratory)",
+    "where_stated": "https://www.nist.gov/oism/copyrights: \"information presented on NIST sites are considered public information and may be distributed or copied\" (applies except material marked as copyrighted; the StRD files carry no copyright mark)",
+    "redistribution": true
+  },
+  "data": {
+    "url": "https://www.itl.nist.gov/div898/strd/lls/data/LINKS/DATA/Norris.dat",
+    "retrieved": "2026-11-12",
+    "raw_file": "Norris.dat",
+    "sha256": "5ab6906c68a9c4b2eb1661c0cd7d2a09f5a469a6d4e05b6b691f190f5f7b944f",
+    "bytes": 2688,
+    "committed": true
+  },
+  "analysis": {
+    "method": "Simple linear regression (Y by X, Bivariate, Fit Line)",
+    "tool": "fit_y_by_x",
+    "description": "Least squares line of y on x.",
+    "curation_decisions": [
+      "The data block of the .dat file is copied digit for digit (curate.mjs, ../lib/nist.mjs); no row is dropped.",
+      "The certified values are read from the same file."
+    ]
+  },
+  "curation": {
+    "script": "curate.mjs",
+    "table_sha256": "2600bb421b6d0a954dd3ce221501303973434f4ce90ff2fc14bea7739a61d7d7"
+  },
+  "published_values": [
+    {
+      "key": "B0_estimate",
+      "label": "Intercept B0 estimate",
+      "printed": "-0.262323073774029",
+      "value": -0.262323073774029,
+      "location": "Norris.dat, Certified Regression Statistics, line 31",
+      "quote": "B0 -0.262323073774029 0.232818234301152"
+    },
+    {
+      "key": "B0_se",
+      "label": "Intercept B0 standard deviation of estimate",
+      "printed": "0.232818234301152",
+      "value": 0.232818234301152,
+      "location": "Norris.dat, Certified Regression Statistics, line 31",
+      "quote": "B0 -0.262323073774029 0.232818234301152"
+    },
+    {
+      "key": "B1_estimate",
+      "label": "Slope B1 estimate",
+      "printed": "1.00211681802045",
+      "value": 1.00211681802045,
+      "location": "Norris.dat, Certified Regression Statistics, line 32",
+      "quote": "B1 1.00211681802045 0.429796848199937E-03"
+    },
+    {
+      "key": "B1_se",
+      "label": "Slope B1 standard deviation of estimate",
+      "printed": "0.429796848199937E-03",
+      "value": 0.000429796848199937,
+      "location": "Norris.dat, Certified Regression Statistics, line 32",
+      "quote": "B1 1.00211681802045 0.429796848199937E-03"
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "0.884796396144373",
+      "value": 0.884796396144373,
+      "location": "Norris.dat, line 35",
+      "quote": "Residual Standard Deviation 0.884796396144373"
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "0.999993745883712",
+      "value": 0.999993745883712,
+      "location": "Norris.dat, line 37",
+      "quote": "R-Squared 0.999993745883712"
+    },
+    {
+      "key": "ss_model",
+      "label": "Regression sum of squares",
+      "printed": "4255954.13232369",
+      "value": 4255954.13232369,
+      "location": "Norris.dat, Certified Analysis of Variance Table, line 45",
+      "quote": "Regression 1 4255954.13232369 4255954.13232369 5436385.54079785"
+    },
+    {
+      "key": "ms_model",
+      "label": "Regression mean square",
+      "printed": "4255954.13232369",
+      "value": 4255954.13232369,
+      "location": "Norris.dat, Certified Analysis of Variance Table, line 45",
+      "quote": "Regression 1 4255954.13232369 4255954.13232369 5436385.54079785"
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "5436385.54079785",
+      "value": 5436385.54079785,
+      "location": "Norris.dat, Certified Analysis of Variance Table, line 45",
+      "quote": "Regression 1 4255954.13232369 4255954.13232369 5436385.54079785"
+    },
+    {
+      "key": "ss_error",
+      "label": "Residual sum of squares",
+      "printed": "26.6173985294224",
+      "value": 26.6173985294224,
+      "location": "Norris.dat, Certified Analysis of Variance Table, line 46",
+      "quote": "Residual 34 26.6173985294224 0.782864662630069"
+    },
+    {
+      "key": "ms_error",
+      "label": "Residual mean square",
+      "printed": "0.782864662630069",
+      "value": 0.782864662630069,
+      "location": "Norris.dat, Certified Analysis of Variance Table, line 46",
+      "quote": "Residual 34 26.6173985294224 0.782864662630069"
+    }
+  ],
+  "convention": null,
+  "verdict_note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 4 of 11 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.5 (B0_estimate). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision."
+}

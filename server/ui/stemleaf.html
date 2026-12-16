@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stemleaf</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local: the Home page */
+.hm{--hm-line:#d3d6db;padding:16px 16px 10px;font-size:13px}
+.hm #root{max-width:900px;margin:0 auto}
+.hm .sl-status{max-width:900px;margin:0 auto 6px}
+.hm button{font:inherit}
+.hm :is(button,input,textarea,summary):focus-visible{outline:2px solid var(--sl-deep);outline-offset:2px}
+.hm-card{background:#fff;border:1px solid var(--hm-line);border-radius:12px;padding:14px 16px}
+.hm-label{margin:22px 0 8px;font-size:13px;font-weight:600;color:var(--sl-slate)}
+.hm-muted{color:var(--sl-slate);font-size:12px}
+.hm-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px}
+.hm-head .sl-brand-name{font-size:24px}
+.hm-head .sl-brand-tag{font-size:13px}
+.hm-head .hm-headbtns{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.hm-join{width:min(600px,90vw)}
+.hm-join select,.hm-join input[type=text]{box-sizing:border-box;min-height:30px;padding:3px 8px;border:1px solid var(--sl-ctl);border-radius:6px;background:#fff;color:var(--sl-text);font:inherit;min-width:0;max-width:100%}
+.hm-join-row{display:grid;grid-template-columns:170px minmax(0,1fr);gap:8px;align-items:center;margin:6px 0}
+.hm-join-row>label{color:var(--sl-slate)}
+.hm-join-keys{margin:12px 0 6px;padding:10px 12px;background:var(--sl-bg);border:1px solid var(--sl-rule);border-radius:10px}
+.hm-join-keyhead,.hm-join-key{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr) 30px;gap:8px;align-items:center;margin:0 0 6px}
+.hm-join-keyhead{font-size:12px;color:var(--sl-slate)}
+.hm-join-sum{font-size:12px;margin:0 0 4px}
+.hm-join-sec{font-weight:650;margin:12px 0 4px}
+.hm-join-type{display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer}
+.hm-join-type .nm{display:block;font-weight:600}
+.hm-join-type .sub{display:block;font-size:12px;color:var(--sl-slate)}
+@media (max-width:520px){.hm-join-row{grid-template-columns:1fr}}
+.hm-saved{min-width:min(560px,86vw);max-width:680px}
+.hm-saved h3{margin:12px 0 4px;font-size:13px;font-weight:650}
+.hm-saved-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--sl-rule)}
+.hm-saved-row .w{flex:1;min-width:200px}
+.hm-saved-row .nm{font-weight:600}
+.hm-saved-row .sub{display:block;font-size:12px;color:var(--sl-slate)}
+.hm-saved .hm-btn{min-height:28px;padding:2px 12px;font-size:12px}
+.hm-saved-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.hm-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 14px;border:1px solid var(--sl-ctl);border-radius:999px;background:#fff;color:var(--sl-text);cursor:pointer}
+.hm-btn:hover{background:var(--sl-pale);border-color:var(--sl-deep)}
+.hm-btn.primary{background:var(--sl-deep);border-color:var(--sl-deep);color:#fff;border-radius:10px;padding:4px 18px;font-weight:600}
+.hm-btn.primary:hover{background:#244c6d}
+.hm-link{background:none;border:0;padding:4px 2px;color:var(--sl-deep);cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+/* table card */
+.hm-tcard-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.hm-tname{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.hm-tcard-top .hm-link{margin-left:auto}
+.hm-switch{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.hm-switch button{min-height:30px;padding:2px 10px;border:1px solid var(--hm-line);border-radius:999px;background:#fff;color:var(--sl-slate);cursor:pointer;font-size:12px}
+.hm-switch button[aria-pressed="true"]{border-color:var(--sl-deep);background:var(--sl-pale);color:var(--sl-text);font-weight:600}
+.hm-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px 14px;margin-top:12px}
+.hm-col{min-width:0}
+.hm-col svg{display:block;width:100%;max-width:120px;height:30px}
+.hm-col .nm{font-size:12px;color:var(--sl-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.hm-col .ty{font-size:12px;color:var(--sl-slate);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-more{align-self:center;font-size:12px;color:var(--sl-slate)}
+/* ask */
+.hm-ask{display:flex;gap:8px}
+.hm-ask input{flex:1;min-width:0;min-height:38px;padding:6px 14px;border:1px solid var(--sl-ctl);border-radius:10px;font:inherit;font-size:14px;background:#fff;color:var(--sl-text)}
+.hm-ask input::placeholder{color:var(--sl-slate)}
+.hm-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hm-chip{min-height:32px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:999px;background:#fff;color:var(--sl-slate);cursor:pointer;text-align:left}
+.hm-chip:hover{border-color:var(--sl-deep);color:var(--sl-text);background:var(--sl-pale)}
+/* suggestion cards */
+.hm-sug{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.hm-scard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;cursor:pointer;color:var(--sl-text)}
+.hm-scard:hover{border-color:var(--sl-deep);background:#fbfdff}
+.hm-scard .ic{display:flex;width:56px;height:56px;align-items:center;justify-content:center;background:var(--sl-pale);border-radius:10px}
+.hm-scard .q{font-size:14px;font-weight:650;line-height:1.3}
+.hm-scard .cap{font-size:12px;color:var(--sl-slate)}
+/* all analyses */
+.hm-allhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:22px 0 8px}
+.hm-allhead .hm-label{margin:0}
+.hm-search{flex:1;min-width:220px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--sl-ctl);border-radius:10px;background:#fff}
+.hm-search:focus-within{outline:2px solid var(--sl-deep);outline-offset:2px}
+.hm .hm-search input:focus-visible{outline:0}
+.hm-search input{flex:1;min-width:0;min-height:36px;border:0;outline:0;background:transparent;font:inherit;color:var(--sl-text)}
+.hm-search input::placeholder{color:var(--sl-slate)}
+.hm-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hm-cat{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;padding:12px;color:var(--sl-text)}
+.hm-cat:hover{border-color:var(--sl-deep)}
+.hm-allbtn{flex:none;min-height:36px;padding:0 14px;border:1px solid var(--sl-ctl);border-radius:10px;background:#fff;color:var(--sl-text);cursor:pointer;white-space:nowrap}
+.hm-allbtn:hover{border-color:var(--sl-deep);background:var(--sl-pale)}
+.hm-allbtn[aria-pressed="true"]{border-color:var(--sl-deep);background:var(--sl-pale);font-weight:600}
+.hm-allsec{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-weight:650}
+.hm-allsec:first-child{margin-top:0}
+.hm-allsec .n{font-weight:400;color:var(--sl-slate);font-size:12px}
+.hm-cat[aria-expanded="true"]{border:2px solid var(--sl-accent);padding:11px}
+.hm-cat .ic{display:flex;flex:none;width:40px;height:40px;align-items:center;justify-content:center;background:var(--sl-pale);border-radius:9px}
+.hm-cat .t{font-size:14px;font-weight:600;line-height:1.25}
+.hm-cat .s{font-size:12px;color:var(--sl-slate)}
+.hm-panel{margin-top:10px}
+.hm-panel-head{display:flex;align-items:baseline;gap:8px;margin:0 0 6px}
+.hm-panel-head b{font-size:14px}
+.hm-ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 16px}
+.hm-an{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:44px;padding:7px 8px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;color:var(--sl-text)}
+.hm-an:hover{background:var(--sl-pale)}
+.hm-an .sl-icon{margin-top:1px}
+.hm-an .nm{display:block;font-weight:600}
+.hm-an .pu{display:block;font-size:12px;color:var(--sl-slate)}
+.hm-an .gp{display:block;font-size:12px;color:var(--sl-slate);font-style:italic}
+.hm-an[aria-disabled="true"]{cursor:default}
+.hm-an[aria-disabled="true"] .nm{color:#5f6672;font-weight:500}
+.hm-an[aria-disabled="true"] .sl-icon{opacity:.45}
+.hm-ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid #e6e8eb}
+.hm-ops .hm-btn{padding:3px 12px;font-size:12px}
+.hm-note{min-height:18px;margin:6px 0 0;font-size:12px;color:var(--sl-deep)}
+.hm-load .hm-note:empty{min-height:0;margin:0}
+.hm-none{padding:14px 4px;color:var(--sl-slate)}
+.hm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hm-tip{position:absolute;z-index:50;max-width:340px;padding:8px 10px;border:1px solid #d3d6db;border-radius:8px;background:#fff;color:#111;font:12px/1.45 system-ui,-apple-system,"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+/* loading and the empty state */
+.hm-load{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.hm-load.solo{grid-template-columns:minmax(0,1fr)}
+.hm-drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 14px;border:2px dashed var(--sl-accent);border-radius:12px;background:#fbfeff;text-align:center}
+.hm-drop.over{background:var(--sl-pale);border-style:solid}
+.hm-drop .big{font-size:15px;font-weight:600}
+.hm-paste{margin-top:10px}
+.hm-paste summary{cursor:pointer;color:var(--sl-deep);min-height:28px;display:inline-flex;align-items:center}
+.hm-paste textarea{display:block;width:100%;min-height:80px;margin:6px 0;padding:6px;border:1px solid var(--sl-ctl);border-radius:8px;font:12px/1.35 ui-monospace,Consolas,monospace}
+.hm-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.hm-row input[type=text]{min-height:32px;padding:4px 8px;border:1px solid var(--sl-ctl);border-radius:8px;font:inherit}
+.hm-samples{margin:4px 0 2px}
+.hm-samples .hm-label{margin:4px 0 8px}
+.hm-samples.quiet{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.hm-stem[open]{padding:4px 12px 10px;background:var(--sl-pale);border-radius:10px}
+.hm-stem .sl-stem{max-height:300px;margin:4px 0 0}
+.hm-foot{margin-top:18px}
+.hm-foot .sl-footer{font-size:12px}
+@media (max-width:640px){
+  .hm{padding:12px 12px 8px}
+  .hm-load{grid-template-columns:minmax(0,1fr)}
+  .hm-head .hm-headbtns{margin-left:0}
+  .hm-ask{flex-wrap:wrap}.hm-ask .hm-btn{width:100%;justify-content:center}
+  .hm-cats{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .hm-cat{flex-direction:column;align-items:flex-start;gap:6px}
+}
+@media (max-width:380px){.hm-cats{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:no-preference){.hm-cat,.hm-scard,.hm-chip,.hm-an{transition:background-color .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<div class="sl-report hm">
+  <div id="status" class="sl-status" role="status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const P = window.StemleafPlatforms;
+  const h = K.h; const root = document.getElementById('root');
+  const NS = 'http://www.w3.org/2000/svg';
+  let last = null; let active = null; let ctx = null;
+  const ui = { openCat: null, query: '', showLoad: false, note: '', allTables: false, showAll: false };
+  const profiles = {}; const asked = new Set();
+
+  // ---------------------------------------------------------------- categories and short purposes
+  // Catalogue groups shown as categories, in this order; a group not listed keeps its own name (sentence case) at the end.
+  const CATS = [
+    { key: 'describe', name: 'Describe and compare', groups: ['Basic'], icon: 'distribution' },
+    { key: 'model', name: 'Model', groups: ['Modeling', 'Specialized Modeling'], icon: 'fit_model' },
+    { key: 'validation', name: 'Method validation', groups: ['Method Validation'], icon: 'limit_of_detection' },
+    { key: 'quality', name: 'Quality and process', groups: ['Quality and Process'], icon: 'control_chart' },
+    { key: 'diagnostics', name: 'Diagnostics and screening', groups: ['Screening and Diagnostics'], icon: 'diagnostic' },
+    { key: 'survival', name: 'Survival', groups: ['Reliability and Survival'], icon: 'survival' },
+    { key: 'multivariate', name: 'Multivariate', groups: ['Multivariate Methods'], icon: 'principal_components' },
+    { key: 'expression', name: 'Expression and prediction', groups: ['Expression and Prediction'], icon: 'heatmap' },
+    { key: 'tables', name: 'Tables and data', groups: ['Tables'], icon: 'data_table' },
+  ];
+  const PURPOSE = {
+    distribution: 'Shape, center and spread of columns', fit_y_by_x: 'One response against one factor', matched_pairs: 'Two measurements on the same rows',
+    graph_builder: 'Build any chart by placing columns', fit_model: 'Several factors and covariates at once', partition: 'Split rows into a decision tree',
+    dose_response: 'Standard curves, EC50 and dose-response', doe: 'Plan or analyze a designed experiment', limit_of_detection: 'Limits of blank, detection and quantitation',
+    linearity: 'Is the response linear across the range', precision: 'Repeatability and reproducibility across days', reference_interval: 'Normal limits from healthy subjects',
+    sample_size: 'How many samples you need', stability: 'Shelf life from results over time', variability: 'Where measurement variation comes from',
+    control_chart: 'Is the process stable over time', diagnostic: 'ROC, sensitivity and specificity against truth', response_screening: 'Many responses tested at once, with FDR',
+    survival: 'Time to event with censoring', multivariate: 'Correlations among several columns', principal_components: 'Reduce many columns to a few',
+    hierarchical_cluster: 'Group similar rows into a tree', expression_qc: 'First look before any testing', differential_expression: 'Which features differ between classes',
+    heatmap: 'The standard clustered expression figure', consensus_cluster: 'Are there stable groups', classifier: 'Predict a class from many features',
+    classification_performance: 'How good are the calls', enrichment: 'Read results against gene sets', data_table: 'See, sort and mark the rows',
+    matrix_profile: 'Shape and scale of a wide matrix', tabulate: 'Summary tables by groups', workbench: 'Several linked reports in one window',
+  };
+  // Extra search words: names people type that the descriptions do not spell out.
+  const WORDS = {
+    diagnostic: 'roc auc sensitivity specificity cutoff youden', matched_pairs: 'bland altman agreement passing bablok deming paired t test method comparison',
+    fit_y_by_x: 't test anova regression correlation scatter chi square contingency logistic oneway', limit_of_detection: 'lod lob loq probit',
+    survival: 'kaplan meier cox log rank hazard', principal_components: 'pca biplot loadings', control_chart: 'levey jennings westgard spc capability cpk',
+    variability: 'gauge r&r grr repeatability reproducibility', dose_response: 'ec50 4pl 5pl standard curve logistic', differential_expression: 'deg volcano limma fold change',
+    enrichment: 'gsea pathway ora', reference_interval: 'normal range', sample_size: 'power', data_table: 'rows exclude hide spreadsheet', heatmap: 'heat map',
+    fit_model: 'multiple regression ancova least squares prediction explorer', graph_builder: 'chart builder plot', precision: 'cv imprecision ep05',
+    hierarchical_cluster: 'dendrogram', consensus_cluster: 'clustering', tabulate: 'pivot crosstab summary', classifier: 'machine learning prediction',
+  };
+  const OPS = [
+    { icon: 'sort', label: 'Sort', tool: 'sort', verb: 'sort' }, { icon: 'stack', label: 'Stack', tool: 'stack', verb: 'stack columns of' },
+    { icon: 'split', label: 'Split', tool: 'split', verb: 'split' }, { icon: 'join', label: 'Join', tool: 'join', verb: 'join another table to' },
+    { icon: 'subset', label: 'Subset', tool: 'subset_table', verb: 'make a subset of' }, { icon: 'export', label: 'Export', tool: 'export_table', verb: 'export' },
+    { icon: 'journal', label: 'Journal', tool: 'journal', verb: 'make a journal of my analyses of' },
+  ];
+  // Synthetic tables bundled with the server (plain/samples.mjs); loaded by name with load_sample_table.
+  const SAMPLES = [
+    { key: 'class_demo', title: 'Class heights and weights', about: '48 invented pupils: age, sex, height and weight.' },
+    { key: 'measures', title: 'Gene-like measures by group', about: '120 samples in three groups, four gene-like columns, a score and a QC flag.' },
+    { key: 'demo_assay', title: 'An assay run by three operators', about: '60 runs over two days: truth, concentration, signal, Ct values and a score.' },
+  ];
+  const sentence = (s) => String(s || '').charAt(0) + String(s || '').slice(1).toLowerCase();
+  function catalogue(sc) { return (P && P.PLATFORMS) || sc.catalogue || []; }
+  function categories(sc) {
+    const cat = catalogue(sc); const out = []; const seen = new Set();
+    for (const c of CATS) { const items = cat.filter((p) => c.groups.includes(p.group)); c.groups.forEach((g) => seen.add(g)); if (items.length) out.push({ ...c, items }); }
+    for (const p of cat) if (!seen.has(p.group)) { seen.add(p.group); out.push({ key: 'g-' + p.group, name: sentence(p.group), groups: [p.group], icon: p.tool, items: cat.filter((q) => q.group === p.group) }); }
+    return out;
+  }
+  const catOfGroup = (g, cats) => (cats.find((c) => c.groups.includes(g)) || {}).name || g;
+  const icon = (id, size, opts) => (K.icons && K.icons.el(id, size, opts)) || h('span');
+
+  // ---------------------------------------------------------------- talking to Claude
+  const status = (t) => { if (ctx) ctx.status(t); else document.getElementById('status').textContent = t; };
+  function copyBox(text, title) {
+    document.querySelectorAll('.sl-modal').forEach((e) => e.remove());
+    const ta = h('textarea', { class: 'sl-ask-copy', readonly: 'readonly', rows: '4', 'aria-label': 'Message to paste into the chat' }); ta.value = text;
+    const note = h('span', { class: 'sl-muted', text: 'Paste this into the chat.' });
+    const copy = h('button', { class: 'sl-btn primary', type: 'button', text: 'Copy' });
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(text); note.textContent = 'Copied. Paste it into the chat.'; } catch (_) { ta.focus(); ta.select(); note.textContent = 'Select and copy, then paste it into the chat.'; } };
+    const overlay = h('div', { class: 'sl-modal' }); const close = h('button', { class: 'sl-btn', type: 'button', text: 'Close' }); close.onclick = () => overlay.remove();
+    overlay.append(h('div', { class: 'sl-modal-box', role: 'dialog', 'aria-label': title }, h('div', { class: 'sl-modal-head' }, h('span', { class: 'sl-title', text: title })), ta, h('div', { class: 'sl-launch-actions-row' }, copy, close, note)));
+    document.body.append(overlay); ta.focus(); ta.select();
+  }
+  /** Sends a message into the chat the way the Ask button does; a host that cannot take it (or a saved page) gets a copy box. */
+  async function sendText(text) {
+    if (!ctx || ctx.standalone || !K.chat) { copyBox(text, 'Ask Claude'); return false; }
+    status('Sending to Claude…');
+    const r = await K.chat.ask(text, null, {});
+    if (r && r.ok) { status('Sent to Claude.'); return true; }
+    status('The host did not take the message; copy it into the chat.'); copyBox(text, 'Ask Claude'); return false;
+  }
+  function askText(q, cur, cols) {
+    const about = cur ? `about ${cur.id} "${cur.name}" (${cur.nrow} rows; columns: ${cols.slice(0, 40).map((c) => c.name).join(', ')}${cols.length > 40 ? ', …' : ''})` : 'with no table loaded yet';
+    return `${q}\n\n(Asked from the Stemleaf Home tile ${about}. Answer with the Stemleaf analysis that fits and open it.)`;
+  }
+
+  // ---------------------------------------------------------------- questions from the suggestions
+  function question(s, types) {
+    const a = s.args || {}; const L = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+    const list = (v, n = 3) => { const x = L(v); return x.length <= 1 ? (x[0] || '') : x.length <= n ? `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}` : `${x.slice(0, n).join(', ')} and ${x.length - n} more`; };
+    const q = {
+      fit_y_by_x: () => (types[a.x] === 'continuous' ? `How are ${a.x} and ${a.y} related?` : `Does ${a.y} differ by ${a.x}?`),
+      distribution: () => (L(a.columns).length === 1 ? `What does ${L(a.columns)[0]} look like?` : 'A first look at every column'),
+      matched_pairs: () => `Do ${a.y1} and ${a.y2} agree?`,
+      fit_model: () => `What predicts ${list(a.y, 2)}?`,
+      multivariate: () => `How do ${list(a.columns)} move together?`,
+      principal_components: () => `What patterns run through ${L(a.columns).length} columns?`,
+      hierarchical_cluster: () => 'Do the rows fall into groups?',
+      graph_builder: () => `Show ${a.y} by ${a.x}`,
+      diagnostic: () => `How well does ${list(a.score)} separate ${a.truth}?`,
+      survival: () => (a.group ? `Does survival differ by ${a.group}?` : `What does survival look like over ${a.time}?`),
+      variability: () => `Where does the variation in ${a.y} come from?`,
+      control_chart: () => `Is ${a.y} stable over time?`,
+      dose_response: () => `What is the curve of ${a.y} against ${a.x}?`,
+      response_screening: () => `Which of ${L(a.y).length} columns differ by ${a.x}?`,
+      linearity: () => `Is ${a.y} linear in ${a.x}?`,
+      reference_interval: () => `What is the normal range of ${a.y}?`,
+      precision: () => `How precise is ${a.y}?`,
+      stability: () => `How long is ${a.y} stable?`,
+      limit_of_detection: () => 'What is the limit of detection?',
+      partition: () => `Which splits best predict ${a.y}?`,
+      differential_expression: () => `Which features differ by ${a.class}?`,
+      classifier: () => `Can the features predict ${a.class}?`,
+      classification_performance: () => `How good are the calls against ${a.truth}?`,
+      heatmap: () => 'How do the samples cluster?',
+      consensus_cluster: () => 'Are there stable groups of samples?',
+      expression_qc: () => 'Is the expression data clean?',
+      tabulate: () => `A summary table by ${list(a.row_groups, 2)}`,
+    }[s.tool];
+    let out = ''; try { out = q ? q() : ''; } catch (_) { out = ''; }
+    return out && !/undefined|\bnull\b/.test(out) ? out : s.say;
+  }
+
+  // ---------------------------------------------------------------- small pictures of the columns
+  function svgEl(tag, attrs) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; }
+  function miniPlot(c) {
+    const W = 120, H = 30; const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'xMinYMax meet', role: 'img' });
+    if (c.type === 'continuous') {
+      const b = c.bins || []; const mx = Math.max(1, ...b); const bw = W / Math.max(1, b.length);
+      b.forEach((v, i) => { const hh = v ? Math.max(2, (v / mx) * (H - 2)) : 0; if (hh) svg.append(svgEl('rect', { x: i * bw + 1, y: H - hh, width: Math.max(1, bw - 2), height: hh, rx: 1, fill: '#00aeef' })); });
+      svg.setAttribute('aria-label', `${c.name}: histogram of ${c.n} values${c.min != null ? `, ${K.fmt.best(c.min)} to ${K.fmt.best(c.max)}` : ''}`);
+    } else if (c.n_levels > 12 && c.n_levels >= c.n * 0.9) {
+      // An id or label column: every value differs, so bars would say nothing. A quiet rule stands in.
+      svg.append(svgEl('line', { x1: 1, y1: H - 1, x2: W - 1, y2: H - 1, stroke: '#5c6471', 'stroke-width': 2, 'stroke-dasharray': '3 3' }));
+      svg.setAttribute('aria-label', `${c.name}: ${c.n_levels} distinct values`);
+    } else {
+      const lv = c.levels || []; const mx = Math.max(1, ...lv.map((l) => l.count)); const bw = Math.min(22, W / Math.max(1, lv.length));
+      lv.forEach((l, i) => { const hh = Math.max(2, (l.count / mx) * (H - 2)); svg.append(svgEl('rect', { x: i * bw + 1, y: H - hh, width: Math.max(2, bw - 3), height: hh, rx: 1, fill: '#2f6189' })); });
+      svg.setAttribute('aria-label', `${c.name}: ${c.n_levels} level${c.n_levels === 1 ? '' : 's'}; ${lv.slice(0, 4).map((l) => `${l.level} ${l.count}`).join(', ')}`);
+    }
+    return svg;
+  }
+  function columnsCard(cur, cols, prof, tables) {
+    const open = h('button', { class: 'hm-link', type: 'button', text: 'Open data table' });
+    open.onclick = () => K.analyze.send(ctx, 'data_table', cur.id, {}, (P.byTool.data_table || {}).label || 'Data Table');
+    const top = h('div', { class: 'hm-tcard-top' }, h('span', { class: 'hm-tname', text: cur.name }), h('span', { class: 'hm-muted', text: `${cur.id} · ${cur.nrow} rows, ${cols.length} column${cols.length === 1 ? '' : 's'}` }), open);
+    const card = h('section', { class: 'hm-card hm-tcard', 'aria-label': `Table ${cur.name}` }, top);
+    if (tables.length > 1) {
+      const sw = h('div', { class: 'hm-switch', role: 'group', 'aria-label': 'Choose a table' });
+      // The six most recent tables (and the chosen one); a long session gets a toggle instead of a wall of buttons.
+      const MAX = 6; const recent = tables.slice(-MAX);
+      const shown = ui.allTables ? tables : (recent.includes(cur) ? recent : [cur, ...recent.slice(1)]);
+      for (const d of shown) { const b = h('button', { type: 'button', 'aria-pressed': d.id === cur.id ? 'true' : 'false', text: `${d.name} (${d.id})` }); b.onclick = () => { if (active === d.id) return; active = d.id; ui.openCat = null; render(last); ensureProfile(); }; sw.append(b); }
+      if (tables.length > MAX) { const t = h('button', { type: 'button', class: 'hm-more-tables', 'aria-expanded': ui.allTables ? 'true' : 'false', text: ui.allTables ? 'Show recent tables only' : `Show all ${tables.length} tables` }); t.onclick = () => { ui.allTables = !ui.allTables; render(last); root.querySelector('.hm-more-tables')?.focus(); }; sw.append(t); }
+      card.append(sw);
+    }
+    const grid = h('div', { class: 'hm-cols' });
+    if (prof && prof.columns) {
+      for (const c of prof.columns) grid.append(h('div', { class: 'hm-col' }, miniPlot(c), h('div', { class: 'nm', text: c.name, title: c.name }), h('div', { class: 'ty', text: c.type === 'continuous' ? (c.min != null ? `${K.fmt.best(c.min)} to ${K.fmt.best(c.max)}` : 'no values') : c.n_levels > 12 && c.n_levels >= c.n * 0.9 ? `${c.n_levels} distinct values` : `${c.n_levels} level${c.n_levels === 1 ? '' : 's'}` })));
+      if (prof.ncol > prof.columns.length) grid.append(h('div', { class: 'hm-more', text: `+${prof.ncol - prof.columns.length} more` }));
+    } else {
+      for (const c of cols.slice(0, 8)) grid.append(h('div', { class: 'hm-col' }, h('div', { class: 'nm', text: c.name, title: c.name }), h('div', { class: 'ty', text: c.type === 'continuous' ? 'continuous' : `${c.n_levels != null ? c.n_levels + ' levels' : 'nominal'}` })));
+      if (cols.length > 8) grid.append(h('div', { class: 'hm-more', text: `+${cols.length - 8} more` }));
+    }
+    card.append(grid);
+    return card;
+  }
+
+  // ---------------------------------------------------------------- tables and saved work
+  // One dialog for everything the user has: the tables in memory (with their named subsets) and, in local mode, the tables autosaved
+  // on this machine in earlier sessions, which can be brought back or removed (restore_session).
+  const ago = (iso) => { const t = Date.parse(iso); if (!Number.isFinite(t)) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' day(s) ago'; };
+  function savedDialog(tables) {
+    const overlay = h('div', { class: 'sl-modal' }); const close = () => overlay.remove();
+    const x = h('button', { class: 'sl-btn', type: 'button', text: '×', title: 'Close', 'aria-label': 'Close' }); x.onclick = close;
+    const note = h('div', { class: 'hm-note', role: 'status', 'aria-live': 'polite' });
+    const loaded = h('div'), saved = h('div');
+    const show = async (id) => { active = id; ui.openCat = null; close(); try { const r = await ctx.call({ dataset: id }); if (r && r.structuredContent && !r.isError) render(r.structuredContent); else render(last); } catch { render(last); } };
+    const drawLoaded = (list) => {
+      loaded.replaceChildren(h('h3', { text: 'Loaded now (' + list.length + ')' }));
+      if (!list.length) loaded.append(h('div', { class: 'hm-muted', text: 'No table is loaded.' }));
+      for (const d of list) {
+        const subs = d.subsets || [];
+        const b = h('button', { class: 'hm-btn', type: 'button', 'data-show': d.id, text: d.id === active ? 'Showing' : 'Show' }); b.disabled = d.id === active; b.onclick = () => show(d.id);
+        const row = h('div', { class: 'hm-saved-row' }, h('span', { class: 'w' }, h('span', { class: 'nm', text: d.name }), h('span', { class: 'sub', text: d.id + ' · ' + d.nrow + ' rows, ' + (d.columns || []).length + ' columns' + (subs.length ? ' · subsets: ' + subs.map((s) => s.name + (s.n != null ? ' (' + s.n + ')' : '')).join(', ') : '') })), b);
+        if (subs.length) { const o = h('button', { class: 'hm-btn', type: 'button', text: 'Open subsets', title: 'Opens the data table, where the Subsets menu selects each one' }); o.onclick = () => { close(); sendText('Stemleaf: open the Data Table (tool data_table) on dataset ' + d.id + ', and show the tile.'); }; row.append(o); }
+        loaded.append(row);
+      }
+    };
+    const drawSaved = async () => {
+      saved.replaceChildren(h('h3', { text: 'Autosaved on this machine' }), h('div', { class: 'hm-muted', text: 'Looking…' }));
+      if (!ctx || ctx.standalone || !ctx.callTool) { saved.replaceChildren(h('h3', { text: 'Autosaved on this machine' }), h('div', { class: 'hm-muted', text: 'This saved page has no server. Ask Claude to run restore_session.' })); return; }
+      let r = null; try { r = await ctx.callTool('restore_session', {}); } catch (e) { r = { isError: true, content: [{ text: String(e && e.message) }] }; }
+      const s = (r && r.structuredContent) || {};
+      saved.replaceChildren(h('h3', { text: 'Autosaved on this machine' }));
+      if (!r || r.isError) { saved.append(h('div', { class: 'hm-muted', 'data-saved': 'off', text: s.error === 'not local' ? 'This server keeps nothing between sessions. Use Export in the data table to keep a table with its row states and subsets, and load the file again later.' : 'The autosaved tables could not be read.' })); return; }
+      const list = s.autosaves || []; const old = list.filter((a) => !a.this_session);
+      if (!list.length) { saved.append(h('div', { class: 'hm-muted', 'data-saved': 'none', text: 'Nothing is autosaved yet. A table is saved a few seconds after you change it (row states, subsets, new columns).' })); return; }
+      const act = async (args, doing, tool) => {
+        note.textContent = doing;
+        try {
+          const q = await ctx.callTool(tool || 'restore_session', args); const qs = (q && q.structuredContent) || {};
+          note.textContent = String((q && q.content && q.content[0] && q.content[0].text) || '').split('\n')[0];
+          if (qs.restored && qs.restored.length) {
+            const id = qs.restored[0].id; active = id; const r2 = await ctx.call({ dataset: id });
+            if (r2 && r2.structuredContent && !r2.isError) { render(r2.structuredContent); drawLoaded(r2.structuredContent.datasets || []); }
+            if (K.chat) K.chat.pushNote('The user restored ' + qs.restored.length + ' autosaved table(s) in the Stemleaf Home tile: ' + qs.restored.map((t) => t.id + ' "' + t.name + '"').join(', ') + '.', {}, {}, true);
+          }
+          await drawSaved();
+        } catch (e) { note.textContent = 'That did not work: ' + (e && e.message); }
+      };
+      for (const a of list) {
+        const row = h('div', { class: 'hm-saved-row', 'data-file': a.file }, h('span', { class: 'w' }, h('span', { class: 'nm', text: a.name || a.file }), h('span', { class: 'sub', text: (a.nrow != null ? a.nrow + ' rows, ' + a.ncol + ' columns · ' : '') + 'saved ' + ago(a.saved_at) + (a.this_session ? ' · this session, already loaded' : '') })));
+        if (!a.this_session) {
+          const rb = h('button', { class: 'hm-btn', type: 'button', 'data-restore': a.file, text: 'Restore' }); rb.onclick = () => act({ file: a.file }, 'Restoring…');
+          const db = h('button', { class: 'hm-btn', type: 'button', text: 'Remove' }); let armed = false;
+          db.onclick = () => { if (!armed) { armed = true; db.textContent = 'Remove for good?'; setTimeout(() => { armed = false; db.textContent = 'Remove'; }, 4000); return; } act({ file: a.file }, 'Removing…', 'discard_autosave'); };
+          row.append(rb, db);
+        }
+        saved.append(row);
+      }
+      if (old.length > 1) { const all = h('button', { class: 'hm-btn', type: 'button', text: 'Restore all ' + Math.min(old.length, 20) + ' from earlier sessions' }); all.onclick = () => act({ all: true }, 'Restoring…'); saved.append(h('div', { class: 'hm-saved-foot' }, all)); }
+      if (s.directory) saved.append(h('div', { class: 'hm-muted', style: { marginTop: '8px', fontSize: '12px' }, text: 'Folder: ' + s.directory + '. Files older than 14 days are removed.' }));
+    };
+    overlay.append(h('div', { class: 'sl-modal-box hm-saved', role: 'dialog', 'aria-label': 'Tables and saved work' }, h('div', { class: 'sl-modal-head' }, h('span', { class: 'sl-title', text: 'Tables and saved work' }), x), loaded, saved, note));
+    overlay.addEventListener('mousedown', (ev) => { if (ev.target === overlay) close(); });
+    overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+    const jb = h('button', { class: 'hm-btn', type: 'button', 'data-act': 'join-from-saved' }, icon('join', 16), 'Join two tables…'); jb.onclick = () => { close(); joinDialog((last && last.datasets) || tables, active); };
+    loaded.after(h('div', { class: 'hm-saved-foot' }, jb));
+    document.body.append(overlay); drawLoaded(tables); drawSaved(); x.focus();
+  }
+
+  // ---------------------------------------------------------------- join two tables
+  // Adds the columns of a second table (labels, keys, annotations) to the rows of the first by matching key columns; runs the join
+  // tool and shows the new table. Both tables must already be loaded.
+  const JOIN_TYPES = [
+    { v: 'left', t: 'Every row of the first table', s: 'Rows with no match get empty cells in the added columns. Use this to add labels.' },
+    { v: 'inner', t: 'Only rows found in both', s: 'Rows without a match are dropped.' },
+    { v: 'full', t: 'Every row of both tables', s: 'Unmatched rows of either table are kept.' },
+    { v: 'right', t: 'Every row of the second table', s: 'Rows of the first table with no match are dropped.' },
+  ];
+  function joinDialog(tables, firstId) {
+    const overlay = h('div', { class: 'sl-modal' }); const close = () => overlay.remove();
+    const x = h('button', { class: 'sl-btn', type: 'button', text: '×', title: 'Close', 'aria-label': 'Close' }); x.onclick = close;
+    const note = h('div', { class: 'sl-launch-msg', role: 'status', 'aria-live': 'polite' });
+    const box = h('div', { class: 'sl-modal-box hm-join', role: 'dialog', 'aria-label': 'Join tables' }, h('div', { class: 'sl-modal-head' }, h('span', { class: 'sl-title', text: 'Join tables' }), x));
+    overlay.append(box); overlay.addEventListener('mousedown', (ev) => { if (ev.target === overlay) close(); }); overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+    document.body.append(overlay);
+    if (tables.length < 2) {
+      box.append(h('p', { class: 'hm-muted', 'data-join': 'need-two', text: 'A join needs two loaded tables: the one to add to, and the one that holds the extra columns. Load the second file with "Load a table", then open this again.' }));
+      x.focus(); return;
+    }
+    const opt = (d) => h('option', { value: d.id, text: d.name + ' (' + d.id + ', ' + d.nrow + ' rows)' });
+    const selL = h('select', { 'aria-label': 'First table', 'data-join': 'left' }, ...tables.map(opt));
+    const selR = h('select', { 'aria-label': 'Second table', 'data-join': 'right' }, ...tables.map(opt));
+    selL.value = firstId && tables.some((d) => d.id === firstId) ? firstId : tables[0].id;
+    selR.value = (tables.find((d) => d.id !== selL.value) || tables[0]).id;
+    const T = (id) => tables.find((d) => d.id === id);
+    const colsOf = (id) => ((T(id) || {}).columns || []);
+    let pairs = [];
+    const guess = () => { const L = colsOf(selL.value), R = colsOf(selR.value); const same = L.filter((c) => R.some((r) => r.name === c.name && r.type === c.type));
+      // prefer an id-like shared column: nominal with many levels, else the first shared one
+      const best = same.slice().sort((a, b) => (b.type === 'nominal' ? (b.n_levels || 0) : 0) - (a.type === 'nominal' ? (a.n_levels || 0) : 0))[0];
+      pairs = [best ? { l: best.name, r: best.name } : { l: (L[0] || {}).name || '', r: (R[0] || {}).name || '' }]; };
+    const keysHost = h('div', { class: 'hm-join-keys' });
+    const typeHost = h('div', { class: 'hm-join-types', role: 'radiogroup', 'aria-label': 'Rows to keep' });
+    let type = 'left';
+    for (const jt of JOIN_TYPES) { const r = h('input', { type: 'radio', name: 'hm-join-type', value: jt.v }); r.checked = jt.v === type; r.onchange = () => { type = jt.v; };
+      typeHost.append(h('label', { class: 'hm-join-type' }, r, h('span', null, h('span', { class: 'nm', text: jt.t }), h('span', { class: 'sub', text: jt.s })))); }
+    const nameIn = h('input', { type: 'text', maxlength: '80', placeholder: 'Name of the new table (optional)', 'aria-label': 'Name of the new table' });
+    const summary = h('div', { class: 'hm-muted hm-join-sum' });
+    const colSel = (id, val, on, label) => { const s = h('select', { 'aria-label': label }, ...colsOf(id).map((c) => h('option', { value: c.name, text: c.name + (c.type === 'continuous' ? '  (number)' : '  (text)') }))); s.value = val; s.onchange = () => { on(s.value); drawKeys(); }; return s; };
+    const problem = () => { if (selL.value === selR.value) return 'Choose two different tables.';
+      for (const p of pairs) { const a = colsOf(selL.value).find((c) => c.name === p.l), b = colsOf(selR.value).find((c) => c.name === p.r); if (!a || !b) return 'Choose a key column in each table.';
+        if (a.type !== b.type) return '"' + p.l + '" is ' + (a.type === 'continuous' ? 'a number' : 'text') + ' in the first table but "' + p.r + '" is ' + (b.type === 'continuous' ? 'a number' : 'text') + ' in the second. Keys must be the same kind; change one in the data table (column info) first.'; }
+      if (new Set(pairs.map((p) => p.l)).size !== pairs.length) return 'The same key column is listed twice.';
+      return ''; };
+    function drawKeys() {
+      keysHost.replaceChildren(h('div', { class: 'hm-join-keyhead' }, h('span', { text: 'Match where' }), h('span'), h('span', { text: 'equals' }), h('span')));
+      pairs.forEach((p, i) => { const rm = h('button', { class: 'sl-btn', type: 'button', text: '×', title: 'Remove this key', 'aria-label': 'Remove this key' }); rm.disabled = pairs.length === 1; rm.onclick = () => { pairs.splice(i, 1); drawKeys(); };
+        keysHost.append(h('div', { class: 'hm-join-key' }, colSel(selL.value, p.l, (v) => { p.l = v; }, 'Key column in the first table'), h('span', { class: 'hm-muted', text: '=' }), colSel(selR.value, p.r, (v) => { p.r = v; }, 'Key column in the second table'), rm)); });
+      const add = h('button', { class: 'sl-btn', type: 'button', text: 'Add another key column' }); add.onclick = () => { const L = colsOf(selL.value), R = colsOf(selR.value); pairs.push({ l: (L.find((c) => !pairs.some((p) => p.l === c.name)) || L[0] || {}).name || '', r: (R[0] || {}).name || '' }); drawKeys(); };
+      keysHost.append(add);
+      const keysR = new Set(pairs.map((p) => p.r)); const added = colsOf(selR.value).filter((c) => !keysR.has(c.name)).map((c) => c.name);
+      summary.textContent = added.length ? 'Adds ' + added.length + ' column' + (added.length === 1 ? '' : 's') + ' from the second table: ' + added.slice(0, 8).join(', ') + (added.length > 8 ? ', and ' + (added.length - 8) + ' more' : '') + '.' : 'The second table has no columns besides its keys, so nothing would be added.';
+      const pr = problem(); note.textContent = pr; ok.disabled = !!pr;
+    }
+    const ok = h('button', { class: 'sl-btn primary', type: 'button', 'data-join': 'ok', text: 'Join' });
+    const cancel = h('button', { class: 'sl-btn', type: 'button', text: 'Cancel' }); cancel.onclick = close;
+    ok.onclick = async () => {
+      const pr = problem(); if (pr) { note.textContent = pr; return; }
+      if (!ctx || ctx.standalone || !ctx.callTool) { note.textContent = 'This saved page has no server. Ask Claude to join the two tables.'; return; }
+      const same = pairs.every((p) => p.l === p.r);
+      const args = { dataset: selL.value, right: selR.value, by: pairs.map((p) => p.l), type };
+      if (!same) args.right_by = pairs.map((p) => p.r);
+      if (nameIn.value.trim()) args.name = nameIn.value.trim();
+      ok.disabled = true; note.textContent = 'Joining…';
+      try {
+        const r = await ctx.callTool('join', args); const s = (r && r.structuredContent) || {};
+        if (!r || r.isError || !s.id) { note.textContent = String((r && r.content && r.content[0] && r.content[0].text) || 'The join did not work.').replace(/^join( failed)?:\s*/i, ''); ok.disabled = false; return; }
+        active = s.id; asked.add(s.id);
+        if (K.chat) K.chat.pushNote('The user joined ' + selL.value + ' with ' + selR.value + ' in the Stemleaf Home tile (' + type + ' join on ' + pairs.map((p) => p.l + (p.l === p.r ? '' : ' = ' + p.r)).join(', ') + '): new table ' + s.id + ' "' + s.name + '" (' + s.nrow + ' rows).', {}, { nrow: s.nrow }, true);
+        close(); const r2 = await ctx.call({ dataset: s.id }); if (r2 && r2.structuredContent && !r2.isError) render(r2.structuredContent);
+      } catch (e) { note.textContent = 'The join did not work: ' + (e && e.message); ok.disabled = false; }
+    };
+    selL.onchange = () => { if (selR.value === selL.value) selR.value = (tables.find((d) => d.id !== selL.value) || tables[0]).id; guess(); drawKeys(); };
+    selR.onchange = () => { guess(); drawKeys(); };
+    box.append(
+      h('p', { class: 'hm-muted', style: { margin: '0 0 10px' }, text: 'Adds the columns of a second table (labels, groups, annotations) to the rows of the first, matching on one or more key columns. The result is a new table; both originals stay as they are.' }),
+      h('div', { class: 'hm-join-row' }, h('label', { text: 'First table (add to)' }), selL), h('div', { class: 'hm-join-row' }, h('label', { text: 'Second table (take from)' }), selR),
+      keysHost, summary, h('div', { class: 'hm-join-sec', text: 'Rows to keep' }), typeHost, h('div', { class: 'hm-join-row' }, h('label', { text: 'New table name' }), nameIn), note,
+      h('div', { class: 'sl-launch-actions-row', style: { justifyContent: 'flex-end' } }, cancel, ok));
+    guess(); drawKeys(); selR.focus();
+  }
+
+  // ---------------------------------------------------------------- loading a table
+  // One path for a file, pasted text and a sample: the tool loads the table into server memory, then Home redraws on it.
+  async function runLoad(note, tool, args, what) {
+      if (!ctx || ctx.standalone || !ctx.callTool) { note.textContent = `This saved page has no server: ask Claude to ${tool === 'load_sample_table' ? 'load the sample table ' + args.sample : 'load the file with load_table'}.`; return; }
+      note.textContent = 'Loading…';
+      try {
+        const r = await ctx.callTool(tool, args);
+        const s = r && r.structuredContent;
+        if (!s || r.isError) { note.textContent = 'The table did not load' + (r && r.content && r.content[0] ? ': ' + r.content[0].text : '.'); return; }
+        note.textContent = `Loaded ${s.name} (${s.nrow} rows, ${(s.columns || []).length} columns).`;
+        active = s.id; ui.showLoad = false;
+        if (K.chat) K.chat.pushNote(`The user loaded ${what} in the Stemleaf Home tile: ${s.id} "${s.name}" (${s.nrow} rows, ${(s.columns || []).length} columns).`, {}, { nrow: s.nrow }, true);
+        asked.add(s.id);
+        const r2 = await ctx.call({ dataset: s.id });
+        if (r2 && r2.structuredContent && !r2.isError) render(r2.structuredContent);
+      } catch (e) { note.textContent = 'The table did not load: ' + (e && e.message); }
+  }
+  /** "Try a sample table": a quiet line of links (each link's tooltip says what the table holds), so the start screen stays short. */
+  function sampleRow() {
+    const note = h('div', { class: 'hm-note', role: 'status' });
+    const btns = SAMPLES.map((s) => { const b = h('button', { class: 'hm-link hm-sample', type: 'button', 'data-sample': s.key, title: s.about }, s.title);
+      b.onclick = () => runLoad(note, 'load_sample_table', { sample: s.key }, `the sample table ${s.key}`); return b; });
+    return h('div', { class: 'hm-samples quiet', role: 'group', 'aria-label': 'Try a sample table' }, h('span', { class: 'hm-muted', text: 'Or try a sample table:' }), ...btns, note);
+  }
+  function loadArea(sc, empty) {
+    const note = h('div', { class: 'hm-note', role: 'status' });
+    const nameBox = h('input', { type: 'text', placeholder: 'Table name (optional)', maxlength: '80', 'aria-label': 'Table name (optional)' });
+    const file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,.json,text/csv,application/json', class: 'hm-sr', tabindex: '-1', 'aria-hidden': 'true' });
+    const doLoad = (text, name) => { if (!text || !text.trim()) { note.textContent = 'Nothing to load.'; return; } return runLoad(note, 'load_table', { content: text, name: name || undefined }, 'a table'); };
+    const samples = empty ? sampleRow() : null;
+    const readFile = (f) => { if (!f) return; const rd = new FileReader(); rd.onload = () => doLoad(String(rd.result || ''), nameBox.value.trim() || f.name.replace(/\.[^.]+$/, '')); rd.readAsText(f); };
+    file.addEventListener('change', () => readFile(file.files && file.files[0]));
+    const choose = h('button', { class: 'hm-btn primary hm-choose', type: 'button' }, icon('load', 18, { mono: true }), 'Choose a file');
+    choose.onclick = () => file.click();
+    const drop = h('div', { class: 'hm-drop' }, icon('load', 32), h('div', { class: 'big', text: empty ? 'Start with a table' : 'Load another table' }),
+      h('div', { class: 'hm-muted', text: 'Drop a CSV, TSV or JSON file here, choose one, or paste the text.' }), choose, file);
+    drop.addEventListener('dragover', (ev) => { ev.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (ev) => { ev.preventDefault(); drop.classList.remove('over'); const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]; readFile(f); });
+    const paste = h('textarea', { placeholder: 'Paste CSV, TSV or JSON here', 'aria-label': 'Table text to load' });
+    const pasteBtn = h('button', { class: 'hm-btn', type: 'button', text: 'Load pasted text' }); pasteBtn.onclick = () => doLoad(paste.value, nameBox.value.trim() || 'pasted');
+    const det = h('details', { class: 'hm-paste' }, h('summary', { text: 'Paste text instead' }), paste, h('div', { class: 'hm-row' }, nameBox, pasteBtn));
+    const left = () => h('div', null, drop, det, note, samples, about, h('div', { class: 'hm-muted', text: 'Files stay on this machine and in server memory for this session; nothing is stored at rest. You can also ask Claude to load a file.' }));
+    const st = sc.stem;
+    /* The explainer is closed until asked for: it is read once, and open it took a third of the start screen. */
+    const about = empty && st && st.lines && K.stem ? h('details', { class: 'hm-paste hm-stem' }, h('summary', { text: 'What a stem and leaf shows' }),
+      h('div', { class: 'hm-muted', text: 'Each value is split into a stem (left of the line) and a leaf, so the shape of the data appears as you write it down. Example values:' }),
+      K.stem.render(st.lines, { n: st.n })) : null;
+    return h('section', { class: 'hm-card hm-load solo', id: 'hm-load', 'aria-label': 'Load a table' }, left());
+  }
+
+  // ---------------------------------------------------------------- the catalogue: categories, search, items
+  let tip = null;
+  function showTip(anchor, text) {
+    if (!tip) { tip = h('div', { class: 'hm-tip', role: 'tooltip', id: 'hm-tip' }); document.body.append(tip); }
+    tip.textContent = text; tip.hidden = false;
+    const r = anchor.getBoundingClientRect(); const w = Math.min(340, window.innerWidth - 16);
+    tip.style.maxWidth = w + 'px';
+    tip.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + window.innerWidth - w - 8)) + 'px';
+    tip.style.top = (window.scrollY + r.bottom + 4) + 'px';
+  }
+  const hideTip = () => { if (tip) tip.hidden = true; };
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideTip(); });
+  window.addEventListener('scroll', hideTip, true);
+
+  let descN = 0;
+  function itemButton(p, env, withGroup) {
+    const ok = !env.cur ? true : (P ? P.fits(p, env.cols) : true);
+    const id = 'hm-d' + (++descN);
+    const full = (p.when || '') + (ok ? '' : ' This table has no columns of the types it needs.');
+    const b = h('button', { class: 'hm-an', type: 'button', 'data-tool': p.tool, 'aria-describedby': id, ...(ok ? {} : { 'aria-disabled': 'true' }) },
+      icon(p.tool, 24), h('span', null, h('span', { class: 'nm', text: p.label }), h('span', { class: 'pu', text: PURPOSE[p.tool] || shortWhen(p.when) }), withGroup ? h('span', { class: 'gp', text: catOfGroup(p.group, env.cats) }) : null),
+      h('span', { class: 'hm-sr', id, text: full }));
+    b.addEventListener('mouseenter', () => showTip(b, full)); b.addEventListener('mouseleave', hideTip);
+    b.addEventListener('focus', () => showTip(b, full)); b.addEventListener('blur', hideTip);
+    b.onclick = () => {
+      hideTip();
+      if (!ok) { env.say(`${p.label} needs columns this table does not have.`); return; }
+      if (!env.cur && !p.noDataset) { env.say(`Load or choose a table first, then open ${p.label}.`); status('Load or choose a table first.'); return; }
+      K.analyze.open(ctx, (P && P.byTool[p.tool]) || p, env.cols, active);
+    };
+    return b;
+  }
+  const shortWhen = (w) => { const s = String(w || '').split(/[:.;]/)[0].split(/\s+/); return s.slice(0, 8).join(' ') + (s.length > 8 ? '…' : ''); };
+  const norm = (s) => String(s || '').toLowerCase().replace(/[-_/]+/g, ' ');
+  function matches(p, q, cats) {
+    const hay = norm([p.label, p.tool, p.group, catOfGroup(p.group, cats), p.when, PURPOSE[p.tool], WORDS[p.tool]].join(' '));
+    // Each word the user typed must start a word in the entry ("roc" finds ROC, not "process").
+    return norm(q).split(/\s+/).filter(Boolean).every((t) => new RegExp('(^|[^a-z0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(hay));
+  }
+
+  function analysesSection(sc, cur, cols) {
+    const cats = categories(sc);
+    const host = h('div', { class: 'hm-all' });
+    const live = h('div', { class: 'hm-note', role: 'status', 'aria-live': 'polite' });
+    const env = { cur, cols, cats, say: (t) => { live.textContent = t; } };
+    const input = h('input', { type: 'search', placeholder: 'Search, for example ROC or limit of detection', 'aria-label': 'Search analyses', value: ui.query });
+    const search = h('label', { class: 'hm-search' }, icon('search', 18), input);
+    const body = h('div');
+    const total = catalogue(sc).length;
+    const allBtn = h('button', { class: 'hm-allbtn', type: 'button', 'data-act': 'show-all' });
+    const draw = (focusKey) => {
+      allBtn.textContent = ui.showAll ? 'Show categories' : `Show all ${total}`; allBtn.setAttribute('aria-pressed', ui.showAll ? 'true' : 'false'); allBtn.title = ui.showAll ? 'Back to the categories' : 'Every analysis on one page, grouped by category';
+      body.replaceChildren(); descN = 0;
+      const q = ui.query.trim();
+      if (q) {
+        const hits = catalogue(sc).filter((p) => matches(p, q, cats));
+        live.textContent = hits.length ? `${hits.length} ${hits.length === 1 ? 'analysis matches' : 'analyses match'} "${q}".` : '';
+        body.append(hits.length ? h('div', { class: 'hm-card hm-panel' }, h('div', { class: 'hm-ans' }, ...hits.map((p) => itemButton(p, env, true))))
+          : h('div', { class: 'hm-card hm-none', text: `No analysis matches "${q}". Try a statistic or a task, such as ROC, Bland-Altman or shelf life.` }));
+        return;
+      }
+      live.textContent = '';
+      if (ui.showAll) {
+        // Every analysis at once, grouped under its category.
+        const panel = h('div', { class: 'hm-card hm-panel', id: 'hm-allpanel', role: 'region', 'aria-label': 'All analyses' });
+        for (const c of cats) panel.append(h('div', { class: 'hm-allsec' }, icon(c.icon, 20), h('span', { text: c.name }), h('span', { class: 'n', text: `${c.items.length}` })), h('div', { class: 'hm-ans' }, ...c.items.map((p) => itemButton(p, env, false))));
+        body.append(panel);
+        return;
+      }
+      const grid = h('div', { class: 'hm-cats' });
+      for (const c of cats) {
+        const open = ui.openCat === c.key;
+        const b = h('button', { class: 'hm-card hm-cat', type: 'button', 'data-cat': c.key, 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'hm-catpanel' },
+          h('span', { class: 'ic' }, icon(c.icon, 26)), h('span', null, h('span', { class: 't', text: c.name }), h('span', { class: 's', style: { display: 'block' }, text: `${c.items.length} ${c.items.length === 1 ? 'analysis' : 'analyses'}` })));
+        b.onclick = () => { ui.openCat = open ? null : c.key; draw(c.key); };
+        grid.append(b);
+      }
+      body.append(grid);
+      const oc = cats.find((c) => c.key === ui.openCat);
+      if (oc) {
+        const panel = h('div', { class: 'hm-card hm-panel', id: 'hm-catpanel', role: 'region', 'aria-label': oc.name },
+          h('div', { class: 'hm-panel-head' }, h('b', { text: oc.name }), h('span', { class: 'hm-muted', text: cur ? `on ${cur.name}` : 'load a table to open most of these' })),
+          h('div', { class: 'hm-ans' }, ...oc.items.map((p) => itemButton(p, env, false))));
+        if (oc.key === 'tables') {
+          const ops = h('div', { class: 'hm-ops', role: 'group', 'aria-label': 'Table operations (asks Claude)' }, h('span', { class: 'hm-muted', text: 'Ask Claude to' }));
+          for (const o of OPS) {
+            const b = h('button', { class: 'hm-btn', type: 'button', title: `Asks Claude to run ${o.tool}` }, icon(o.icon, 16), o.label);
+            if (o.tool === 'join') { b.title = 'Add the columns of a second table by matching key columns'; b.setAttribute('data-act', 'join'); b.onclick = () => joinDialog((last && last.datasets) || [], cur ? cur.id : null); ops.append(b); continue; }
+            b.onclick = () => { if (!cur) { env.say('Load or choose a table first.'); return; } sendText(`In Stemleaf, I want to ${o.verb} table ${cur.id} "${cur.name}". Ask me for anything you need, then run ${o.tool}.`); };
+            ops.append(b);
+          }
+          panel.append(ops);
+        }
+        body.append(panel);
+      }
+      if (focusKey) { const f = body.querySelector(`[data-cat="${focusKey}"]`); if (f) f.focus(); }
+    };
+    input.addEventListener('input', () => { ui.query = input.value; draw(); });
+    allBtn.onclick = () => { ui.showAll = !ui.showAll; if (ui.showAll) { ui.query = ''; input.value = ''; } draw(); allBtn.focus(); };
+    host.append(h('div', { class: 'hm-allhead' }, h('h2', { class: 'hm-label', text: 'All analyses' }), search, allBtn), body, live);
+    draw();
+    return host;
+  }
+
+  // ---------------------------------------------------------------- the page
+  function render(sc) {
+    last = sc; hideTip();
+    if (sc.profile && sc.profile.id) profiles[sc.profile.id] = sc.profile;
+    if (sc.error) { root.replaceChildren(h('div', { class: 'sl-notice', role: 'alert', text: 'Error: ' + sc.error })); return; }
+    const tables = sc.datasets || [];
+    if (!active || !tables.some((d) => d.id === active)) active = sc.dataset || (tables.length ? tables[tables.length - 1].id : null);
+    const cur = tables.find((d) => d.id === active) || null;
+    const cols = cur ? (cur.columns || []).map((c) => ({ name: c.name, type: c.type, n_levels: c.n_levels })) : [];
+    const types = Object.fromEntries(cols.map((c) => [c.name, c.type]));
+    if (cur && K.analyze) { K.analyze._columns = cols; K.analyze._dataset = cur.id; K.analyze._nrow = cur.nrow; }
+    const parts = [];
+
+    // header
+    const loadBtn = h('button', { class: 'hm-btn hm-loadbtn', type: 'button', 'aria-controls': 'hm-load', 'aria-expanded': (!cur || ui.showLoad) ? 'true' : 'false' }, icon('load', 18), 'Load a table');
+    const savedBtn = h('button', { class: 'hm-btn', type: 'button', 'data-act': 'saved', title: 'Every table in memory, its subsets, and the tables autosaved on this machine' }, icon('data_table', 18), tables.length ? 'Tables (' + tables.length + ')' : 'Saved work');
+    savedBtn.onclick = () => savedDialog(tables);
+    loadBtn.onclick = () => { if (cur) { ui.showLoad = !ui.showLoad; render(last); } const c = root.querySelector('.hm-choose'); if (c) { c.scrollIntoView({ block: 'nearest' }); c.focus(); } else root.querySelector('.hm-loadbtn')?.focus(); };
+    parts.push(h('header', { class: 'hm-head' }, K.brand ? K.brand.lockup('Interactive statistics for Claude') : h('div', { class: 'sl-brand-name', text: 'Stemleaf' }), h('div', { class: 'hm-headbtns' }, savedBtn, loadBtn)));
+
+    if (!cur || ui.showLoad) parts.push(loadArea(sc, !cur));
+    if (cur) parts.push(columnsCard(cur, cols, profiles[cur.id] || null, tables), sampleRow(false));
+
+    // ask in plain words
+    const sug = cur && P ? P.suggest(cols, { max: 6, nrow: cur.nrow }) : [];
+    const qs = sug.map((s) => question(s, types));
+    const input = h('input', { type: 'text', placeholder: cur ? (qs[0] || 'What would you like to know about this table?') : 'What can Stemleaf do with my data?', 'aria-label': 'Your question for Claude', maxlength: '500' });
+    const askBtn = h('button', { class: 'hm-btn primary', type: 'button' }, 'Ask');
+    // Not a <form>: a sandboxed frame without allow-forms never fires submit.
+    const form = h('div', { class: 'hm-ask' }, input, askBtn);
+    const submit = () => { const q = input.value.trim() || input.placeholder; sendText(askText(q, cur, cols)); };
+    askBtn.onclick = submit;
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); submit(); } });
+    const chipQs = [];
+    const addQ = (q) => { if (q && !chipQs.includes(q) && !qs.slice(0, 3).includes(q) && chipQs.length < 3) chipQs.push(q); };
+    if (cur) {
+      qs.slice(3).forEach(addQ);
+      const y = cols.find((c) => c.type === 'continuous' && !/(^|_)(id|row|index|run|day|lot|batch|plate|seq)($|_)/i.test(c.name)) || cols.find((c) => c.type === 'continuous');
+      if (y) addQ(`Any outliers in ${y.name}?`);
+      if (y && cols.length >= 3) addQ(`What predicts ${y.name}?`);
+      addQ('Is anything missing or odd in this table?');
+    } else ['What can Stemleaf do?', 'Which analysis fits my data?', 'How do I load a table?'].forEach(addQ);
+    const chips = h('div', { class: 'hm-chips', role: 'group', 'aria-label': 'Example questions' }, ...chipQs.map((q) => { const b = h('button', { class: 'hm-chip', type: 'button', text: q }); b.onclick = () => sendText(askText(q, cur, cols)); return b; }));
+    parts.push(h('section', { 'aria-label': 'Ask in plain words' }, h('h2', { class: 'hm-label', text: 'Ask in plain words' }), form, chips));
+
+    // suggested for this table
+    if (cur && sug.length) {
+      const cards = sug.slice(0, 3).map((s, i) => {
+        const b = h('button', { class: 'hm-card hm-scard', type: 'button', 'data-tool': s.tool, title: s.say }, h('span', { class: 'ic' }, icon(s.tool, 44)), h('span', { class: 'q', text: qs[i] }), h('span', { class: 'cap', text: s.label }));
+        b.onclick = () => K.analyze.send(ctx, s.tool, active, s.args, s.label);
+        return b;
+      });
+      parts.push(h('section', { 'aria-label': 'Suggested for this table' }, h('h2', { class: 'hm-label', text: 'Suggested for this table' }), h('div', { class: 'hm-sug' }, ...cards)));
+    }
+
+    parts.push(analysesSection(sc, cur, cols));
+    parts.push(h('footer', { class: 'hm-foot' }, K.brand ? K.brand.footer('Built at Raiz Diagnostics') : h('div', { class: 'hm-muted', text: 'Built at Raiz Diagnostics' })));
+    root.replaceChildren(...parts);
+
+    ctx && ctx.pushContext({ dataset: active || undefined }, { n_datasets: tables.length }, false, `Stemleaf Home: ${tables.length} table(s) loaded${cur ? `; the user is looking at ${cur.id} "${cur.name}"` : ''}.`);
+    status(`Stemleaf Home · ${tables.length} table${tables.length === 1 ? '' : 's'} loaded${cur ? ` · ${cur.name} chosen` : ''}`);
+  }
+
+  /** The column pictures come with a call for that table; ask once per table when the host can. */
+  async function ensureProfile() {
+    if (!ctx || ctx.standalone || !active || profiles[active] || asked.has(active)) return;
+    asked.add(active);
+    try { const r = await ctx.call({ dataset: active }); if (r && r.structuredContent && !r.isError) render(r.structuredContent); } catch (_) { /* the card shows names and types */ }
+  }
+
+  window.__tileDebug = { render, get last() { return last; }, question, ui };
+  ctx = await K.connect({
+    toolName: 'stemleaf',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) { render(r.structuredContent); ensureProfile(); } else ctx.status('No structured content in result'); },
+  });
+  K.chat && K.chat.init(ctx);
+</script>
+</body>
+</html>

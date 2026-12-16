@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Limit of Detection</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.lod .sl-pt) { fill: #2f6189; fill-opacity: .85; }
+:where(.lod .sl-axis line) { stroke: #444; }
+:where(.lod .sl-axis text) { fill: #222; font-size: 11px; }
+:where(.lod .sl-axis-label) { font-size: 12px; }
+:where(.lod .lod-frame) { fill: none; stroke: #b9b9b9; }
+:where(.lod .lod-lob) { stroke: #555; stroke-width: 1.4; stroke-dasharray: 6 4; }
+:where(.lod .lod-lod) { stroke: #d0021b; stroke-width: 1.8; }
+:where(.lod .lod-mean) { stroke: #222; stroke-width: 2; }
+:where(.lod .lod-lbl) { font-size: 10.5px; fill: #333; }
+:where(.lod .lod-lbl.red) { fill: #b00016; }
+:where(.lod .lod-curve) { fill: none; stroke: #d0021b; stroke-width: 2; }
+:where(.lod .lod-band) { fill: rgba(208, 2, 27, .13); stroke: none; }
+:where(.lod .lod-level) { stroke: #888; stroke-width: 1; stroke-dasharray: 5 4; }
+:where(.lod .lod-drop) { stroke: #d0021b; stroke-width: 1.2; stroke-dasharray: 2 3; }
+:where(.lod .lod-ci) { stroke: #d0021b; stroke-width: 4; stroke-opacity: .55; }
+:where(.lod .lod-whisk) { stroke: #2f6189; stroke-width: 1.4; }
+:where(.lod .lod-pow) { fill: none; stroke: #d0021b; stroke-width: 1.6; stroke-dasharray: 5 3; }
+:where(.lod .lod-prof) { fill: none; stroke: #2f6189; stroke-width: 1.4; }
+:where(.lod .lod-ok) { fill: #009e73; }
+:where(.lod .lod-no) { fill: #b9b9b9; }
+.lod-plot { max-width: 100%; height: auto; display: block; }
+.lod-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.lod-bar label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.lod-bar input[type=number] { width: 64px; }
+.lod-modes { display: inline-flex; gap: 0; }
+.lod-modes button { border-radius: 0; margin: 0 -1px 0 0; }
+.lod-modes button.on { background: #cdebfa; font-weight: 600; }
+.lod-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.lod-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.lod-launch { display: none; margin: 4px 0 8px; }
+.lod-launch.open { display: block; }
+.lod-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.lod-side { flex: 0 0 220px; max-width: 280px; }
+.lod-report { flex: 1 1 520px; min-width: 0; }
+.lod-cols { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: flex-start; }
+.lod-cols > * { flex: 0 1 auto; }
+.lod-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+.lod-legend .item { display: inline-flex; gap: 5px; align-items: center; }
+.lod-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+.lod-headline { font-size: 13px; margin: 2px 0 8px; }
+.lod-headline b { font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="sl-report lod">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];
+  let notice = '';
+  let launchOpen = false, launchMode = null;
+  const axStates = new Map(); // one interactive axes state per plot; saved in spec.axes
+  let fstate = { items: [] }; // Data Filter state
+  let filterCols = [], fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false, resetBtn = null;
+  const selToolbar = K.select.toolbar();            // built once: it registers a selection listener
+  const applySel = () => K.select.apply(root);      // selection, Hide, colors, markers and labels ride on [data-i]
+  K.select.on(() => { applySel(); schedulePush(false); });
+
+  const SERVER_KEYS = ['dataset', 'mode', 'y', 'type', 'blank_level', 'sample', 'lot', 'lob_method', 'conc', 'detected', 'detected_level', 'hits', 'trials', 'hit_level', 'alpha', 'assigned', 'cv_target', 'bias_goal', 'power_fit'];
+  const MODE_LABEL = { classical: 'Classical LoB and LoD', probit: 'Probit hit rate', loq: 'Quantitation (LoQ)' };
+  const LOT_COLORS = window.StemleafKit.palette.slice(0, 8);
+  const ROLES = {
+    classical: [{ key: 'y', label: 'Y, Result' }, { key: 'type', label: 'Type (blank or low sample)' }, { key: 'sample', label: 'Low-level Sample ID' }, { key: 'lot', label: 'Reagent Lot' }],
+    probit: [{ key: 'conc', label: 'X, Concentration' }, { key: 'detected', label: 'Detected (yes or no)' }, { key: 'hits', label: 'Hits' }, { key: 'trials', label: 'Trials' }],
+    loq: [{ key: 'conc', label: 'X, Concentration' }, { key: 'y', label: 'Y, Result' }, { key: 'assigned', label: 'Assigned value (bias)' }],
+  };
+
+  // ---------- small helpers ----------
+  const sg = (x, d = 4) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const lvl = (a) => `${sg(100 * (1 - a), 4)}%`;
+  const pTxt = (p) => (p == null ? '' : fmt.p(p));
+  const mode = () => spec.mode || (last && last.mode) || 'classical';
+  const sortedUnique = (a) => [...new Set(a)].sort((p, q) => (p < q ? -1 : p > q ? 1 : 0));
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = serverArgs(spec); delete s.filter;
+    const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) { for (const q of ['x', 'y']) if (v[q]) v[q] = v[q].map((n) => +n.toPrecision(7)); a[k] = v; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  function numbersFor(sc) {
+    const n = {}; for (const k of ['lob', 'lod', 'loq', 'slope']) { const v = sc.headline && sc.headline[k]; if (typeof v === 'number' && Number.isFinite(v)) n[k] = v; }
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const parts = [];
+    if (sc.mode === 'classical') {
+      const o = sc.overall; parts.push(`Limit of Detection, classical: LoB ${sg(o.lob, 5)} (${sc.lob_method}), LoD ${sg(o.lod, 5)} from ${o.n_blank} blanks and ${o.n_low} low-level results in ${o.n_samples} samples.`);
+      if (sc.max_lot) parts.push(`Largest lot LoD ${sg(sc.max_lot.lod, 5)} (lot ${sc.max_lot.lot}).`);
+    } else if (sc.mode === 'probit') {
+      parts.push(`Limit of Detection, probit on ${sc.conc}: ${sc.lod.map((l) => (l.conc == null ? '' : `${sg(100 * l.level, 4)}% at ${sg(l.conc, 5)} (${sg(l.lower, 4)} to ${sg(l.upper, 4)})`)).filter(Boolean).join('; ') || 'no limit placed'}; slope ${sg(sc.fit.slope, 4)} per log10 unit, deviance ${sg(sc.fit.deviance, 4)} on ${sc.fit.df} df.`);
+    } else {
+      parts.push(`Limit of Quantitation: ${sc.loq ? sg(sc.loq.conc, 5) : 'none reached'} (CV target ${sg(sc.cv_target)}%${sc.bias_goal != null ? `, bias goal ${sg(sc.bias_goal)}%` : ''}).`);
+    }
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    const sel = K.select.size(); if (sel) parts.push(`${sel} row${sel === 1 ? '' : 's'} selected.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const ps = pushSpec(), nums = numbersFor(sc), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling limit_of_detection on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axStates.clear(); delete next.axes; K.select.clear(); }
+      spec = { ...next, mode: sc.mode, ...(sc._spec && sc._spec.blank_level ? { blank_level: sc._spec.blank_level } : {}), ...(sc._spec && sc._spec.detected_level ? { detected_level: sc._spec.detected_level } : {}) };
+      notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function missingRoles(m, s) {
+    if (m === 'classical') return !(s.y && s.type);
+    if (m === 'probit') return !(s.conc && (s.detected || (s.hits && s.trials)));
+    return !(s.conc && s.y);
+  }
+  function setMode(m) {
+    if (m === mode() && last && last.mode === m) return;
+    if (missingRoles(m, spec)) { spec = { ...spec, mode: m }; launchMode = m; launchOpen = true; notice = `Choose the columns for ${MODE_LABEL[m]}.`; draw(false, false); return; }
+    notice = ''; rerun({ mode: m, blank_level: m === 'classical' ? spec.blank_level : undefined }, { keepView: false });
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = ![...axStates.values()].some((s) => s.toSpec());
+    b.addEventListener('click', () => { axStates.clear(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function numInput(value, onChange, { min, max, step, ph } = {}) {
+    const i = h('input', { type: 'number', min, max, step, placeholder: ph || '' }); if (value != null) i.value = value;
+    i.addEventListener('change', () => { const v = i.value === '' ? undefined : Number(i.value); if (v !== undefined && !Number.isFinite(v)) return; onChange(v); });
+    return i;
+  }
+  function selectInput(options, value, onChange) {
+    const s = h('select', null, ...options.map(([v, t]) => { const o = h('option', { value: v, text: t }); if (String(v) === String(value)) o.selected = true; return o; }));
+    s.addEventListener('change', () => onChange(s.value)); return s;
+  }
+  function modeControls(sc) {
+    const m = mode(); const out = [];
+    if (m === 'classical') {
+      const lv = (sc && sc.choices && sc.choices.type_levels) || [];
+      if (lv.length) out.push(h('label', null, 'Blank level ', selectInput(lv.map((v) => [v, v]), spec.blank_level, (v) => rerun({ blank_level: v }, { keepView: true }))));
+      out.push(h('label', null, 'LoB used in the LoD ', selectInput([['nonparametric', 'Nonparametric (95th percentile)'], ['parametric', 'Parametric (mean + 1.645 SD)']], spec.lob_method || 'nonparametric', (v) => rerun({ lob_method: v }, { keepView: true }))));
+    } else if (m === 'probit') {
+      const dv = (sc && sc.choices && sc.choices.detected_values) || [];
+      if (dv.length) out.push(h('label', null, 'Detected is ', selectInput(dv.map((v) => [v, v]), spec.detected_level, (v) => rerun({ detected_level: v }, { keepView: true }))));
+      out.push(h('label', null, 'Also report detection at ', numInput(spec.hit_level ?? 0.95, (v) => rerun({ hit_level: v === 0.95 ? undefined : v }, { keepView: true }), { min: 0.51, max: 0.999, step: 0.01 })));
+      out.push(h('label', null, 'Confidence ', selectInput([[0.1, '90%'], [0.05, '95%'], [0.01, '99%']], spec.alpha ?? 0.05, (v) => rerun({ alpha: v === '0.05' ? undefined : Number(v) }, { keepView: true }))));
+    } else {
+      out.push(h('label', null, 'CV target (%) ', numInput(spec.cv_target ?? 20, (v) => rerun({ cv_target: v === 20 ? undefined : v }, { keepView: true }), { min: 0.1, step: 1 })));
+      if (spec.assigned) out.push(h('label', null, 'Bias goal (%) ', numInput(spec.bias_goal, (v) => rerun({ bias_goal: v }, { keepView: true }), { min: 0.1, step: 1, ph: 'none' })));
+      const cb = h('input', { type: 'checkbox' }); cb.checked = spec.power_fit !== false;
+      cb.addEventListener('change', () => rerun({ power_fit: cb.checked ? undefined : false }, { keepView: true }));
+      out.push(h('label', null, cb, 'Power fit of CV'));
+    }
+    return out;
+  }
+  function bar(sc) {
+    const m = mode();
+    const modes = h('span', { class: 'lod-modes' }, ...Object.entries(MODE_LABEL).map(([k, t]) => { const b = h('button', { class: 'sl-btn' + (k === m ? ' on' : ''), type: 'button', text: t }); b.addEventListener('click', () => setMode(k)); return b; }));
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; launchMode = m; draw(false, false); });
+    const roleTxt = ROLES[m].map((r) => (spec[r.key] ? `${r.label}: ${spec[r.key]}` : null)).filter(Boolean).join('; ');
+    const line1 = h('div', { class: 'lod-bar' }, modes, selBtn, h('span', { class: 'sl-muted', text: roleTxt }));
+    if (sc && sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    const line2 = h('div', { class: 'lod-bar' }, ...modeControls(sc), selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} Is this detection capability adequate for the intended use of the assay?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'lod-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    const m = launchMode || mode(); const roles = ROLES[m];
+    const values = {}; for (const r of roles) values[r.key] = spec[r.key] ? [spec[r.key]] : [];
+    box.append(K.launch({
+      columns, roles, values,
+      onOk: (v) => {
+        const patch = {}; for (const r of roles) patch[r.key] = v[r.key][0] || undefined;
+        const cont = new Set(columns.filter((c) => c.type === 'continuous').map((c) => c.name));
+        const need = m === 'classical' ? ['y'] : m === 'probit' ? ['conc'] : ['conc', 'y'];
+        for (const k of [...need, 'hits', 'trials', 'assigned']) if (patch[k] && !cont.has(patch[k])) { notice = `${patch[k]} is nominal; ${ROLES[m].find((r) => r.key === k).label} needs a continuous column.`; draw(false, false); return; }
+        if (missingRoles(m, { ...spec, ...patch })) { notice = m === 'classical' ? 'Choose a result column and a type column.' : m === 'probit' ? 'Choose a concentration column and either a Detected column or Hits and Trials.' : 'Choose a concentration column and a result column.'; draw(false, false); return; }
+        launchOpen = false; launchMode = null;
+        if (m === 'probit') { if (patch.hits && patch.trials) patch.detected = undefined; else { patch.hits = undefined; patch.trials = undefined; } patch.detected_level = patch.detected && patch.detected === spec.detected ? spec.detected_level : undefined; }
+        if (m === 'classical') patch.blank_level = patch.type && patch.type === spec.type ? spec.blank_level : undefined;
+        rerun({ ...patch, mode: m });
+      },
+      onCancel: () => { launchOpen = false; launchMode = null; draw(false, false); },
+    }));
+    return box;
+  }
+
+  // ---------- plot scaffolding (the pattern of Matched Pairs) ----------
+  const PW = 560, PH = 340; const M = { l: 62, r: 82, t: 12, b: 44 };
+  const PRECT = () => [M.l, M.t, PW - M.r, PH - M.b];
+  const axFor = (key, dflt) => { if (!axStates.has(key)) axStates.set(key, K.axes.state((spec.axes && spec.axes[key]) || dflt)); return axStates.get(key); };
+  function frame(svg) { svg.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b, class: 'lod-frame' })); }
+  function sized(svg) { svg.setAttribute('class', 'sl-svg lod-plot'); svg.removeAttribute('height'); return svg; }
+  function clipTo(svg, id) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id });
+    cp.append(S.el('rect', { x: M.l, y: M.t, width: PW - M.l - M.r, height: PH - M.t - M.b })); defs.append(cp); svg.append(defs);
+  }
+  const finite = (a) => a.filter((v) => Number.isFinite(v));
+  // Math.min(...a) throws a RangeError on arrays of about 100,000 values (the spread becomes arguments); these loops do not.
+  const arrMin = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; }, arrMax = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; };
+  function autoLog(vals) { const p = vals.filter((v) => v > 0); if (!p.length) return [0.1, 10]; const lo = arrMin(p), hi = arrMax(p); return lo === hi ? [lo / 2, hi * 2] : [lo / 1.25, hi * 1.25]; }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const mm of mults) { const v = mm * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  function makeScale(ax, axis, values, range, extra = []) {
+    const all = finite(values.concat(extra)); let log = ax.isLog(axis);
+    const auto = log ? autoLog(all) : S.pad([arrMin(all), arrMax(all)]);
+    const dom = ax.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else {
+      const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]);
+      f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0);
+      f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range;
+    }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(ax, axis, dom));
+    return f;
+  }
+  // A plot whose paint() sets opts.points (a function returning [{ i, x, y }] in SVG units, i = the row's position) gets Arrow, Box and
+  // Lasso selection; its dots carry data-i, so a selection is shared with every other plot and the Rows panel.
+  function interactivePlot(key, paint, dflt, selectable = false) {
+    const ax = axFor(key, dflt); const svg = sized(S.create(PW, PH));
+    const opts = { plot: PRECT(), state: ax, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts, ax); applySel();
+      const a = {}; for (const [k, st] of axStates) { const v = st.toSpec(); if (v) a[k] = v; }
+      spec = { ...spec }; if (Object.keys(a).length) spec.axes = a; else delete spec.axes;
+      if (resetBtn) resetBtn.disabled = !Object.keys(a).length;
+      schedulePush();
+    };
+    opts.redraw = repaint;
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    paint(svg, opts, ax);
+    if (selectable) K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    return svg;
+  }
+  // row (optional): the dot is one row of the table; data-i is its position among the rows used, which the plots and the Rows panel share
+  function dot(g, cx, cy, tip, color, cls, row, r = 2.8) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+    const c = S.el('circle', { cx, cy, r, class: 'sl-pt' + (cls ? ' ' + cls : ''), ...(row != null ? { 'data-i': row } : {}) }); if (color) c.style.fill = color;
+    const t = S.el('title'); t.textContent = tip; c.append(t); g.append(c);
+  }
+  const hline = (g, sy, v, x0, x1, cls) => { if (!Number.isFinite(v)) return null; const l = S.el('line', { x1: x0, x2: x1, y1: sy(v), y2: sy(v), class: cls }); g.append(l); return l; };
+  function label(svg, x, y, text, cls) { const e = S.el('text', { x, y, 'text-anchor': 'start', class: 'lod-lbl' + (cls ? ' ' + cls : '') }); e.textContent = text; svg.append(e); }
+  function legend(items) { return h('div', { class: 'lod-legend' }, ...items.map(([color, text]) => h('span', { class: 'item' }, h('span', { class: 'lod-dot', style: { background: color } }), text))); }
+
+  // ---------- classical ----------
+  function classicalPlot(key, r) {
+    const lowNames = sortedUnique(r.low.sample), names = ['Blank', ...lowNames];
+    const lots = r.blank.lot ? sortedUnique(r.blank.lot.concat(r.low.lot)) : [];
+    const color = (lot) => (lots.length ? LOT_COLORS[lots.indexOf(lot) % LOT_COLORS.length] : null);
+    const pts = [];
+    r.blank.value.forEach((v, i) => pts.push({ g: 0, v, lot: r.blank.lot ? r.blank.lot[i] : null, what: 'blank', row: r.blank.row ? r.blank.row[i] : null }));
+    r.low.value.forEach((v, i) => pts.push({ g: 1 + lowNames.indexOf(r.low.sample[i]), v, lot: r.low.lot ? r.low.lot[i] : null, what: r.low.sample[i], row: r.low.row ? r.low.row[i] : null }));
+    const o = r.overall;
+    return interactivePlot(key, (svg, opts, ax) => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const sy = makeScale(ax, 'y', pts.map((p) => p.v), [PH - M.b, M.t], [o.lob, o.lod]);
+      const sx = S.linear([-0.6, names.length - 0.4], [M.l, PW - M.r]);
+      frame(svg); clipTo(svg, 'lod-clip-' + key); const g = S.el('g', { 'clip-path': `url(#lod-clip-${key})` }); svg.append(g);
+      names.forEach((_, gi) => { const v = pts.filter((p) => p.g === gi).map((p) => p.v); if (!v.length) return; const m = v.reduce((s, t) => s + t, 0) / v.length; const l = S.el('line', { x1: sx(gi - 0.3), x2: sx(gi + 0.3), y1: sy(m), y2: sy(m), class: 'lod-mean' }); g.append(l); });
+      hline(g, sy, o.lob, M.l, PW - M.r, 'lod-lob'); hline(g, sy, o.lod, M.l, PW - M.r, 'lod-lod');
+      const placed = [];
+      pts.forEach((p, i) => { const cx = sx(p.g + ((i * 0.6180339887) % 1 - 0.5) * 0.5), cy = sy(p.v); dot(g, cx, cy, `Row ${p.row + 1}, ${p.what}${p.lot != null ? `, lot ${p.lot}` : ''}: ${sg(p.v, 6)}`, color(p.lot) || (p.g === 0 ? '#7f8c8d' : null), null, p.row); if (p.row != null && Number.isFinite(cx) && Number.isFinite(cy)) placed.push({ i: p.row, x: cx, y: cy }); });
+      opts.points = () => placed;
+      S.axisX(svg, sx, PH - M.b, { ticks: names.map((_, i) => i), format: (i) => (String(names[i]).length > 12 ? String(names[i]).slice(0, 11) + '…' : names[i]), label: '' }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: r.y });
+      if (Number.isFinite(o.lob)) label(svg, PW - M.r + 4, sy(o.lob) + (Number.isFinite(o.lod) && Math.abs(sy(o.lob) - sy(o.lod)) < 12 ? 11 : 3.5), `LoB ${sg(o.lob, 3)}`);
+      if (Number.isFinite(o.lod)) label(svg, PW - M.r + 4, sy(o.lod) + 3.5 - (Number.isFinite(o.lob) && Math.abs(sy(o.lob) - sy(o.lod)) < 12 ? 4 : 0), `LoD ${sg(o.lod, 3)}`, 'red');
+      opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] }; delete opts.x; K.axes.decorate(svg, ax, { y: sy }, opts.plot);
+      opts.labels = { y: r.y };
+    }, undefined, true);
+  }
+  function classicalNodes(sc) {
+    const o = sc.overall, kids = [];
+    const lots = sc.blank.lot ? sortedUnique(sc.blank.lot.concat(sc.low.lot)) : [], plot = classicalPlot('cl', sc);
+    const head = o.message
+      ? h('div', { class: 'lod-notice', text: `LoD not computed: ${o.message}.` })
+      : h('div', { class: 'lod-headline' }, 'LoB ', h('b', { text: sg(o.lob, 5) }), `  (${sc.lob_method}),  LoD `, h('b', { text: sg(o.lod, 5) }), sc.max_lot ? h('span', null, `,  largest lot LoD `, h('b', { text: sg(sc.max_lot.lod, 5) }), ` (lot ${sc.max_lot.lot})`) : null);
+    kids.push(K.node(`Limit of Detection: ${sc.y}`, [head, plot, lots.length ? legend(lots.map((l, i) => [LOT_COLORS[i % LOT_COLORS.length], `lot ${l}`])) : null,
+      h('div', { class: 'lod-note', text: 'Dashed line: Limit of Blank. Red line: Limit of Detection. Bars: group means. Dots are results; blank dots are gray unless colored by reagent lot.' })]));
+    kids.push(K.node('Limit of Blank', K.kv([['Blank results (B)', fmt.int(o.n_blank)], ['Mean', fmt.best(o.blank_mean)], ['Std Dev', fmt.best(o.blank_sd)],
+      [`LoB nonparametric (rank position ${sg(o.lob_rank, 5)})`, fmt.best(o.lob_nonparametric)], [`LoB parametric (mean + ${sc.z} SD)`, fmt.best(o.lob_parametric)], ['LoB used', fmt.best(o.lob)]])));
+    kids.push(K.node('Low-level samples and Limit of Detection', [K.table({ columns: [{ key: 'sample', label: 'Sample', align: 'text' }, { key: 'n', label: 'N', align: 'num', fmt: fmt.int }, { key: 'mean', label: 'Mean', align: 'num', fmt: fmt.best }, { key: 'sd', label: 'Std Dev', align: 'num', fmt: fmt.best }], rows: o.samples }),
+      K.kv([['Low-level results (L)', fmt.int(o.n_low)], ['Samples (J)', fmt.int(o.n_samples)], ['DF (L - J)', fmt.int(o.df)], ['Pooled SD (SD_L)', fmt.best(o.sd_pooled)], ['c_p = 1.645 / (1 - 1 / (4 (L - J)))', fmt.best(o.c_p)],
+        ['LoD with nonparametric LoB', fmt.best(o.lod_nonparametric)], ['LoD with parametric LoB', fmt.best(o.lod_parametric)], ['LoD used', fmt.best(o.lod)], ['Low results at or below the LoB', o.frac_low_at_or_below_lob == null ? '' : fmt.pct(100 * o.frac_low_at_or_below_lob, 1)]]),
+      o.message ? h('div', { class: 'lod-note', text: o.message }) : null]));
+    if (sc.lots && sc.lots.length) {
+      kids.push(K.node('By reagent lot', [K.table({ columns: [{ key: 'lot', label: sc.lot, align: 'text' }, { key: 'n_blank', label: 'Blanks', align: 'num', fmt: fmt.int }, { key: 'lob', label: 'LoB', align: 'num', fmt: fmt.best }, { key: 'n_low', label: 'Low results', align: 'num', fmt: fmt.int }, { key: 'sd_pooled', label: 'SD_L', align: 'num', fmt: fmt.best }, { key: 'lod', label: 'LoD', align: 'num', fmt: fmt.best }],
+        rows: [...sc.lots.map((l) => ({ ...l, _bold: sc.max_lot && l.lot === sc.max_lot.lot })), { lot: 'All lots together', n_blank: o.n_blank, lob: o.lob, n_low: o.n_low, sd_pooled: o.sd_pooled, lod: o.lod }] }),
+        h('div', { class: 'lod-note', text: `Each lot uses its own blanks and low-level results. The maximum LoD is ${sg(sc.max_lot && sc.max_lot.lod, 5)} (lot ${sc.max_lot && sc.max_lot.lot}); the maximum LoB is ${sg(sc.max_lot && sc.max_lot.lob, 5)} (lot ${sc.max_lot && sc.max_lot.lob_lot}). Lots with a message had too few results.` }),
+        ...sc.lots.filter((l) => l.message).map((l) => h('div', { class: 'lod-note', text: `Lot ${l.lot}: ${l.message}.` }))]));
+    }
+    kids.push(h('div', { class: 'lod-note', text: `Method: Armbruster and Pry (2008), Clin Biochem Rev 29 Suppl 1: S49-S52. LoB nonparametric = the 95th percentile at rank position 0.5 + 0.95 B with linear interpolation (a convention; with fewer than 20 blanks it is unstable); LoB parametric = mean + ${sc.z} SD; LoD = LoB + c_p SD_L, where c_p = ${sc.z} / (1 - 1 / (4 (L - J))) corrects the pooled SD for its small-sample bias (the paper states LoD = LoB + ${sc.z} SD). ${sc.z} is the rounded 95th normal percentile. This follows the published method and is not a claim of compliance with any standard.` }));
+    return kids;
+  }
+
+  // ---------- probit ----------
+  function probitPlot(key, r) {
+    const fitted = r.levels.filter((l) => l.in_fit);
+    return interactivePlot(key, (svg, opts, ax) => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const xs = fitted.map((l) => l.conc).concat(r.lod.flatMap((l) => (l.conc == null ? [] : [l.conc, l.lower, l.upper])));
+      const sx = makeScale(ax, 'x', xs, [M.l, PW - M.r]), sy = makeScale(ax, 'y', [0, 1], [PH - M.b, M.t]);
+      frame(svg); clipTo(svg, 'lod-clip-' + key); const g = S.el('g', { 'clip-path': `url(#lod-clip-${key})` }); svg.append(g);
+      const c = r.curve; S.band(g, c.conc, c.lower, c.upper, sx, sy, 'lod-band'); S.path(g, c.conc, c.p, sx, sy, 'lod-curve');
+      const lv = r.lod.filter((l) => l.conc != null);
+      for (const l of lv) {
+        hline(g, sy, l.level, M.l, PW - M.r, 'lod-level');
+        g.append(S.el('line', { x1: sx(l.conc), x2: sx(l.conc), y1: sy(l.level), y2: sy(0), class: 'lod-drop' }));
+        g.append(S.el('line', { x1: sx(l.lower), x2: sx(l.upper), y1: sy(l.level), y2: sy(l.level), class: 'lod-ci' }));
+      }
+      for (const l of fitted) {
+        g.append(S.el('line', { x1: sx(l.conc), x2: sx(l.conc), y1: sy(l.lower), y2: sy(l.upper), class: 'lod-whisk' }));
+        dot(g, sx(l.conc), sy(l.rate), `${sg(l.conc, 5)}: ${l.hits} of ${l.n} detected (${sg(100 * l.rate, 3)}%), Wilson ${sg(l.lower, 3)} to ${sg(l.upper, 3)}`);
+      }
+      // One small dot per row used (concentration above zero): detected (1) or not (0), or the row's own hit rate. These carry the row
+      // numbers for linked selection and are drawn last so a click reaches them; the larger dots are the observed hit rate per level and are not rows.
+      const placed = []; const pp = r.points || { row: [], conc: [], rate: [] };
+      pp.row.forEach((row, k) => {
+        if (!(pp.conc[k] > 0)) return;
+        const cx = sx(pp.conc[k]) + ((k * 0.6180339887) % 1 - 0.5) * 9, cy = sy(pp.rate[k]);
+        dot(g, cx, cy, `Row ${row + 1}: ${sg(pp.conc[k], 5)}, hit rate ${sg(pp.rate[k], 3)}`, '#9aa5b1', 'lod-raw', row, 2);
+        if (Number.isFinite(cx) && Number.isFinite(cy)) placed.push({ i: row, x: cx, y: cy });
+      });
+      opts.points = () => placed;
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: r.conc }); S.axisY(svg, sy, M.l, { ticks: [0, 0.25, 0.5, 0.75, 1], label: 'Detection rate' });
+      for (const l of lv) label(svg, PW - M.r + 4, sy(l.level) + 3.5, `LoD${sg(100 * l.level, 3)} ${sg(l.conc, 3)}`, 'red');
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: r.conc, y: 'Detection rate' };
+    }, { logx: true }, true);
+  }
+  function probitNodes(sc) {
+    const f = sc.fit, kids = [];
+    const L = lvl(sc.alpha);
+    const head = sc.lod_message ? h('div', { class: 'lod-notice', text: sc.lod_message + '.' })
+      : h('div', { class: 'lod-headline' }, ...sc.lod.flatMap((l, i) => [i ? ',  ' : '', `LoD at ${sg(100 * l.level, 4)}% detection `, h('b', { text: sg(l.conc, 5) }), ` (${L} CI ${sg(l.lower, 4)} to ${sg(l.upper, 4)})`]));
+    kids.push(K.node(`Probit hit-rate fit: ${sc.conc}`, [head, probitPlot('pr', sc),
+      h('div', { class: 'lod-note', text: 'Large dots: observed hit rates with Wilson intervals. Small gray dots: the rows themselves (detected = 1, not detected = 0, or the hit rate of a hits and trials row); select them here or in the Rows panel. Curve and band: probit fit on log10 concentration with a pointwise delta-method band. Dotted drop lines and the thick bar: the detection limits and their confidence intervals.' })]));
+    const zero = sc.levels.filter((l) => !l.in_fit);
+    kids.push(K.node('Hit rate by concentration', [K.table({ columns: [{ key: 'conc', label: sc.conc, align: 'num', fmt: fmt.best }, { key: 'n', label: 'Replicates', align: 'num', fmt: fmt.int }, { key: 'hits', label: 'Detected', align: 'num', fmt: fmt.int }, { key: 'rate', label: 'Hit rate', align: 'num', fmt: (v) => sg(v, 4) },
+      { key: 'lower', label: `Wilson lower ${L}`, align: 'num', fmt: (v) => sg(v, 4) }, { key: 'upper', label: `Wilson upper ${L}`, align: 'num', fmt: (v) => sg(v, 4) }, { key: 'fitted', label: 'Fitted', align: 'num', fmt: (v) => (v == null ? '' : sg(v, 4)) }, { key: 'pearson_resid', label: 'Pearson resid.', align: 'num', fmt: (v) => (v == null ? '' : sg(v, 3)) }], rows: sc.levels }),
+      zero.length ? h('div', { class: 'lod-note', text: `Concentration 0 is listed (${zero.map((l) => `${l.hits} of ${l.n} detected`).join('; ')}) but cannot be placed on a log axis and is kept out of the fit.` }) : null]));
+    kids.push(K.node('Probit fit', [K.table({ columns: [{ key: 'term', label: 'Term', align: 'text' }, { key: 'est', label: 'Estimate', align: 'num', fmt: fmt.best }, { key: 'se', label: 'Std Error', align: 'num', fmt: fmt.best }, { key: 'z', label: 'z Ratio', align: 'num', fmt: fmt.best }, { key: 'p', label: 'Prob>|z|', align: 'p' }],
+      rows: [{ term: 'Intercept', est: f.intercept, se: f.se_intercept, z: f.z_intercept, p: f.p_intercept }, { term: `log10(${sc.conc})`, est: f.slope, se: f.se_slope, z: f.z_slope, p: f.p_slope }] }),
+      K.kv([['Model', 'probit(detection) = intercept + slope log10(conc)'], ['Levels in the fit', fmt.int(f.n_levels)], ['Iterations (IRLS)', fmt.int(f.iterations)], ['Null deviance', fmt.best(f.null_deviance)], ['Deviance (against the saturated model)', fmt.best(f.deviance)], ['DF', fmt.int(f.df)],
+        ['Prob > ChiSq (deviance)', f.p_deviance == null ? 'needs at least 3 levels' : pTxt(f.p_deviance)], ['Pearson ChiSquare', fmt.best(f.pearson)], ['Prob > ChiSq (Pearson)', f.p_pearson == null ? 'needs at least 3 levels' : pTxt(f.p_pearson)]]),
+      f.p_deviance != null && f.p_deviance < 0.05 ? h('div', { class: 'lod-note', text: 'The goodness-of-fit test rejects the probit model at the 5% level: the hit rates do not follow a normal-tolerance curve in log concentration, so the limits above are unreliable. Check for a mix-up of levels, or add replicates.' }) : null]));
+    kids.push(K.node('Detection limits', [K.table({ columns: [{ key: 'level', label: 'Detection level', align: 'num', fmt: (v) => `${sg(100 * v, 4)}%` }, { key: 'conc', label: `Concentration`, align: 'num', fmt: fmt.best }, { key: 'lower', label: `Lower ${L}`, align: 'num', fmt: fmt.best }, { key: 'upper', label: `Upper ${L}`, align: 'num', fmt: fmt.best }, { key: 'log10', label: 'log10', align: 'num', fmt: fmt.best }, { key: 'se_log10', label: 'Std Error (log10)', align: 'num', fmt: fmt.best }], rows: sc.lod }),
+      h('div', { class: 'lod-note', text: 'Concentration = 10^((qnorm(level) - intercept) / slope). The interval is the delta-method interval on the log10 scale, back-transformed: an approximation that is symmetric on the log scale and can be too narrow when the slope is poorly determined.' })]));
+    kids.push(h('div', { class: 'lod-note', text: 'Method: hit-rate (probit) regression as used for molecular assays: binomial probit by iteratively reweighted least squares (as R\'s glm), Wilson score intervals for the hit rates, delta-method interval for the concentration (the same standard error as MASS::dose.p). This follows the published approach and is not a claim of compliance with any standard.' }));
+    return kids;
+  }
+
+  // ---------- quantitation ----------
+  function cvPlot(key, r) {
+    const pts = r.levels.filter((l) => l.cv != null && l.conc > 0);
+    return interactivePlot(key, (svg, opts, ax) => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const pw = r.power, loq = r.loq;
+      const sx = makeScale(ax, 'x', pts.map((l) => l.conc), [M.l, PW - M.r]);
+      const sy = makeScale(ax, 'y', [0].concat(pts.map((l) => l.cv)), [PH - M.b, M.t], [r.cv_target]);
+      frame(svg); clipTo(svg, 'lod-clip-' + key); const g = S.el('g', { 'clip-path': `url(#lod-clip-${key})` }); svg.append(g);
+      hline(g, sy, r.cv_target, M.l, PW - M.r, 'lod-level');
+      if (pw && pw.curve) S.path(g, pw.curve.conc, pw.curve.cv, sx, sy, 'lod-pow');
+      if (pts.length > 1) S.path(g, pts.map((l) => l.conc), pts.map((l) => l.cv), sx, sy, 'lod-prof');
+      if (loq && loq.conc > 0) g.append(S.el('line', { x1: sx(loq.conc), x2: sx(loq.conc), y1: sy(0), y2: sy(r.cv_target), class: 'lod-drop' }));
+      for (const l of pts) dot(g, sx(l.conc), sy(l.cv), `${sg(l.conc, 5)}: CV ${sg(l.cv, 3)}% (n ${l.n})${l.meets ? ', meets the goal' : ''}`, l.meets ? '#009e73' : '#b9b9b9');
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: r.conc }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: 'CV (%)' });
+      label(svg, PW - M.r + 4, sy(r.cv_target) + 3.5, `target ${sg(r.cv_target, 3)}%`);
+      if (loq && loq.conc > 0) label(svg, Math.min(PW - M.r - 4, sx(loq.conc) + 4), PH - M.b - 6, `LoQ ${sg(loq.conc, 3)}`, 'red');
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: r.conc, y: 'CV (%)' };
+    }, { logx: true });
+  }
+  function biasPlot(key, r) {
+    const pts = r.levels.filter((l) => l.bias_pct != null && l.conc > 0);
+    return interactivePlot(key, (svg, opts, ax) => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const goal = r.bias_goal;
+      const sx = makeScale(ax, 'x', pts.map((l) => l.conc), [M.l, PW - M.r]);
+      const sy = makeScale(ax, 'y', pts.map((l) => l.bias_pct).concat([0]), [PH - M.b, M.t], goal != null ? [goal, -goal] : []);
+      frame(svg); clipTo(svg, 'lod-clip-' + key); const g = S.el('g', { 'clip-path': `url(#lod-clip-${key})` }); svg.append(g);
+      hline(g, sy, 0, M.l, PW - M.r, 'lod-level');
+      if (goal != null) { hline(g, sy, goal, M.l, PW - M.r, 'lod-lob'); hline(g, sy, -goal, M.l, PW - M.r, 'lod-lob'); }
+      if (pts.length > 1) S.path(g, pts.map((l) => l.conc), pts.map((l) => l.bias_pct), sx, sy, 'lod-prof');
+      for (const l of pts) dot(g, sx(l.conc), sy(l.bias_pct), `${sg(l.conc, 5)}: bias ${sg(l.bias_pct, 3)}% (mean ${sg(l.mean, 5)} against ${sg(l.assigned, 5)})`);
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: r.conc }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: 'Bias (%)' });
+      if (goal != null) label(svg, PW - M.r + 4, sy(goal) + 3.5, `goal ±${sg(goal, 3)}%`);
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: r.conc, y: 'Bias (%)' };
+    }, { logx: true });
+  }
+  // Every result at its concentration, one dot per row (linked selection), with the level mean as a short bar.
+  function resultPlot(key, r) {
+    const P = r.points || { row: [], conc: [], y: [] };
+    const idx = P.row.map((_, k) => k).filter((k) => P.conc[k] > 0);
+    return interactivePlot(key, (svg, opts, ax) => {
+      svg.replaceChildren(); opts.plot = PRECT();
+      const sx = makeScale(ax, 'x', idx.map((k) => P.conc[k]), [M.l, PW - M.r]);
+      const sy = makeScale(ax, 'y', idx.map((k) => P.y[k]), [PH - M.b, M.t]);
+      frame(svg); clipTo(svg, 'lod-clip-' + key); const g = S.el('g', { 'clip-path': `url(#lod-clip-${key})` }); svg.append(g);
+      for (const l of r.levels) if (l.conc > 0 && Number.isFinite(l.mean)) g.append(S.el('line', { x1: sx(l.conc) - 12, x2: sx(l.conc) + 12, y1: sy(l.mean), y2: sy(l.mean), class: 'lod-mean' }));
+      const placed = [];
+      idx.forEach((k, j) => {
+        const cx = sx(P.conc[k]) + ((j * 0.6180339887) % 1 - 0.5) * 14, cy = sy(P.y[k]);
+        dot(g, cx, cy, `Row ${P.row[k] + 1}: ${sg(P.conc[k], 5)}, result ${sg(P.y[k], 6)}`, null, null, P.row[k]);
+        if (Number.isFinite(cx) && Number.isFinite(cy)) placed.push({ i: P.row[k], x: cx, y: cy });
+      });
+      opts.points = () => placed;
+      S.axisX(svg, sx, PH - M.b, { ticks: sx.tickList(), label: r.conc }); S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: r.y });
+      opts.x = { scale: sx, strip: [M.l, PH - M.b, PW - M.r, PH] }; opts.y = { scale: sy, strip: [0, M.t, M.l, PH - M.b] };
+      K.axes.decorate(svg, ax, { x: sx, y: sy }, opts.plot);
+      opts.labels = { x: r.conc, y: r.y };
+    }, { logx: true }, true);
+  }
+  function loqNodes(sc) {
+    const kids = [], hasA = !!sc.assigned;
+    const head = sc.loq ? h('div', { class: 'lod-headline' }, 'LoQ ', h('b', { text: sg(sc.loq.conc, 5) }), `  (lowest level with CV at or below ${sg(sc.cv_target)}%${sc.bias_goal != null ? ` and bias within ±${sg(sc.bias_goal)}%` : ''})`, sc.loq.all_higher_meet ? '' : '. A higher level fails the goal: check it before relying on this level.')
+      : h('div', { class: 'lod-notice', text: 'No level meets the goal. Raise the concentration range, add replicates, or relax the goal.' });
+    kids.push(K.node(`Precision profile: ${sc.y} by ${sc.conc}`, [head, cvPlot('cv', sc), h('div', { class: 'lod-note', text: 'Green dots meet the goal. The dashed red curve is the power fit of CV on concentration.' })]));
+    kids.push(K.node(`Results by concentration: ${sc.y}`, [resultPlot('res', sc), h('div', { class: 'lod-note', text: 'One dot per row (concentration zero is not on the log axis). Bars: the level means. Select dots here or in the Rows panel to see the same rows everywhere.' })]));
+    if (hasA) kids.push(K.node('Bias against the assigned values', [biasPlot('bias', sc), h('div', { class: 'lod-note', text: 'Bias is 100 (mean - assigned) / assigned at each level.' })]));
+    kids.push(K.node('Precision by concentration level', K.table({ columns: [{ key: 'conc', label: sc.conc, align: 'num', fmt: fmt.best }, { key: 'n', label: 'N', align: 'num', fmt: fmt.int }, { key: 'mean', label: 'Mean', align: 'num', fmt: fmt.best }, { key: 'sd', label: 'Std Dev', align: 'num', fmt: fmt.best }, { key: 'cv', label: 'CV (%)', align: 'num', fmt: (v) => sg(v, 4) },
+      ...(hasA ? [{ key: 'assigned', label: 'Assigned', align: 'num', fmt: fmt.best }, { key: 'bias_pct', label: 'Bias (%)', align: 'num', fmt: (v) => sg(v, 4) }] : []), { key: 'meets', label: 'Meets goal', align: 'text', fmt: (v) => (v ? 'yes' : 'no') }], rows: sc.levels.map((l, i) => ({ ...l, _bold: sc.loq && sc.loq.index === i + 1 })) })));
+    if (sc.power) {
+      const p = sc.power;
+      kids.push(K.node('Power fit of CV', [K.kv([['Model', 'CV% = a × conc^b'], ['a', fmt.best(p.a)], ['b', fmt.best(p.b)], ['R-Square (on log scale)', fmt.best(p.rsquare)], ['Levels used', fmt.int(p.n_levels)], [`Concentration where the fitted CV = ${sg(sc.cv_target)}%`, p.conc_at_target == null ? 'not reached (CV does not fall)' : `${sg(p.conc_at_target, 5)}${p.extrapolated ? ' (outside the measured levels)' : ''}`]]),
+        h('div', { class: 'lod-note', text: 'The power fit is a smoothing convention for reading between levels, not a model of the assay; the LoQ above is read from the measured levels.' })]));
+    }
+    kids.push(h('div', { class: 'lod-note', text: 'Method: precision profile and functional-sensitivity style limit of quantitation (the lowest level whose CV, and optionally absolute bias, meets the goal), after the usage in Armbruster and Pry (2008), Clin Biochem Rev 29 Suppl 1: S49-S52. The CV goal is a convention you set; this is not a claim of compliance with any standard.' }));
+    return kids;
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'lod-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    resetBtn = null;
+    const kids = sc.mode === 'classical' ? classicalNodes(sc) : sc.mode === 'probit' ? probitNodes(sc) : loqNodes(sc);
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'lod-notice', text: notice })] : []),
+      h('div', { class: 'lod-layout' }, sidePanel(), h('div', { class: 'lod-report' }, kids)));
+    applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Limit of Detection · ${MODE_LABEL[sc.mode]}${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'lod-notice', text: sc.error })); ctx?.status('Limit of Detection: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) {
+      if (sc._spec) spec = { ...sc._spec };
+      axStates.clear(); fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : K.filter.fromToolArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, callOverride: null, lastPush: null, setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'limit_of_detection',
+    onInput: () => ctx?.status('Running limit_of_detection…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

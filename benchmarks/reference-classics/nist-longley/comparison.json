@@ -1,0 +1,204 @@
+{
+  "id": "nist-longley",
+  "verdict": "not reproduced",
+  "counts": {
+    "published_values": 21,
+    "matched": 7,
+    "matched_only_with_stated_convention": 0,
+    "not_matched": 14
+  },
+  "convention": null,
+  "note": "The certified values are printed to 15 significant digits and the rule compares at the printed precision, so a value counts as matched only when all 15 digits agree. 2 of 21 values agree to all 15 digits; the smallest number of agreeing digits (log relative error, lre.json) is 12.4 (B1_estimate). This is floating-point agreement, not a different method: the verdict is \"not reproduced\" only because 15 digits is the printed precision. Longley is NIST's higher-difficulty linear case (strong collinearity).",
+  "values": [
+    {
+      "key": "B0_estimate",
+      "label": "Intercept B0 estimate",
+      "printed": "-3482258.63459582",
+      "location": "Longley.dat, Certified Regression Statistics, line 31",
+      "stemleaf": -3482258.63459587,
+      "stemleaf_at_printed_precision": -3482258.63459587,
+      "match": false
+    },
+    {
+      "key": "B0_se",
+      "label": "Intercept B0 standard deviation of estimate",
+      "printed": "890420.383607373",
+      "location": "Longley.dat, Certified Regression Statistics, line 31",
+      "stemleaf": 890420.383607254,
+      "stemleaf_at_printed_precision": 890420.383607254,
+      "match": false
+    },
+    {
+      "key": "B1_estimate",
+      "label": "x1 B1 estimate",
+      "printed": "15.0618722713733",
+      "location": "Longley.dat, Certified Regression Statistics, line 32",
+      "stemleaf": 15.0618722713796,
+      "stemleaf_at_printed_precision": 15.0618722713796,
+      "match": false
+    },
+    {
+      "key": "B1_se",
+      "label": "x1 B1 standard deviation of estimate",
+      "printed": "84.9149257747669",
+      "location": "Longley.dat, Certified Regression Statistics, line 32",
+      "stemleaf": 84.9149257747556,
+      "stemleaf_at_printed_precision": 84.9149257747556,
+      "match": false
+    },
+    {
+      "key": "B2_estimate",
+      "label": "x2 B2 estimate",
+      "printed": "-0.358191792925910E-01",
+      "location": "Longley.dat, Certified Regression Statistics, line 33",
+      "stemleaf": -0.0358191792925929,
+      "stemleaf_at_printed_precision": -0.0358191792925929,
+      "match": false
+    },
+    {
+      "key": "B2_se",
+      "label": "x2 B2 standard deviation of estimate",
+      "printed": "0.334910077722432E-01",
+      "location": "Longley.dat, Certified Regression Statistics, line 33",
+      "stemleaf": 0.0334910077722387,
+      "stemleaf_at_printed_precision": 0.0334910077722387,
+      "match": false
+    },
+    {
+      "key": "B3_estimate",
+      "label": "x3 B3 estimate",
+      "printed": "-2.02022980381683",
+      "location": "Longley.dat, Certified Regression Statistics, line 34",
+      "stemleaf": -2.02022980381685,
+      "stemleaf_at_printed_precision": -2.02022980381685,
+      "match": true
+    },
+    {
+      "key": "B3_se",
+      "label": "x3 B3 standard deviation of estimate",
+      "printed": "0.488399681651699",
+      "location": "Longley.dat, Certified Regression Statistics, line 34",
+      "stemleaf": 0.488399681651634,
+      "stemleaf_at_printed_precision": 0.488399681651634,
+      "match": true
+    },
+    {
+      "key": "B4_estimate",
+      "label": "x4 B4 estimate",
+      "printed": "-1.03322686717359",
+      "location": "Longley.dat, Certified Regression Statistics, line 35",
+      "stemleaf": -1.03322686717361,
+      "stemleaf_at_printed_precision": -1.03322686717361,
+      "match": true
+    },
+    {
+      "key": "B4_se",
+      "label": "x4 B4 standard deviation of estimate",
+      "printed": "0.214274163161675",
+      "location": "Longley.dat, Certified Regression Statistics, line 35",
+      "stemleaf": 0.214274163161647,
+      "stemleaf_at_printed_precision": 0.214274163161647,
+      "match": true
+    },
+    {
+      "key": "B5_estimate",
+      "label": "x5 B5 estimate",
+      "printed": "-0.511041056535807E-01",
+      "location": "Longley.dat, Certified Regression Statistics, line 36",
+      "stemleaf": -0.0511041056535762,
+      "stemleaf_at_printed_precision": -0.0511041056535762,
+      "match": false
+    },
+    {
+      "key": "B5_se",
+      "label": "x5 B5 standard deviation of estimate",
+      "printed": "0.226073200069370",
+      "location": "Longley.dat, Certified Regression Statistics, line 36",
+      "stemleaf": 0.22607320006934,
+      "stemleaf_at_printed_precision": 0.22607320006934,
+      "match": true
+    },
+    {
+      "key": "B6_estimate",
+      "label": "x6 B6 estimate",
+      "printed": "1829.15146461355",
+      "location": "Longley.dat, Certified Regression Statistics, line 37",
+      "stemleaf": 1829.15146461358,
+      "stemleaf_at_printed_precision": 1829.15146461358,
+      "match": false
+    },
+    {
+      "key": "B6_se",
+      "label": "x6 B6 standard deviation of estimate",
+      "printed": "455.478499142212",
+      "location": "Longley.dat, Certified Regression Statistics, line 37",
+      "stemleaf": 455.478499142151,
+      "stemleaf_at_printed_precision": 455.478499142151,
+      "match": false
+    },
+    {
+      "key": "residual_sd",
+      "label": "Residual standard deviation",
+      "printed": "304.854073561965",
+      "location": "Longley.dat, line 40",
+      "stemleaf": 304.854073561924,
+      "stemleaf_at_printed_precision": 304.854073561924,
+      "match": false
+    },
+    {
+      "key": "rsquare",
+      "label": "R-squared",
+      "printed": "0.995479004577296",
+      "location": "Longley.dat, line 42",
+      "stemleaf": 0.995479004577297,
+      "stemleaf_at_printed_precision": 0.995479004577297,
+      "match": true
+    },
+    {
+      "key": "ss_model",
+      "label": "Regression sum of squares",
+      "printed": "184172401.944494",
+      "location": "Longley.dat, Certified Analysis of Variance Table, line 50",
+      "stemleaf": 184172401.944494,
+      "stemleaf_at_printed_precision": 184172401.944494,
+      "match": true
+    },
+    {
+      "key": "ms_model",
+      "label": "Regression mean square",
+      "printed": "30695400.3240823",
+      "location": "Longley.dat, Certified Analysis of Variance Table, line 50",
+      "stemleaf": 30695400.3240824,
+      "stemleaf_at_printed_precision": 30695400.3240824,
+      "match": false
+    },
+    {
+      "key": "f_ratio",
+      "label": "F statistic",
+      "printed": "330.285339234588",
+      "location": "Longley.dat, Certified Analysis of Variance Table, line 50",
+      "stemleaf": 330.285339234677,
+      "stemleaf_at_printed_precision": 330.285339234677,
+      "match": false
+    },
+    {
+      "key": "ss_error",
+      "label": "Residual sum of squares",
+      "printed": "836424.055505915",
+      "location": "Longley.dat, Certified Analysis of Variance Table, line 51",
+      "stemleaf": 836424.055505691,
+      "stemleaf_at_printed_precision": 836424.055505691,
+      "match": false
+    },
+    {
+      "key": "ms_error",
+      "label": "Residual mean square",
+      "printed": "92936.0061673238",
+      "location": "Longley.dat, Certified Analysis of Variance Table, line 51",
+      "stemleaf": 92936.006167299,
+      "stemleaf_at_printed_precision": 92936.006167299,
+      "match": false
+    }
+  ],
+  "rule": "A value matches when Stemleaf, rounded to the precision the source printed, equals the printed value (or satisfies the printed inequality). reproduced: every value matches in the primary run. reproduced with a stated convention difference: the rest match only in the run that applies the named convention. not reproduced: otherwise."
+}

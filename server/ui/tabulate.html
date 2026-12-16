@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tabulate</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.tb-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.tb-side { flex: 0 0 250px; max-width: 300px; }
+.tb-main { flex: 1 1 420px; min-width: 0; }
+.tb-scroll { overflow-x: auto; max-width: 100%; padding-bottom: 4px; }
+.tb-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.tb-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.tb-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.tb-zone { margin: 0 0 8px; }
+.tb-zone-title { font-weight: 600; font-size: 12px; margin: 0 0 2px; }
+.tb-zone-title .sl-muted { font-weight: 400; }
+.tb-zone-box { border: 1px solid #b9b9b9; background: #fff; padding: 2px; min-height: 22px; }
+.tb-item { display: flex; align-items: center; gap: 2px; padding: 1px 2px; margin: 1px 0; background: #eef2f7; border: 1px solid #ccd5e0; font-size: 12px; }
+.tb-item .tb-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb .tb-item button { color: #333; border: 0; background: transparent; cursor: pointer; padding: 0 3px; font-size: 12px; line-height: 16px; color: #333; }
+.tb-item button:hover:not(:disabled) { background: #cdebfa; }
+.tb-item button:disabled { color: #bbb; cursor: default; }
+.tb-item select { font-size: 11px; max-width: 64px; }
+.tb-empty { color: #888; font-size: 11px; padding: 2px 4px; }
+.tb-add { margin-top: 2px; font-size: 12px; max-width: 100%; }
+.tb-opts label { display: flex; gap: 5px; align-items: center; font-size: 12px; margin: 2px 0; cursor: pointer; }
+.tb-opts .tb-line { display: flex; gap: 6px; align-items: center; font-size: 12px; margin: 3px 0; flex-wrap: wrap; }
+/* the table: the Tabulate look. Row headers sit left and span their nested rows; column headers span their groups. */
+.tb-table { border-collapse: collapse; border-spacing: 0; margin: 2px 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tb-table th, .tb-table td { padding: 1px 8px; line-height: 17px; border: 1px solid #d4d4d4; }
+.tb-table thead th { background: #ececec; font-weight: 600; text-align: center; vertical-align: middle; }
+.tb-table thead th.tb-stat { text-align: right; font-weight: 600; }
+.tb-table thead th.tb-corner { background: #fff; border-color: transparent; text-align: right; font-weight: 400; font-style: italic; color: #555; }
+.tb-table thead th.tb-corner-last { background: #ececec; border-color: #d4d4d4; text-align: left; font-style: normal; font-weight: 600; color: #222; }
+.tb-table tbody th { background: #f4f4f4; font-weight: 400; text-align: left; vertical-align: top; }
+.tb-table tbody th.tb-all, .tb-table thead th.tb-all { font-weight: 600; }
+.tb-table tbody td { text-align: right; background: #fff; }
+.tb-table tbody td.tb-empty-cell { background: #fafafa; }
+.tb-table tr.tb-margin td, .tb-table tr.tb-margin th { background-color: #f1f4f8; }
+.tb-table tr.tb-margin td { font-weight: 600; }
+.tb-table td.tb-cmargin { background-color: #f1f4f8; font-weight: 600; }
+.tb-table td.tb-heat { color: #111; }
+.tb-footer { font-size: 11px; color: #555; margin: 2px 0 0; }
+.tb-modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 80; }
+.tb-modal-box { background: #fff; border: 1px solid #888; padding: 10px; max-width: 90vw; width: 560px; box-shadow: 2px 3px 10px rgba(0,0,0,.3); font-size: 12px; }
+.tb-modal-box textarea { width: 100%; height: 180px; font: 11px monospace; box-sizing: border-box; }
+.tb-modal-box .tb-actions { display: flex; gap: 8px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="sl-report tb">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h } = K;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;           // last good structuredContent
+  let spec = {};             // server keys plus the view keys (stats_in, decimals, heatmap)
+  let columns = [];          // [{name, type}]
+  let notice = '';
+  let busy = false;
+  let fstate = { items: [] };
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let madeNote = '';         // "Made table ds_7 ..." after Make into Data Table
+
+  const SERVER_KEYS = ['dataset', 'row_groups', 'column_groups', 'analysis', 'statistics', 'all_rows', 'all_columns', 'subtotals'];
+  const STATS = ['n', 'mean', 'std_dev', 'std_err', 'min', 'max', 'median', 'sum', 'range', 'cv', 'q25', 'q75', 'geomean', 'n_missing', 'pct_total', 'col_pct', 'row_pct'];
+  const COUNT_ONLY = ['n', 'pct_total', 'col_pct', 'row_pct'];
+  const LABELS = { n: 'N', mean: 'Mean', std_dev: 'Std Dev', std_err: 'Std Err', min: 'Min', max: 'Max', median: 'Median', sum: 'Sum', range: 'Range', cv: 'CV', q25: 'Q1 (25%)', q75: 'Q3 (75%)', geomean: 'Geomean', n_missing: 'N Missing', pct_total: '% of Total', col_pct: 'Column %', row_pct: 'Row %' };
+  const FIXED_DEC = { n: 0, n_missing: 0, pct_total: 1, col_pct: 1, row_pct: 1 };
+  const MAXG = { row_groups: 3, column_groups: 2 };
+  const list = (v) => (Array.isArray(v) ? v : []);
+
+  // ---------- spec helpers ----------
+  const statsIn = () => (spec.stats_in === 'rows' ? 'rows' : 'columns');
+  const shownStats = () => list(spec.statistics).filter((s) => last && list(last.statistics).includes(s));
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null) a[k] = s[k];
+    for (const k of ['stats_in', 'decimals', 'heatmap']) if (s[k] !== undefined && s[k] !== null) a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  function pushSpec() {
+    const s = { dataset: spec.dataset };
+    for (const k of ['row_groups', 'column_groups', 'analysis', 'statistics']) s[k] = list(spec[k]).slice();
+    for (const k of ['all_rows', 'all_columns', 'subtotals']) if (spec[k]) s[k] = true;
+    if (spec.stats_in === 'rows') s.stats_in = 'rows';
+    if (spec.decimals && Object.keys(spec.decimals).length) s.decimals = spec.decimals;
+    if (spec.heatmap && spec.heatmap !== 'none') s.heatmap = spec.heatmap;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : String(Number(Number(x).toPrecision(d))));
+
+  // ---------- the table model ----------
+  // Row and column headers are paths: the group levels (null = "All"), then the analysis column, then the statistic, for
+  // whichever axis carries the statistics. headerCells() turns a list of leaf paths into spanning header cells.
+  function model(sc) {
+    const stats = shownStats(); const an = sc.analysis.length ? sc.analysis : [null];
+    const nR = sc.row_keys.length, nC = sc.column_keys.length;
+    const cellOf = (ri, ci) => sc.cells[ri * nC + ci];
+    const rows = [], cols = [];
+    const withAn = sc.analysis.length > 0;
+    const tail = (a, s) => (withAn ? [an[a], s] : [s]);
+    if (statsIn() === 'columns') {
+      for (let ri = 0; ri < nR; ri++) rows.push({ ri, path: sc.row_keys[ri].path.slice() });
+      for (let ci = 0; ci < nC; ci++) for (let a = 0; a < an.length; a++) for (const s of stats) cols.push({ ci, a, s, path: sc.column_keys[ci].path.concat(tail(a, s)) });
+    } else {
+      for (let ci = 0; ci < nC; ci++) cols.push({ ci, path: sc.column_keys[ci].path.slice() });
+      for (let ri = 0; ri < nR; ri++) for (let a = 0; a < an.length; a++) for (const s of stats) rows.push({ ri, a, s, path: sc.row_keys[ri].path.concat(tail(a, s)) });
+    }
+    const valueAt = (r, c) => {
+      const ri = r.ri, ci = c.ci, a = r.a !== undefined ? r.a : c.a, s = r.s !== undefined ? r.s : c.s;
+      const cell = cellOf(ri, ci);
+      return { v: cell.a[a][s], empty: cell.rows === 0, a, s, ri, ci };
+    };
+    return { stats, an, rows, cols, valueAt, nGroupR: sc.row_groups.length, nGroupC: sc.column_groups.length, withAn, nLevR: sc.row_groups.length + (statsIn() === 'rows' ? (withAn ? 2 : 1) : 0), nLevC: sc.column_groups.length + (statsIn() === 'columns' ? (withAn ? 2 : 1) : 0) };
+  }
+  function headerCells(paths, nLevels, nGroup) {
+    const out = Array.from({ length: nLevels }, () => []);
+    const same = (a, b, d) => { for (let e = 0; e <= d; e++) if (a[e] !== b[e]) return false; return true; };
+    for (let d = 0; d < nLevels; d++) {
+      let i = 0;
+      while (i < paths.length) {
+        const p = paths[i]; let skip = false;
+        if (d < nGroup) for (let e = 0; e < d; e++) if (p[e] == null) skip = true; // under an "All" cell that already spans this level
+        if (skip) { i++; continue; }
+        let j = i + 1; while (j < paths.length && same(paths[j], p, d)) j++;
+        const all = d < nGroup && p[d] == null;
+        out[d].push({ start: i, span: j - i, label: all ? 'All' : p[d], own: all ? nGroup - d : 1, all, level: d });
+        i = j;
+      }
+    }
+    return out;
+  }
+  // Decimals for one (analysis, statistic): the user's setting, a fixed count for counts and percentages, else enough to show about four significant digits of the largest value.
+  function decimalsFor(s, maxAbs) {
+    const d = spec.decimals && spec.decimals[s];
+    if (d != null) return d;
+    if (FIXED_DEC[s] != null) return FIXED_DEC[s];
+    if (!(maxAbs > 0)) return 2;
+    return Math.max(0, Math.min(6, 3 - Math.floor(Math.log10(maxAbs))));
+  }
+  function fmtCell(v, dec) {
+    if (v == null || Number.isNaN(v)) return '';
+    const t = Number(v).toFixed(dec);
+    return /^-0(\.0*)?$/.test(t) ? t.slice(1) : t;
+  }
+  function heatColor(frac) { const l = 97 - 25 * Math.max(0, Math.min(1, frac)); return `hsl(211, 68%, ${l.toFixed(1)}%)`; }
+
+  // ---------- the report ----------
+  function buildTable(sc) {
+    const m = model(sc); const heat = spec.heatmap && spec.heatmap !== 'none' ? spec.heatmap : null;
+    const kindR = (ri) => sc.row_keys[ri].kind, kindC = (ci) => sc.column_keys[ci].kind;
+    // statistics of every (analysis, statistic): max |value| for decimals, min and max over the leaf cells for the heat map
+    const range = new Map();
+    for (const r of m.rows) for (const c of m.cols) {
+      const x = m.valueAt(r, c); const key = x.a + '|' + x.s; let e = range.get(key); if (!e) range.set(key, e = { maxAbs: 0, lo: Infinity, hi: -Infinity });
+      if (x.v == null || x.empty) continue;
+      if (Math.abs(x.v) > e.maxAbs) e.maxAbs = Math.abs(x.v);
+      if (kindR(x.ri) === 'cell' && kindC(x.ci) === 'cell') { if (x.v < e.lo) e.lo = x.v; if (x.v > e.hi) e.hi = x.v; }
+    }
+    const rowHead = headerCells(m.rows.map((r) => r.path), m.nLevR, m.nGroupR);
+    const colHead = headerCells(m.cols.map((c) => c.path), m.nLevC, m.nGroupC);
+    // Header rows: one per column header level. The corner (left of the column headers) names the column group of each
+    // level row and, in the last row, the row groups. With statistics in rows the last level is a group level, so a thin
+    // titles row is added below it to carry the row group names.
+    const titlesExtra = m.nLevR > 0 && m.nLevC > 0 && m.nLevC === m.nGroupC;
+    const nHeadRows = Math.max(m.nLevC, 1) + (titlesExtra ? 1 : 0);
+    const thead = h('thead');
+    const statLevelR = statsIn() === 'rows', statLevelC = statsIn() === 'columns';
+    for (let d = 0; d < nHeadRows; d++) {
+      const tr = h('tr');
+      const titlesRow = d === nHeadRows - 1;
+      if (m.nLevR) {
+        if (!titlesRow) {
+          const nm = d < m.nGroupC ? sc.column_groups[d] : '';
+          tr.append(h('th', { class: 'tb-corner', colspan: String(m.nLevR), text: nm }));
+        } else {
+          for (let e = 0; e < m.nLevR; e++) tr.append(h('th', { class: 'tb-corner tb-corner-last', text: e < m.nGroupR ? sc.row_groups[e] : '' }));
+        }
+      }
+      if (d >= m.nLevC) { for (const c of m.cols) tr.append(h('th', { class: 'tb-stat', text: '' })); }
+      else for (const c of colHead[d]) {
+        const isStat = statLevelC && d === m.nLevC - 1;
+        const th = h('th', { class: (isStat ? 'tb-stat' : '') + (c.all ? ' tb-all' : ''), colspan: String(c.span), rowspan: c.own > 1 ? String(c.own) : null, text: c.all ? 'All' : (isStat ? (LABELS[c.label] || c.label) : (c.label == null ? '' : String(c.label))) });
+        tr.append(th);
+      }
+      thead.append(tr);
+    }
+    const tbody = h('tbody');
+    m.rows.forEach((r, i) => {
+      const margin = kindR(r.ri) !== 'cell';
+      const tr = h('tr', { class: margin ? 'tb-margin' : null });
+      for (let d = 0; d < m.nLevR; d++) for (const c of rowHead[d]) if (c.start === i) {
+        const isStat = statLevelR && d === m.nLevR - 1;
+        tr.append(h('th', { class: c.all ? 'tb-all' : null, rowspan: String(c.span), colspan: c.own > 1 ? String(c.own) : null, text: c.all ? 'All' : (isStat ? (LABELS[c.label] || c.label) : (c.label == null ? '' : String(c.label))) }));
+      }
+      m.cols.forEach((c) => {
+        const x = m.valueAt(r, c); const e = range.get(x.a + '|' + x.s);
+        const td = h('td', { class: x.empty ? 'tb-empty-cell' : null });
+        if (!x.empty && x.v != null) {
+          td.textContent = fmtCell(x.v, decimalsFor(x.s, e.maxAbs));
+          if (kindC(x.ci) !== 'cell') td.classList.add('tb-cmargin');
+          if (heat && (heat === 'all' || heat === x.s) && kindR(x.ri) === 'cell' && kindC(x.ci) === 'cell' && e.hi > e.lo) { td.style.backgroundColor = heatColor((x.v - e.lo) / (e.hi - e.lo)); td.classList.add('tb-heat'); }
+        }
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    return { table: h('table', { class: 'sl-table tb-table' }, thead, tbody), model: m };
+  }
+
+  // ---------- Make into Data Table ----------
+  function csvOf(sc) {
+    const m = model(sc); const q = (v) => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = []; const dataCols = m.cols; const rowCols = [...sc.row_groups];
+    const seen = new Set(); const uniq = (s) => { let t = s || 'Value', k = 2; while (seen.has(t)) t = `${s} ${k++}`; seen.add(t); return t; };
+    for (const n of rowCols) head.push(uniq(n));
+    if (statsIn() === 'rows') { if (m.withAn) head.push(uniq('Column')); head.push(uniq('Statistic')); }
+    const colName = (c) => {
+      const parts = [];
+      sc.column_keys[c.ci].path.forEach((p, i) => parts.push(p == null ? 'All' : p));
+      if (statsIn() === 'columns') { if (m.withAn) parts.push(sc.analysis[c.a]); parts.push(LABELS[c.s]); }
+      return parts.length ? parts.join(' ') : 'Value';
+    };
+    for (const c of dataCols) head.push(uniq(colName(c)));
+    const lines = [head.map(q).join(',')];
+    for (const r of m.rows) {
+      const cells = r.path.slice(0, m.nGroupR).map((p) => (p == null ? 'All' : p));
+      if (statsIn() === 'rows') { if (m.withAn) cells.push(sc.analysis[r.a]); cells.push(LABELS[r.s]); }
+      for (const c of dataCols) { const x = m.valueAt(r, c); cells.push(x.empty || x.v == null ? '' : Number(Number(x.v).toPrecision(12))); }
+      lines.push(cells.map(q).join(','));
+    }
+    return lines.join('\n');
+  }
+  function tableName(sc) {
+    const by = [...sc.row_groups, ...sc.column_groups];
+    return `Tabulate ${sc.analysis.length ? sc.analysis.slice(0, 3).join(', ') : 'counts'}${by.length ? ' by ' + by.join(', ') : ''}`.slice(0, 80);
+  }
+  function showModal(title, body, text) {
+    document.querySelectorAll('.tb-modal').forEach((e) => e.remove());
+    const overlay = h('div', { class: 'tb-modal' }); const close = () => overlay.remove();
+    const ta = h('textarea', { readonly: 'readonly' }); ta.value = text;
+    const copy = h('button', { class: 'sl-btn', type: 'button', text: 'Copy' });
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch (_) { ta.focus(); ta.select(); } };
+    const dl = h('button', { class: 'sl-btn', type: 'button', text: 'Save CSV' });
+    dl.onclick = () => { try { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: 'tabulate.csv' }); document.body.append(a); a.click(); a.remove(); } catch (_) { ta.focus(); ta.select(); } };
+    const ok = h('button', { class: 'sl-btn primary', type: 'button', text: 'Close' }); ok.onclick = close;
+    overlay.append(h('div', { class: 'tb-modal-box' }, h('div', { class: 'sl-title', text: title }), h('div', { class: 'tb-note', text: body }), ta, h('div', { class: 'tb-actions' }, copy, dl, ok)));
+    overlay.addEventListener('mousedown', (ev) => { if (ev.target === overlay) close(); });
+    overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+    document.body.append(overlay); ta.focus(); ta.select();
+  }
+  async function makeTable() {
+    const sc = last; if (!sc) return; const csv = csvOf(sc); const name = tableName(sc);
+    if (!ctx || ctx.standalone || !ctx.callTool) { showModal('Make into Data Table', 'This saved page has no server. Copy or save the table as CSV, then ask Claude to load it with load_table.', csv); return; }
+    ctx.status('Making a data table…');
+    try {
+      const r = await ctx.callTool('load_table', { content: csv, name });
+      const s = r && r.structuredContent;
+      if (!s || r.isError || !s.id) { showModal('Make into Data Table', 'The server did not take the table (' + ((r && r.content && r.content[0] && r.content[0].text) || 'no answer') + '). Copy or save it as CSV.', csv); return; }
+      madeNote = `Made data table ${s.id} "${s.name}": ${s.nrow} rows, ${s.columns.length} columns.`;
+      ctx.status(madeNote);
+      draw(false, false);
+      try { ctx.pushContext(pushSpec(), numbersFor(sc), true, `${madeNote} It holds the Tabulate result (${tableName(sc)}); analyze it with the dataset id ${s.id}.`); } catch (_) {}
+    } catch (e) { showModal('Make into Data Table', 'Could not reach the server (' + (e && e.message) + '). Copy or save the table as CSV.', csv); }
+  }
+
+  // ---------- the control panel ----------
+  function itemRow(label, { up, down, remove, extra }) {
+    const row = h('div', { class: 'tb-item' }, h('span', { class: 'tb-name', title: label, text: label }));
+    if (extra) row.append(extra);
+    const mk = (t, title, fn, disabled) => { const b = h('button', { type: 'button', text: t, title }); b.disabled = !!disabled; b.addEventListener('click', fn); return b; };
+    row.append(mk('↑', 'Move up', up.fn, up.disabled), mk('↓', 'Move down', down.fn, down.disabled), mk('×', 'Remove', remove));
+    return row;
+  }
+  const moved = (arr, i, d) => { const a = arr.slice(); const j = i + d; [a[i], a[j]] = [a[j], a[i]]; return a; };
+  function listZone(title, key, hint, eligible) {
+    const items = list(spec[key]);
+    const box = h('div', { class: 'tb-zone-box' });
+    if (!items.length) box.append(h('div', { class: 'tb-empty', text: hint }));
+    items.forEach((name, i) => box.append(itemRow(name, {
+      up: { fn: () => change({ [key]: moved(items, i, -1) }), disabled: i === 0 }, down: { fn: () => change({ [key]: moved(items, i, 1) }), disabled: i === items.length - 1 },
+      remove: () => change({ [key]: items.filter((n) => n !== name) }),
+    })));
+    const zone = h('div', { class: 'tb-zone' }, h('div', { class: 'tb-zone-title' }, title, MAXG[key] ? h('span', { class: 'sl-muted', text: ` (up to ${MAXG[key]})` }) : null), box);
+    const used = new Set([...list(spec.row_groups), ...list(spec.column_groups), ...list(spec.analysis)]);
+    const choices = columns.filter((c) => !used.has(c.name) && eligible(c));
+    if ((!MAXG[key] || items.length < MAXG[key]) && choices.length) {
+      const sel = h('select', { class: 'tb-add', 'aria-label': `Add to ${title}` }, h('option', { value: '', text: 'Add column…' }), ...choices.map((c) => h('option', { value: c.name, text: c.name })));
+      sel.addEventListener('change', () => { if (sel.value) change({ [key]: [...items, sel.value] }); });
+      zone.append(sel);
+    }
+    return zone;
+  }
+  function statsZone() {
+    const items = list(spec.statistics); const hasAn = list(spec.analysis).length > 0;
+    const box = h('div', { class: 'tb-zone-box' });
+    if (!items.length) box.append(h('div', { class: 'tb-empty', text: 'No statistics: add one' }));
+    items.forEach((s, i) => {
+      const cur = spec.decimals && spec.decimals[s] != null ? String(spec.decimals[s]) : '';
+      const dsel = h('select', { title: 'Decimals', 'aria-label': `Decimals for ${LABELS[s]}` }, h('option', { value: '', text: 'auto' }), ...[0, 1, 2, 3, 4, 5, 6].map((d) => h('option', { value: String(d), text: `${d} dec` })));
+      dsel.value = cur;
+      dsel.addEventListener('change', () => { const dec = { ...(spec.decimals || {}) }; if (dsel.value === '') delete dec[s]; else dec[s] = Number(dsel.value); spec = { ...spec, decimals: dec }; draw(true, true); });
+      box.append(itemRow(LABELS[s], {
+        up: { fn: () => change({ statistics: moved(items, i, -1) }), disabled: i === 0 }, down: { fn: () => change({ statistics: moved(items, i, 1) }), disabled: i === items.length - 1 },
+        remove: () => change({ statistics: items.filter((n) => n !== s) }), extra: dsel,
+      }));
+    });
+    const zone = h('div', { class: 'tb-zone' }, h('div', { class: 'tb-zone-title', text: 'Statistics' }), box);
+    const choices = STATS.filter((s) => !items.includes(s) && (hasAn || COUNT_ONLY.includes(s)));
+    if (choices.length) {
+      const sel = h('select', { class: 'tb-add', 'aria-label': 'Add statistic' }, h('option', { value: '', text: 'Add statistic…' }), ...choices.map((s) => h('option', { value: s, text: LABELS[s] })));
+      sel.addEventListener('change', () => { if (sel.value) change({ statistics: [...items, sel.value] }); });
+      zone.append(sel);
+    }
+    return zone;
+  }
+  function optionsZone() {
+    const chk = (label, key) => { const i = h('input', { type: 'checkbox' }); i.checked = !!spec[key]; i.addEventListener('change', () => change({ [key]: i.checked })); return h('label', null, i, label); };
+    const rad = (label, val) => { const i = h('input', { type: 'radio', name: 'tb-statsin' }); i.checked = statsIn() === val; i.addEventListener('change', () => { if (i.checked) { spec = { ...spec, stats_in: val }; draw(true, true); } }); return h('label', { style: { display: 'inline-flex', gap: '3px', alignItems: 'center', margin: 0 } }, i, label); };
+    const hsel = h('select', { 'aria-label': 'Heat map' }, h('option', { value: 'none', text: 'None' }), h('option', { value: 'all', text: 'All statistics' }), ...shownStats().map((s) => h('option', { value: s, text: LABELS[s] })));
+    hsel.value = spec.heatmap && (spec.heatmap === 'all' || shownStats().includes(spec.heatmap)) ? spec.heatmap : 'none';
+    hsel.addEventListener('change', () => { spec = { ...spec, heatmap: hsel.value === 'none' ? undefined : hsel.value }; draw(true, true); });
+    return h('div', { class: 'tb-zone tb-opts' }, h('div', { class: 'tb-zone-title', text: 'Table' }),
+      chk('All row (margin)', 'all_rows'), chk('All column (margin)', 'all_columns'), chk('Subtotals for nested groups', 'subtotals'),
+      h('div', { class: 'tb-line' }, 'Statistics in', rad('columns', 'columns'), rad('rows', 'rows')),
+      h('div', { class: 'tb-line' }, 'Heat map', hsel));
+  }
+  function sidePanel(sc) {
+    const kids = [
+      listZone('Group, Rows', 'row_groups', 'Add a column to nest its levels down the left', () => true),
+      listZone('Group, Columns', 'column_groups', 'Add a column to spread its levels across the top', () => true),
+      listZone('Analysis Columns', 'analysis', 'Add continuous columns to summarize', (c) => c.type === 'continuous'),
+      statsZone(), optionsZone(),
+    ];
+    if (filterCols.length) {
+      const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+      if (!fpanel || fpanelKey !== key) { fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key; if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed'); }
+      kids.push(fpanel);
+    }
+    return h('div', { class: 'tb-side' }, ...kids);
+  }
+
+  // ---------- numbers and notes for the model ----------
+  function numbersFor(sc) { return { n_used: sc.n_used, row_groups: sc.n_row_keys, column_groups: sc.n_col_keys }; }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const by = [sc.row_groups.length ? `rows ${sc.row_groups.join(' > ')}` : '', sc.column_groups.length ? `columns ${sc.column_groups.join(' > ')}` : ''].filter(Boolean).join(', ');
+    let t = `Tabulate of ${sc.analysis.length ? sc.analysis.join(', ') : 'row counts'}${by ? ` (${by})` : ''}: statistics ${shownStats().map((s) => LABELS[s]).join(', ')}, ${sc.n_row_keys} row groups by ${sc.n_col_keys} column groups, ${sc.n_used} of ${sc.n_rows} rows used.`;
+    if (sc.all_rows || sc.all_columns) t += ` Margins: ${[sc.all_rows ? 'All row' : '', sc.all_columns ? 'All column' : ''].filter(Boolean).join(', ')}.`;
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) t += ` Filter: ${sc._nrow} of ${sc._nrow_total} rows.`;
+    return t;
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- server calls ----------
+  // Changes that need new numbers (groups, analysis columns, margins, an added statistic) go to the server; removing or
+  // moving a statistic only changes what is drawn, so it stays in the frame.
+  function change(patch) {
+    const next = { ...spec, ...patch };
+    const sNow = list(last && last.statistics);
+    const needsServer = ['row_groups', 'column_groups', 'analysis', 'all_rows', 'all_columns', 'subtotals'].some((k) => k in patch) || list(next.statistics).some((s) => !sNow.includes(s));
+    if (needsServer) rerun(patch); else { spec = next; draw(true, true); }
+  }
+  async function rerun(patch) {
+    const next = { ...spec, ...patch };
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    if (busy) return; busy = true;
+    ctx?.status('Calling tabulate on the server…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; busy = false; draw(false, false); return; }
+      spec = { ...next, ...(sc._spec || {}) }; notice = ''; madeNote = ''; busy = false; render(sc, true);
+    } catch (e) { busy = false; if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+
+  // ---------- render ----------
+  function bar(sc) {
+    const line = h('div', { class: 'tb-bar' });
+    const analyze = K.analyze ? K.analyze.button({ ctx, dataset: spec.dataset, columns: filterCols }) : null; if (analyze) line.append(analyze);
+    const mk = h('button', { class: 'sl-btn', type: 'button', text: 'Make into Data Table', title: 'Load this table as a new data table' });
+    mk.addEventListener('click', makeTable); line.append(mk);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    if (K.chat && K.chat.button) line.append(K.chat.button(() => `${noteText()} What does this table show, and is anything in it worth a closer look?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line.append(K.display.fullscreenButton());
+    return line;
+  }
+  function footer(sc) {
+    const bits = [];
+    if (sc.n_dropped) bits.push(`${sc.n_dropped} row${sc.n_dropped === 1 ? '' : 's'} left out for a missing group value`);
+    if (shownStats().includes('std_dev') || shownStats().includes('std_err')) bits.push('Std Dev uses n - 1');
+    if (shownStats().some((s) => s === 'q25' || s === 'q75')) bits.push('quartiles by the (n + 1) p rule (R type 6; Hyndman and Fan 1996)');
+    if (shownStats().some((s) => /pct|col_pct|row_pct/.test(s))) bits.push('percentages are of N: Column % within the column group over all rows, Row % within the row group over all columns');
+    if (shownStats().includes('geomean')) bits.push('Geomean is blank unless every value is positive');
+    bits.push('blank cells have no rows, or too few values for the statistic');
+    return h('div', { class: 'tb-footer', text: bits.join('. ') + '.' });
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    const { table } = buildTable(sc);
+    const main = h('div', { class: 'tb-main' }, bar(sc), ...(notice ? [h('div', { class: 'tb-notice', text: notice })] : []), ...(madeNote ? [h('div', { class: 'tb-note', text: madeNote })] : []),
+      K.node(`Tabulate: ${tableName(sc).replace(/^Tabulate /, '')}`, [h('div', { class: 'tb-scroll' }, table), footer(sc)]));
+    root.replaceChildren(h('div', { class: 'tb-layout' }, sidePanel(sc), main));
+    if (push) schedulePush(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Tabulate · ${sc.n_row_keys} × ${sc.n_col_keys} groups · ${sc.n_used} rows used${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'tb-notice', text: sc.error })); ctx?.status('Tabulate: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved view and filter
+      if (sc._spec) spec = { ...sc._spec };
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; madeNote = '';
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, get last() { return last; }, callOverride: null, lastPush: null, csv: () => (last ? csvOf(last) : ''), setCtx: (c) => { ctx = c; K.chat?.init(c); } };
+  ctx = await K.connect({
+    toolName: 'tabulate',
+    onInput: () => ctx?.status('Running tabulate…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

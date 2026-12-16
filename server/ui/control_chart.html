@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Control Chart</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local. Fallback plot styling uses :where() so it has zero specificity and kit.css always wins. */
+:where(.cc .cc-frame) { fill: #fff; stroke: #b9b9b9; }
+:where(.cc .cc-line) { fill: none; stroke: #5b7fa8; stroke-width: 1; }
+:where(.cc .cc-pt) { fill: #2f6189; fill-opacity: .9; stroke: none; }
+:where(.cc .cc-pt.cc-bad) { fill: #d0021b; fill-opacity: 1; }
+:where(.cc .cc-pt.cc-warn) { fill: #e69f00; fill-opacity: 1; }
+:where(.cc .cc-pt.cc-excl) { fill: #fff; stroke: #2f6189; stroke-width: 1.2; }
+:where(.cc .cc-raw) { fill: #9aa7b5; stroke: none; }
+:where(.cc .cc-ucl) { fill: none; stroke: #d0021b; stroke-width: 1.3; }
+:where(.cc .cc-cl) { fill: none; stroke: #3a9d47; stroke-width: 1.3; }
+:where(.cc .cc-zone) { fill: none; stroke: #8a8a8a; stroke-width: 1; stroke-dasharray: 3 3; }
+:where(.cc .cc-zA) { fill: rgba(208, 2, 27, .06); stroke: none; }
+:where(.cc .cc-zB) { fill: rgba(240, 160, 42, .08); stroke: none; }
+:where(.cc .cc-zC) { fill: rgba(58, 157, 71, .07); stroke: none; }
+:where(.cc .cc-phase) { stroke: #666; stroke-width: 1; stroke-dasharray: 5 4; }
+:where(.cc .cc-lbl) { font-size: 10px; fill: #222; }
+:where(.cc .cc-lbl-ucl) { font-size: 10px; fill: #a30015; }
+:where(.cc .cc-lbl-cl) { font-size: 10px; fill: #26702f; }
+:where(.cc .cc-vlbl) { font-size: 10px; fill: #a30015; font-weight: 600; pointer-events: none; }
+:where(.cc .cc-spec) { stroke: #d0021b; stroke-width: 1.5; }
+:where(.cc .cc-target) { stroke: #3a9d47; stroke-width: 1.5; stroke-dasharray: 5 3; }
+:where(.cc .cc-curve) { fill: none; stroke: #d55e00; stroke-width: 2; }
+:where(.cc .cc-curve-w) { fill: none; stroke: #2a8a3a; stroke-width: 1.6; stroke-dasharray: 6 3; }
+:where(.cc .cc-plus) { fill: none; stroke: #2f6189; stroke-width: 1.4; }
+:where(.cc .cc-minus) { fill: none; stroke: #8a5cc8; stroke-width: 1.4; }
+.cc-plot { max-width: 100%; height: auto; display: block; }
+.cc-bar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.cc-bar label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; white-space: nowrap; }
+.cc-bar select, .cc-form select { font: inherit; padding: 1px 3px; }
+.cc-roles b { font-weight: 600; }
+.cc-notice { margin: 4px 0 8px; padding: 4px 8px; border: 1px solid #d0021b; color: #8a0013; background: #fdeef0; font-size: 12px; }
+.cc-note { font-size: 11px; color: #555; margin: 3px 0 2px; }
+.cc-layout { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start; }
+.cc-side { flex: 0 0 220px; max-width: 280px; }
+.cc-report { flex: 1 1 560px; min-width: 0; }
+.cc-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: center; font-size: 11px; margin: 2px 0 6px; }
+.cc-legend .item { display: inline-flex; gap: 5px; align-items: center; }
+.cc-sw { display: inline-block; width: 18px; height: 0; border-top: 2px solid #d0021b; }
+.cc-form { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0 8px; font-size: 12px; }
+.cc-form label { display: inline-flex; gap: 4px; align-items: center; }
+.cc-form input[type=number], .cc-form input[type=text] { width: 76px; font: inherit; padding: 1px 3px; }
+.cc-launch { display: none; margin: 4px 0 8px; }
+.cc-launch.open { display: block; }
+.cc-cap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.cc-cap > div { min-width: 0; }
+.cc-pts { max-width: 360px; white-space: normal; }
+/* options menus: the kit's .sl-opts button at the right end of the header */
+.cc-has-menu > .sl-node-head { position: relative; }
+.cc-menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #9a9a9a; box-shadow: 2px 3px 8px rgba(0,0,0,.25); padding: 2px 0; min-width: 210px; font-size: 12px; }
+.cc-menu.cc-submenu { display: none; position: absolute; left: 100%; top: -3px; z-index: 61; }
+.cc-mi { position: relative; display: flex; align-items: center; padding: 2px 8px 2px 6px; cursor: default; white-space: nowrap; }
+.cc-mi:hover { background: #cdebfa; }
+.cc-mi.disabled { color: #999; }
+.cc-mi:hover > .cc-submenu, .cc-mi.open > .cc-submenu { display: block; }
+.cc-ck { width: 14px; text-align: center; flex: none; }
+.cc-arrow { margin-left: auto; padding-left: 18px; }
+.cc-sep { height: 1px; background: #ccc; margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="sl-report cc">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit; const { h, fmt } = K; const S = K.svg;
+  const root = document.getElementById('root');
+  let ctx = null;
+  let last = null;            // last good structuredContent
+  let spec = {};              // current spec (server parameters plus view toggles)
+  let columns = [];           // [{name, type}] from the last good result
+  let notice = '';            // error or hint shown above the report
+  let launchOpen = false, settingsOpen = false;
+  const newAxes = (saved) => ({ chart: K.axes.state(saved && saved.chart), second: K.axes.state(saved && saved.second), cap: K.axes.state(saved && saved.cap) });
+  let axes = newAxes();       // interactive axes (wheel zoom, pan, Axis Settings), one state per plot
+  let fstate = { items: [] }; // Data Filter state; the server gets K.filter.toToolArg(fstate)
+  let filterCols = [];
+  let fpanel = null, fpanelKey = null;
+  let pushTimer = null, pendingChanged = false;
+  let resetBtn = null;
+  const repaints = {};        // plot name -> repaint function, so a zoom on one plot can redraw the linked one
+  const selToolbar = K.select.toolbar(); // built once: it registers a selection listener
+
+  const CHARTS = [['imr', 'Individuals and Moving Range'], ['xbar_r', 'XBar and R'], ['xbar_s', 'XBar and S'], ['levey_jennings', 'Levey-Jennings'], ['p', 'P (proportion)'], ['np', 'NP (count)'], ['c', 'C (defects per unit)'], ['u', 'U (defects per sample)'], ['ewma', 'EWMA'], ['cusum', 'CUSUM']];
+  const CHART_NAME = Object.fromEntries(CHARTS);
+  const SHEWHART = ['imr', 'xbar_r', 'xbar_s', 'p', 'np', 'c', 'u'];
+  const ATTRIBUTE = ['p', 'np', 'c', 'u'];
+  const NELSON = { 1: 'One point beyond Zone A', 2: 'Nine points in a row in Zone C or beyond', 3: 'Six points in a row steadily increasing or decreasing', 4: 'Fourteen points in a row alternating up and down',
+    5: 'Two out of three points in a row in Zone A or beyond', 6: 'Four out of five points in a row in Zone B or beyond', 7: 'Fifteen points in a row in Zone C', 8: 'Eight points in a row on both sides of center, none in Zone C' };
+  const WESTGARD = ['1-2s', '1-3s', '2-2s', 'R-4s', '4-1s', '10-x'];
+  const SERVER_KEYS = ['dataset', 'y', 'subgroup', 'phase', 'time', 'sample_size', 'chart', 'tests', 'westgard', 'baseline', 'mean', 'sd', 'limits', 'exclude_violations_from_limits', 'sigma_mult', 'lambda', 'k', 'h', 'capability', 'lsl', 'usl', 'target', 'level'];
+
+  // ---------- small helpers ----------
+  const asArr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
+  const sg = (x, d = 5) => (x == null || Number.isNaN(x) ? '' : (Math.abs(x) >= 1e9 || (x !== 0 && Math.abs(x) < 1e-5) ? x.toExponential(d - 1).replace('e+', 'e') : String(Number(Number(x).toPrecision(d)))));
+  const trunc = (s, n) => (String(s).length > n ? String(s).slice(0, Math.max(1, n - 1)) + '…' : String(s));
+  const colType = (n) => columns.find((c) => c.name === n)?.type;
+  const on = (k, dflt = false) => (spec[k] == null ? dflt : !!spec[k]);
+  const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+  const chartType = () => spec.chart || (spec.subgroup ? 'xbar_r' : 'imr');
+  const testsOn = () => (Array.isArray(spec.tests) ? spec.tests : chartType() === 'levey_jennings' ? [] : [1]);
+  const wgOn = () => (Array.isArray(spec.westgard) ? spec.westgard : WESTGARD);
+  function chk(label, checked, onChange) {
+    const i = h('input', { type: 'checkbox' }); i.checked = !!checked;
+    i.addEventListener('change', () => onChange(i.checked));
+    return h('label', null, i, label);
+  }
+  function serverArgs(s) {
+    const a = {};
+    for (const k of SERVER_KEYS) if (s[k] !== undefined && s[k] !== null && s[k] !== false && s[k] !== '') a[k] = s[k];
+    if (s.filter) a.filter = s.filter;
+    return a;
+  }
+  const stateFromArg = (arg) => K.filter.fromToolArg(arg);
+  function pushSpec() {
+    const s = { dataset: spec.dataset };
+    for (const k of SERVER_KEYS) if (k !== 'dataset' && spec[k] !== undefined && spec[k] !== null && spec[k] !== false && spec[k] !== '') s[k] = spec[k];
+    if (spec.zones) s.zones = true;
+    const a = {}; for (const [name, st] of Object.entries(axes)) { const t = st.toSpec(); if (t) { for (const k of ['x', 'y']) if (t[k]) t[k] = t[k].map((v) => +v.toPrecision(7)); a[name] = t; } }
+    if (Object.keys(a).length) s.axes = a;
+    if (spec.filter) s.filter = spec.filter;
+    return s;
+  }
+  const violationCount = (sc) => asArr(sc.tests).reduce((a, t) => a + t.count, 0) + asArr(sc.westgard).filter((w) => w.type === 'reject').reduce((a, w) => a + w.count, 0) + asArr(sc.secondary?.violations).length + asArr(sc.ewma?.signals).length + asArr(sc.cusum?.signals).length;
+  function numbersFor(sc) {
+    const n = { n: sc.n_points, center: sc.center_value, sigma: sc.sigma_value, violations: violationCount(sc) };
+    const cap = sc.capability?.phases?.[asArr(sc.capability.phases).length - 1];
+    if (cap && fin(cap.cpk)) n.cpk = cap.cpk;
+    for (const k of Object.keys(n)) if (typeof n[k] !== 'number' || !Number.isFinite(n[k])) delete n[k];
+    return n;
+  }
+  function noteText(sc) {
+    sc = sc || last; if (!sc) return '';
+    const parts = [`Control chart (${CHART_NAME[sc.chart]}) of ${sc.y}: ${sc.n_points} points${asArr(sc.phases).length > 1 ? `, ${sc.phases.length} phases` : ''}.`];
+    const ph = asArr(sc.phases)[asArr(sc.phases).length - 1];
+    if (ph && fin(ph.center)) parts.push(`Center ${sg(ph.center, 5)}${fin(ph.sigma) ? `, sigma ${sg(ph.sigma, 4)}` : ''}.`);
+    const tt = asArr(sc.tests).filter((t) => t.count).map((t) => `test ${t.test}: ${t.count}`);
+    const ww = asArr(sc.westgard).filter((w) => w.count).map((w) => `${w.rule}: ${w.count}`);
+    if (tt.length) parts.push(`Test violations ${tt.join(', ')}.`);
+    if (ww.length) parts.push(`Westgard rule violations ${ww.join(', ')}.`);
+    if (sc.secondary && asArr(sc.secondary.violations).length) parts.push(`${sc.secondary.label} chart has ${sc.secondary.violations.length} point(s) beyond the limits.`);
+    if (!tt.length && !ww.length && !asArr(sc.secondary?.violations).length && !asArr(sc.ewma?.signals).length && !asArr(sc.cusum?.signals).length) parts.push('No violations.');
+    const cap = sc.capability?.phases?.[asArr(sc.capability.phases).length - 1];
+    if (cap && !cap.message) parts.push(`Capability: Cpk ${sg(cap.cpk, 4)}, Ppk ${sg(cap.ppk, 4)}.`);
+    if (K.select.size()) parts.push(`${K.select.size()} rows selected.`);
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) parts.push(`Filter: ${sc._nrow} of ${sc._nrow_total} rows.`);
+    return parts.join(' ');
+  }
+  function pushNow(changed) {
+    clearTimeout(pushTimer); const sc = last; if (!sc) return; pendingChanged = false;
+    const nums = numbersFor(sc), ps = pushSpec(), note = noteText(sc);
+    window.__tileDebug.lastPush = { spec: ps, numbers: nums, changed, note };
+    ctx?.pushContext(ps, nums, changed, note);
+  }
+  const schedulePush = (changed = true) => { pendingChanged = pendingChanged || changed; clearTimeout(pushTimer); pushTimer = setTimeout(() => pushNow(pendingChanged), 250); };
+  const callTool = (args) => (window.__tileDebug.callOverride ? window.__tileDebug.callOverride(args) : ctx.call(args));
+
+  // ---------- re-run through the server (or the in-document engine of a saved view) ----------
+  async function rerun(patch, { keepView = false } = {}) {
+    const next = { ...spec, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    const fa = K.filter.toToolArg(fstate); if (fa) next.filter = fa; else delete next.filter;
+    ctx?.status('Calling control_chart…');
+    try {
+      const r = await callTool(serverArgs(next));
+      const sc = r.structuredContent;
+      if (r.isError || !sc || sc.error) { notice = (sc && sc.error) || r.content?.[0]?.text || 'The server returned an error'; draw(false, false); return; }
+      if (!keepView) { axes = newAxes(); delete next.axes; K.select.clear(); }
+      spec = next; notice = ''; render(sc, true);
+    } catch (e) { if (e && e.standalone) { draw(false, false); return; } notice = 'Call failed: ' + (e && e.message); draw(false, false); }
+  }
+  function setView(k, v) { spec = { ...spec, [k]: v }; draw(true, true); }
+
+  // ---------- options menu ----------
+  let pop = null;
+  const onDocDown = (ev) => { if (pop && !pop.contains(ev.target)) closeMenu(); };
+  const onMenuKey = (ev) => { if (ev.key === 'Escape') closeMenu(); };
+  function closeMenu() { if (pop) { pop.remove(); pop = null; document.removeEventListener('pointerdown', onDocDown, true); document.removeEventListener('keydown', onMenuKey, true); } }
+  function buildMenu(items, sub) {
+    const m = h('div', { class: 'cc-menu' + (sub ? ' cc-submenu' : ''), role: 'menu' });
+    for (const it of items) {
+      if (it.sep) { m.append(h('div', { class: 'cc-sep' })); continue; }
+      const row = h('div', { class: 'cc-mi' + (it.disabled ? ' disabled' : ''), role: 'menuitem', title: it.hint || null },
+        h('span', { class: 'cc-ck', text: it.checked ? '✓' : '' }), h('span', { class: 'cc-ml', text: it.label }), it.sub ? h('span', { class: 'cc-arrow', text: '▸' }) : null);
+      if (it.sub) { row.append(buildMenu(it.sub, true)); row.addEventListener('click', (ev) => { ev.stopPropagation(); row.classList.toggle('open'); }); }
+      else if (!it.disabled) row.addEventListener('click', (ev) => { ev.stopPropagation(); closeMenu(); it.onClick(); });
+      m.append(row);
+    }
+    return m;
+  }
+  function openMenu(anchor, items) {
+    closeMenu(); pop = buildMenu(items, false); (document.querySelector('.sl-report') || document.body).append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.left = Math.max(2, Math.min(r.left, window.innerWidth - pop.offsetWidth - 2)) + 'px'; pop.style.top = (r.bottom + 2) + 'px';
+    document.addEventListener('pointerdown', onDocDown, true); document.addEventListener('keydown', onMenuKey, true);
+    window.__tileDebug.menu = pop;
+  }
+  function withMenu(el, getItems) {
+    el.classList.add('menu', 'cc-has-menu');
+    const btn = h('button', { class: 'cc-rt sl-opts', type: 'button', title: 'Options', 'aria-label': 'Options menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); openMenu(btn, getItems()); });
+    btn.addEventListener('keydown', (ev) => ev.stopPropagation());
+    el.firstChild.append(btn); return el;
+  }
+  const mi = (label, checked, onClick, extra = {}) => ({ label, checked, onClick, ...extra });
+  const SEP = { sep: true };
+
+  function toggleTest(t) { const cur = testsOn(); rerun({ tests: cur.includes(t) ? cur.filter((v) => v !== t) : [...cur, t].sort((a, b) => a - b) }, { keepView: true }); }
+  function toggleRule(r) { const cur = wgOn(); const nxt = cur.includes(r) ? cur.filter((v) => v !== r) : WESTGARD.filter((q) => cur.includes(q) || q === r); rerun({ westgard: nxt.length === WESTGARD.length ? undefined : nxt }, { keepView: true }); }
+  function mainMenu() {
+    const type = chartType(); const items = [
+      { label: 'Chart Type', sub: CHARTS.map(([id, name]) => mi(name, type === id, () => rerun({ chart: id, baseline: id === 'levey_jennings' ? spec.baseline : undefined, tests: undefined, westgard: undefined }))) },
+    ];
+    if (SHEWHART.includes(type) || type === 'levey_jennings') items.push({ label: type === 'levey_jennings' ? 'Tests (Nelson)' : 'Tests', sub: [1, 2, 3, 4, 5, 6, 7, 8].map((t) => mi(`Test ${t}: ${NELSON[t]}`, testsOn().includes(t), () => toggleTest(t))) });
+    if (type === 'levey_jennings') items.push({ label: 'Westgard Rules', sub: WESTGARD.map((r) => mi(r, wgOn().includes(r), () => toggleRule(r))) });
+    items.push(SEP);
+    if (SHEWHART.includes(type) || type === 'levey_jennings') items.push(mi('Show Zones', on('zones'), () => setView('zones', !on('zones'))));
+    items.push(mi('Process Capability', on('capability'), () => { rerun({ capability: !on('capability') }, { keepView: true }); }, ATTRIBUTE.includes(type) ? { disabled: true, hint: 'Capability applies to measurement charts' } : {}));
+    items.push(mi('Settings…', settingsOpen, () => { settingsOpen = !settingsOpen; draw(false, false); }));
+    if (!['ewma', 'cusum'].includes(type)) items.push(mi('Exclude Violations from Limits', on('exclude_violations_from_limits'), () => rerun({ exclude_violations_from_limits: !on('exclude_violations_from_limits') || undefined }, { keepView: true })));
+    return items;
+  }
+
+  // ---------- controls ----------
+  function resetAxes() {
+    const b = resetBtn = h('button', { class: 'sl-btn', type: 'button', text: 'Reset Axes', title: 'Click the plot, then the wheel zooms (a pinch always does), drag an axis pans, double-click an axis for Axis Settings' });
+    b.disabled = !Object.values(axes).some((st) => st.toSpec());
+    b.addEventListener('click', () => { axes = newAxes(); spec = { ...spec }; delete spec.axes; draw(true, true); });
+    return b;
+  }
+  function bar(sc) {
+    const selBtn = h('button', { class: 'sl-btn', type: 'button', text: launchOpen ? 'Hide Columns' : 'Select Columns…' });
+    selBtn.addEventListener('click', () => { launchOpen = !launchOpen; draw(false, false); });
+    const roles = h('span', { class: 'cc-roles' }, 'Y, Process: ', h('b', null, spec.y || sc.y));
+    for (const [k, lab] of [['subgroup', 'Subgroup'], ['phase', 'Phase'], ['time', 'Time'], ['sample_size', 'Sample Size']]) if (spec[k]) roles.append(' ', lab + ': ', h('b', null, spec[k]));
+    const sel = h('select', { title: 'Chart type' }); for (const [id, name] of CHARTS) sel.append(h('option', { value: id, text: name })); sel.value = chartType();
+    sel.addEventListener('change', () => rerun({ chart: sel.value, baseline: sel.value === 'levey_jennings' ? spec.baseline : undefined, tests: undefined, westgard: undefined }));
+    const line1 = h('div', { class: 'cc-bar' }, roles, selBtn, h('span', null, 'Chart: ', sel));
+    if (sc._nrow_total != null && sc._nrow !== sc._nrow_total) line1.append(h('span', { class: 'sl-muted', text: `${sc._nrow} of ${sc._nrow_total} rows` }));
+    if (sc.n_missing) line1.append(h('span', { class: 'sl-muted', text: `${sc.n_missing} rows with missing values left out` }));
+    const line2 = h('div', { class: 'cc-bar' }, selToolbar, resetAxes());
+    if (K.chat && K.chat.button) line2.append(K.chat.button(() => `${noteText()} What does this chart say about the process, and what should I do next?`, () => pushSpec(), () => numbersFor(last)));
+    if (K.display && K.display.fullscreenButton) line2.append(K.display.fullscreenButton());
+    return [line1, line2];
+  }
+  function launchBox() {
+    const open = launchOpen && columns.length > 0;
+    const box = h('div', { class: 'cc-launch' + (open ? ' open' : '') });
+    if (!open) return box;
+    box.append(K.launch({
+      columns, roles: [{ key: 'y', label: 'Y, Process' }, { key: 'subgroup', label: 'Subgroup' }, { key: 'phase', label: 'Phase' }, { key: 'time', label: 'Time' }, { key: 'sample_size', label: 'Sample Size' }],
+      values: { y: [spec.y || last.y], subgroup: spec.subgroup ? [spec.subgroup] : [], phase: spec.phase ? [spec.phase] : [], time: spec.time ? [spec.time] : [], sample_size: spec.sample_size ? [spec.sample_size] : [] },
+      onOk: (v) => {
+        const y = v.y[0]; if (!y) { notice = 'Choose a column for Y, Process.'; draw(false, false); return; }
+        launchOpen = false; rerun({ y, subgroup: v.subgroup[0], phase: v.phase[0], time: v.time[0], sample_size: v.sample_size[0], chart: v.subgroup[0] ? (chartType() === 'imr' ? 'xbar_r' : spec.chart) : (['xbar_r', 'xbar_s'].includes(chartType()) ? 'imr' : spec.chart), baseline: undefined });
+      },
+      onCancel: () => { launchOpen = false; draw(false, false); },
+    }));
+    return box;
+  }
+  // Settings: numbers the options menu cannot carry (given center and sigma, baseline, limit multiplier, EWMA and CUSUM constants).
+  function settingsBox(sc) {
+    if (!settingsOpen) return null;
+    const type = chartType(); const fields = [];
+    const num = (key, label, value, step = 'any', title = '') => { const i = h('input', { type: 'number', step, value: value == null ? '' : String(value), title: title || label }); fields.push({ key, input: i }); return h('label', null, label, i); };
+    const lim = spec.limits || {};
+    const kids = [];
+    kids.push(num('sigma_mult', 'Limits at (sigma)', spec.sigma_mult ?? 3, 'any', 'Control limits at this many sigma'));
+    if (type === 'levey_jennings') {
+      const b = h('input', { type: 'text', value: spec.baseline == null ? '' : String(spec.baseline), title: 'First n points, or the name of a phase' }); fields.push({ key: 'baseline', input: b, text: true });
+      kids.push(h('label', null, 'Baseline (first n, or phase)', b));
+    }
+    kids.push(num('center', type === 'levey_jennings' ? 'Mean (given)' : ATTRIBUTE.includes(type) ? 'Center (given)' : 'Center (given)', lim.center));
+    if (!ATTRIBUTE.includes(type)) kids.push(num('sigma', type === 'levey_jennings' ? 'SD (given)' : 'Sigma (given)', lim.sigma));
+    if (type === 'ewma') kids.push(num('lambda', 'Lambda', spec.lambda ?? 0.2, '0.05'));
+    if (type === 'cusum') { kids.push(num('k', 'k (reference)', spec.k ?? 0.5, '0.05')); kids.push(num('h', 'h (decision)', spec.h ?? 5, '0.5')); }
+    kids.push(num('level', 'CI level', spec.level ?? 0.95, '0.01'));
+    const apply = h('button', { class: 'sl-btn primary', type: 'button', text: 'Apply' });
+    const clear = h('button', { class: 'sl-btn', type: 'button', text: 'Defaults' });
+    const val = (key) => { const f = fields.find((q) => q.key === key); if (!f) return undefined; const t = f.input.value.trim(); if (t === '') return undefined; if (f.text) return /^\d+$/.test(t) ? Number(t) : t; const n = Number(t); return Number.isFinite(n) ? n : undefined; };
+    apply.addEventListener('click', () => {
+      const limits = {}; const c = val('center'), s = val('sigma'); if (c !== undefined) limits.center = c; if (s !== undefined && s > 0) limits.sigma = s;
+      const sm = val('sigma_mult'), lv = val('level');
+      rerun({ limits: Object.keys(limits).length ? limits : undefined, sigma_mult: sm && sm !== 3 ? sm : undefined, baseline: val('baseline'), lambda: val('lambda') !== 0.2 ? val('lambda') : undefined,
+        k: val('k') !== 0.5 ? val('k') : undefined, h: val('h') !== 5 ? val('h') : undefined, level: lv && lv !== 0.95 ? lv : undefined }, { keepView: true });
+    });
+    clear.addEventListener('click', () => rerun({ limits: undefined, sigma_mult: undefined, baseline: undefined, lambda: undefined, k: undefined, h: undefined, level: undefined, mean: undefined, sd: undefined }, { keepView: true }));
+    for (const el of kids) el.querySelectorAll?.('input').forEach((i) => i.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') apply.click(); }));
+    return K.node('Settings', [h('div', { class: 'cc-form' }, ...kids, apply, clear), h('div', { class: 'cc-note', text: 'A given center and sigma replace the computed ones. Leave a field empty to use the computed value.' })]);
+  }
+
+  // ---------- plot scaffolding ----------
+  const PW = 760; let PH = 300; const M = { l: 62, r: 76, t: 24, b: 50 };
+  const frameRect = (svg, w, hh) => svg.append(S.el('rect', { x: M.l, y: M.t, width: w - M.l - M.r, height: hh - M.t - M.b, class: 'cc-frame' }));
+  function sized(svg) { svg.setAttribute('class', 'sl-svg cc-plot'); svg.removeAttribute('height'); return svg; }
+  function clipTo(svg, id, w, hh) {
+    const defs = S.el('defs'); const cp = S.el('clipPath', { id }); cp.append(S.el('rect', { x: M.l, y: M.t, width: w - M.l - M.r, height: hh - M.t - M.b })); defs.append(cp); svg.append(defs);
+  }
+  function makeScale(st, axis, values, range, { allowLog = true } = {}) {
+    const lo = Math.min(...values), hi = Math.max(...values); let log = allowLog && st.isLog(axis);
+    let auto; if (log) { const p = values.filter((v) => v > 0); auto = p.length ? [Math.min(...p) / 1.2, Math.max(...p) * 1.2] : [0.1, 10]; } else auto = S.pad([lo, hi], 0.1);
+    const dom = st.get(axis, auto);
+    if (log && dom[0] <= 0) dom[0] = Math.min(auto[0], dom[1] / 1000);
+    if (!(dom[1] > dom[0])) log = false;
+    const [r0, r1] = range; let f;
+    if (!log) f = S.linear(dom, range);
+    else { const l0 = Math.log10(dom[0]), l1 = Math.log10(dom[1]); f = (v) => r0 + (Math.log10(v) - l0) / (l1 - l0) * (r1 - r0); f.invert = (pp) => 10 ** (l0 + (pp - r0) / (r1 - r0) * (l1 - l0)); f.domain = dom; f.range = range; }
+    f.tickList = () => (log ? logTicks(dom) : K.axes.ticks(st, axis, dom));
+    return f;
+  }
+  function logTicks(dom) {
+    const span = Math.log10(dom[1] / dom[0]); if (span < 0.5) return S.niceTicks(dom[0], dom[1], 6);
+    const out = []; const k0 = Math.floor(Math.log10(dom[0])), k1 = Math.ceil(Math.log10(dom[1])); const mults = span >= 2.5 ? [1] : span >= 1 ? [1, 2, 5] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let k = k0; k <= k1; k++) for (const m of mults) { const v = m * 10 ** k; if (v >= dom[0] && v <= dom[1]) out.push(+v.toPrecision(10)); }
+    return out;
+  }
+  // The x axis of a chart: positions 1..n, tick labels from the time column, the subgroup or the sequence number.
+  function xLabels(sc) {
+    const n = sc.n_points; const t = sc.time ? asArr(sc.time) : null;
+    return Array.from({ length: n }, (_, i) => (t ? (typeof t[i] === 'number' ? fmt.best(t[i]) : t[i] ?? '') : String(sc.label[i] ?? i + 1)));
+  }
+  function xAxisLabel(sc) { return sc.time_col || sc.subgroup || 'Point'; }
+  function xTicks(sx, labels, plotW) {
+    const [d0, d1] = sx.domain; const lo = Math.max(1, Math.ceil(d0)), hi = Math.min(labels.length, Math.floor(d1));
+    const maxLen = Math.max(1, ...labels.slice(lo - 1, hi).map((l) => Math.min(l.length, 10)));
+    const per = maxLen * 6.2 + 12; const count = Math.max(1, Math.floor(plotW * (hi - lo + 1) / Math.max(1, d1 - d0) / per));
+    const step = Math.max(1, Math.ceil((hi - lo + 1) / count)); const out = []; for (let i = lo; i <= hi; i += step) out.push(i);
+    return out;
+  }
+  function interactivePlot(name, paint, { h: height = 300 } = {}) {
+    const svg = S.create(PW, height); svg.setAttribute('class', 'sl-svg cc-plot'); svg.removeAttribute('height');
+    const st = axes[name];
+    const opts = { plot: [M.l, M.t, PW - M.r, height - M.b], state: st, labels: {}, points: () => [] };
+    const repaint = () => {
+      paint(svg, opts); applySel();
+      const any = Object.values(axes).some((s) => s.toSpec());
+      const a = {}; for (const [nm, s] of Object.entries(axes)) { const t = s.toSpec(); if (t) a[nm] = t; }
+      if (Object.keys(a).length) spec = { ...spec, axes: a }; else { spec = { ...spec }; delete spec.axes; }
+      if (resetBtn) resetBtn.disabled = !any;
+      schedulePush();
+    };
+    opts.redraw = () => {
+      // the two charts share one x axis: copy the x range to the other plot and redraw it too
+      if (name === 'chart' || name === 'second') { const other = name === 'chart' ? 'second' : 'chart'; const t = st.toSpec(); axes[other].set('x', t && t.x ? t.x : null); if (repaints[other]) repaints[other](true); }
+      repaint();
+    };
+    repaints[name] = (quiet) => { paint(svg, opts); applySel(); if (!quiet) schedulePush(); };
+    svg.addEventListener('click', (ev) => {
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; const x = (ev.clientX - r.left) * vb.width / r.width, y = (ev.clientY - r.top) * vb.height / r.height;
+      if ([opts.x?.strip, opts.y?.strip].some((R) => R && x >= R[0] && x <= R[2] && y >= R[1] && y <= R[3])) ev.stopImmediatePropagation();
+    }, true);
+    K.select.bind(svg, { points: () => opts.points(), plot: opts.plot });
+    K.axes.bind(svg, opts);
+    paint(svg, opts);
+    return svg;
+  }
+
+  // ---------- step lines, zones and points ----------
+  // A line that is constant across each point's slot (x - 0.5 to x + 0.5) and steps between points, drawn per run of one phase.
+  function stepPath(sx, sy, from, to, vals) {
+    let d = ''; let started = false;
+    for (let i = from; i <= to; i++) {
+      const v = vals[i]; if (!fin(v)) { started = false; continue; }
+      const x0 = sx(i + 0.5), x1 = sx(i + 1.5), y = sy(v);
+      d += started ? `L${x0} ${y}L${x1} ${y}` : `M${x0} ${y}L${x1} ${y}`; started = true;
+    }
+    return d;
+  }
+  function runs(sc) { // [from, to, phaseIndex] of consecutive points in one phase
+    const out = []; let from = 0; const ph = asArr(sc.phase);
+    for (let i = 1; i <= sc.n_points; i++) if (i === sc.n_points || ph[i] !== ph[from]) { out.push([from, i - 1, ph[from]]); from = i; }
+    return out;
+  }
+  function stepBand(sx, sy, from, to, hi, lo) {
+    let up = '', dn = ''; let first = true; const idx = []; for (let i = from; i <= to; i++) if (fin(hi[i]) && fin(lo[i])) idx.push(i);
+    for (const i of idx) { const x0 = sx(i + 0.5), x1 = sx(i + 1.5); up += (first ? 'M' : 'L') + `${x0} ${sy(hi[i])}L${x1} ${sy(hi[i])}`; first = false; }
+    for (const i of idx.slice().reverse()) { const x0 = sx(i + 0.5), x1 = sx(i + 1.5); dn += `L${x1} ${sy(lo[i])}L${x0} ${sy(lo[i])}`; }
+    return idx.length ? up + dn + 'Z' : '';
+  }
+  // Test and rule flags per point: [{ text, kind }] with kind 'bad' (a test or a rejection rule) or 'warn' (1-2s only).
+  function flagsOf(sc) {
+    const f = Array.from({ length: sc.n_points }, () => ({ labels: [], kind: null }));
+    const add = (i, text, kind) => { const o = f[i]; if (!o) return; if (!o.labels.includes(text)) o.labels.push(text); if (kind === 'bad' || !o.kind) o.kind = kind; };
+    for (const t of asArr(sc.tests)) for (const i of asArr(t.points)) add(i, String(t.test), 'bad');
+    for (const w of asArr(sc.westgard)) for (const i of asArr(w.points)) add(i, w.rule, w.type === 'reject' ? 'bad' : 'warn');
+    for (const i of asArr(sc.ewma?.signals)) add(i, 'E', 'bad');
+    for (const i of asArr(sc.cusum?.signals)) add(i, 'C', 'bad');
+    return f;
+  }
+  const pointTip = (sc, i, valueTxt) => { const labs = xLabels(sc); const rows = asArr(sc.rows[i]); return `${labs[i]}: ${valueTxt}${sc.size[i] > 1 && !ATTRIBUTE.includes(sc.chart) ? ` (n=${sc.size[i]})` : ''}${rows.length > 1 ? `, rows ${rows.map((r) => r + 1).join(', ')}` : `, row ${rows[0] + 1}`}`; };
+  const excludedSet = (sc) => new Set(asArr(sc.excluded));
+
+  // Draws the points of one chart (primary or secondary). yvals: statistic per point; ids carry the rows.
+  function drawPoints(g, sc, sx, sy, yvals, fl, tipLabel, { connect = true, lowSide = null, small = false } = {}) {
+    const pts = []; const ex = excludedSet(sc);
+    if (connect) for (const [from, to] of runs(sc)) {
+      let d = ''; let st = false; for (let i = from; i <= to; i++) { if (!fin(yvals[i])) { st = false; continue; } d += `${st ? 'L' : 'M'}${sx(i + 1)} ${sy(yvals[i])}`; st = true; }
+      if (d) g.append(S.el('path', { d, class: 'cc-line' }));
+    }
+    for (let i = 0; i < sc.n_points; i++) {
+      const v = yvals[i]; if (!fin(v)) continue;
+      const rows = asArr(sc.rows[i]); const x = sx(i + 1), y = sy(v);
+      const f = fl[i]; const cls = 'cc-pt' + (f.kind === 'bad' ? ' cc-bad' : f.kind === 'warn' ? ' cc-warn' : '') + (ex.has(i) && !f.kind ? ' cc-excl' : '');
+      const c = S.el('circle', { cx: x, cy: y, r: small ? 2.6 : 3.2, class: cls, 'data-i': rows[0], 'data-pt': i }); if (rows.length > 1) c.setAttribute('data-rows', rows.join(' '));
+      const t = S.el('title'); t.textContent = pointTip(sc, i, `${tipLabel} ${sg(v, 6)}${f.labels.length ? `; ${f.labels.join(', ')}` : ''}`); c.append(t); g.append(c);
+      if (f.labels.length) {
+        const above = lowSide == null ? true : v >= lowSide; const tx = S.el('text', { x, y: above ? y - 7 : y + 14, 'text-anchor': 'middle', class: 'cc-vlbl' }); tx.textContent = f.labels.join(','); g.append(tx);
+      }
+      pts.push({ i: rows[0], x, y });
+    }
+    return pts;
+  }
+  function phaseMarks(svg, sc, sx, w, hh) {
+    const rs = runs(sc); if (rs.length < 2 && !asArr(sc.phases)[0]?.name) return;
+    rs.forEach(([from, to, p], k) => {
+      const x0 = sx(from + 0.5);
+      if (k > 0) svg.append(S.el('line', { x1: x0, x2: x0, y1: M.t, y2: hh - M.b, class: 'cc-phase' }));
+      const name = asArr(sc.phases)[p]?.name; if (name) { const tx = S.el('text', { x: Math.max(M.l + 3, x0 + 3), y: M.t - 7, class: 'cc-lbl' }); tx.textContent = trunc(name, 24); svg.append(tx); }
+    });
+  }
+  function rightLabels(svg, sc, sy, entries, hh) { // value labels at the right margin for the last phase
+    const placed = [];
+    for (const e of entries.filter((q) => fin(q.v)).sort((a, b) => sy(a.v) - sy(b.v))) {
+      let y = sy(e.v) + 3; if (y < M.t + 8 || y > hh - M.b - 2) continue;
+      for (const p of placed) if (Math.abs(p - y) < 11) y = p + 11; placed.push(y);
+      const tx = S.el('text', { x: PW - M.r + 5, y, class: e.cls }); tx.textContent = `${e.name}=${sg(e.v, 5)}`; svg.append(tx);
+    }
+  }
+  function drawLimits(g, svg, sc, sx, sy, arrs, hh) {
+    const { cl, ucl, lcl, uz1, uz2, lz1, lz2 } = arrs; const rs = runs(sc); const zones = on('zones') && uz1;
+    for (const [from, to] of rs) {
+      if (zones) {
+        const a = stepBand(sx, sy, from, to, ucl, uz2); if (a) g.append(S.el('path', { d: a, class: 'cc-zA' })); const a2 = stepBand(sx, sy, from, to, lz2, lcl); if (a2) g.append(S.el('path', { d: a2, class: 'cc-zA' }));
+        const b = stepBand(sx, sy, from, to, uz2, uz1); if (b) g.append(S.el('path', { d: b, class: 'cc-zB' })); const b2 = stepBand(sx, sy, from, to, lz1, lz2); if (b2) g.append(S.el('path', { d: b2, class: 'cc-zB' }));
+        const c = stepBand(sx, sy, from, to, uz1, lz1); if (c) g.append(S.el('path', { d: c, class: 'cc-zC' }));
+        for (const v of [uz1, uz2, lz1, lz2]) g.append(S.el('path', { d: stepPath(sx, sy, from, to, v), class: 'cc-zone' }));
+      }
+      if (cl) g.append(S.el('path', { d: stepPath(sx, sy, from, to, cl), class: 'cc-cl' }));
+      for (const v of [ucl, lcl]) if (v) g.append(S.el('path', { d: stepPath(sx, sy, from, to, v), class: 'cc-ucl' }));
+    }
+  }
+
+  // ---------- the primary chart ----------
+  const yTitle = (sc) => ({ imr: `Individual ${sc.y}`, xbar_r: `Mean of ${sc.y}`, xbar_s: `Mean of ${sc.y}`, levey_jennings: sc.y, p: 'Proportion', np: 'Count', c: 'Count', u: 'Rate', ewma: `EWMA of ${sc.y}`, cusum: 'Cumulative sum (sigma units)' }[sc.chart] || sc.y);
+  function paintMain(svg, opts, sc) {
+    svg.replaceChildren(); const n = sc.n_points; const type = sc.chart; const fl = flagsOf(sc);
+    const labels = xLabels(sc); const hh = PH; svg.setAttribute('viewBox', `0 0 ${PW} ${hh}`);
+    const isCusum = type === 'cusum', isEwma = type === 'ewma';
+    let vals = [];
+    if (isCusum) vals = [...asArr(sc.cusum.plus), ...asArr(sc.cusum.minus).map((v) => -v), sc.cusum.h, -sc.cusum.h, 0];
+    else {
+      vals = [...asArr(isEwma ? sc.ewma.z : sc.stat), ...asArr(sc.ucl), ...asArr(sc.lcl)];
+      if (isEwma) vals.push(...asArr(sc.raw));
+      if (on('zones') && !isEwma) vals.push(...asArr(sc.uz2), ...asArr(sc.lz2));
+    }
+    vals = vals.filter(fin); if (!vals.length) vals = [0, 1];
+    const sx = makeScale(axes.chart, 'x', [0.5, n + 0.5], [M.l, PW - M.r], { allowLog: false });
+    const sy = makeScale(axes.chart, 'y', vals, [hh - M.b, M.t]);
+    frameRect(svg, PW, hh); clipTo(svg, 'cc-clip-main', PW, hh);
+    const g = S.el('g', { 'clip-path': 'url(#cc-clip-main)' }); svg.append(g);
+    let pts = [];
+    if (isCusum) {
+      const h = sc.cusum.h;
+      g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(0), y2: sy(0), class: 'cc-cl' }));
+      for (const v of [h, -h]) g.append(S.el('line', { x1: M.l, x2: PW - M.r, y1: sy(v), y2: sy(v), class: 'cc-ucl' }));
+      const plus = asArr(sc.cusum.plus), minus = asArr(sc.cusum.minus).map((v) => -v);
+      for (const [from, to] of runs(sc)) {
+        let d1 = '', d2 = ''; for (let i = from; i <= to; i++) { d1 += `${i === from ? 'M' : 'L'}${sx(i + 1)} ${sy(plus[i])}`; d2 += `${i === from ? 'M' : 'L'}${sx(i + 1)} ${sy(minus[i])}`; }
+        g.append(S.el('path', { d: d1, class: 'cc-plus' }), S.el('path', { d: d2, class: 'cc-minus' }));
+      }
+      const sig = new Set(asArr(sc.cusum.signals));
+      for (let i = 0; i < n; i++) {
+        const rows = asArr(sc.rows[i]); const bad = sig.has(i);
+        for (const [series, v] of [['C+', plus[i]], ['C-', minus[i]]]) {
+          const isPlusSeries = series === 'C+'; const flagged = bad && (isPlusSeries ? plus[i] > h : -minus[i] > h);
+          const c = S.el('circle', { cx: sx(i + 1), cy: sy(v), r: 2.6, class: 'cc-pt' + (flagged ? ' cc-bad' : ''), 'data-i': isPlusSeries ? rows[0] : null, 'data-pt': i });
+          if (!isPlusSeries) c.removeAttribute('data-i'); else if (rows.length > 1) c.setAttribute('data-rows', rows.join(' '));
+          if (!isPlusSeries) c.style.fill = flagged ? '#d0021b' : '#8a5cc8';
+          const t = S.el('title'); t.textContent = pointTip(sc, i, `${series} ${sg(Math.abs(v), 5)} (sigma units)`); c.append(t); g.append(c);
+          if (isPlusSeries) pts.push({ i: rows[0], x: sx(i + 1), y: sy(v) });
+        }
+      }
+      rightLabels(svg, sc, sy, [{ v: h, name: 'h', cls: 'cc-lbl-ucl' }, { v: 0, name: 'Target', cls: 'cc-lbl-cl' }, { v: -h, name: '-h', cls: 'cc-lbl-ucl' }], hh);
+    } else {
+      drawLimits(g, svg, sc, sx, sy, { cl: asArr(sc.center), ucl: asArr(sc.ucl), lcl: asArr(sc.lcl), uz1: isEwma ? null : asArr(sc.uz1), uz2: asArr(sc.uz2), lz1: asArr(sc.lz1), lz2: asArr(sc.lz2) }, hh);
+      if (isEwma) {
+        const raw = asArr(sc.raw); raw.forEach((v, i) => { if (fin(v)) g.append(S.el('circle', { cx: sx(i + 1), cy: sy(v), r: 1.8, class: 'cc-raw' })); });
+        pts = drawPoints(g, sc, sx, sy, asArr(sc.ewma.z), fl, 'EWMA');
+      } else {
+        pts = drawPoints(g, sc, sx, sy, asArr(sc.stat), fl, yTitle(sc), { lowSide: asArr(sc.center)[0] });
+      }
+      const rs = runs(sc); const lastRun = rs[rs.length - 1]; const li = lastRun[1];
+      const entries = [{ v: asArr(sc.ucl)[li], name: 'UCL', cls: 'cc-lbl-ucl' }, { v: asArr(sc.center)[li], name: type === 'levey_jennings' ? 'Mean' : 'Avg', cls: 'cc-lbl-cl' }, { v: asArr(sc.lcl)[li], name: 'LCL', cls: 'cc-lbl-ucl' }];
+      if (isEwma) { entries[1].v = asArr(sc.center)[li]; }
+      rightLabels(svg, sc, sy, entries, hh);
+    }
+    phaseMarks(svg, sc, sx, PW, hh);
+    const ticks = xTicks(sx, labels, PW - M.l - M.r);
+    S.axisX(svg, sx, hh - M.b, { ticks, label: xAxisLabel(sc), format: (v) => trunc(labels[Math.round(v) - 1] ?? '', 10) });
+    S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: yTitle(sc) });
+    opts.x = { scale: sx, strip: [M.l, hh - M.b, PW - M.r, hh] }; opts.y = { scale: sy, strip: [0, M.t, M.l, hh - M.b] };
+    K.axes.decorate(svg, axes.chart, { x: sx, y: sy }, opts.plot);
+    opts.labels = { x: xAxisLabel(sc), y: yTitle(sc) }; opts.points = () => pts; opts.plot = [M.l, M.t, PW - M.r, hh - M.b];
+  }
+  // ---------- the moving range, range or standard deviation chart ----------
+  function paintSecond(svg, opts, sc) {
+    svg.replaceChildren(); const n = sc.n_points; const sec = sc.secondary; const hh = 190; svg.setAttribute('viewBox', `0 0 ${PW} ${hh}`);
+    const labels = xLabels(sc); const fl = flagsOf(sc); const stat = asArr(sec.stat);
+    const vals = [...stat, ...asArr(sec.ucl), ...asArr(sec.lcl), ...asArr(sec.center), 0].filter(fin);
+    const sx = makeScale(axes.second, 'x', [0.5, n + 0.5], [M.l, PW - M.r], { allowLog: false });
+    const sy = makeScale(axes.second, 'y', vals, [hh - M.b, M.t]);
+    frameRect(svg, PW, hh); clipTo(svg, 'cc-clip-sec', PW, hh);
+    const g = S.el('g', { 'clip-path': 'url(#cc-clip-sec)' }); svg.append(g);
+    drawLimits(g, svg, sc, sx, sy, { cl: asArr(sec.center), ucl: asArr(sec.ucl), lcl: asArr(sec.lcl) }, hh);
+    const own = fl.map((f, i) => ({ labels: asArr(sec.violations).includes(i) ? [sec.kind === 'mr' ? 'MR' : sec.kind.toUpperCase()] : [], kind: asArr(sec.violations).includes(i) ? 'bad' : null }));
+    const pts = drawPoints(g, sc, sx, sy, stat, own, sec.label, { small: true });
+    phaseMarks(svg, sc, sx, PW, hh);
+    const rs = runs(sc); const li = rs[rs.length - 1][1];
+    rightLabels(svg, sc, sy, [{ v: asArr(sec.ucl)[li], name: 'UCL', cls: 'cc-lbl-ucl' }, { v: asArr(sec.center)[li], name: sec.kind === 'mr' ? 'MR' : sec.kind === 'r' ? 'R' : 'S', cls: 'cc-lbl-cl' }, { v: asArr(sec.lcl)[li], name: 'LCL', cls: 'cc-lbl-ucl' }], hh);
+    S.axisX(svg, sx, hh - M.b, { ticks: xTicks(sx, labels, PW - M.l - M.r), label: xAxisLabel(sc), format: (v) => trunc(labels[Math.round(v) - 1] ?? '', 10) });
+    S.axisY(svg, sy, M.l, { ticks: sy.tickList(), label: sec.label });
+    opts.x = { scale: sx, strip: [M.l, hh - M.b, PW - M.r, hh] }; opts.y = { scale: sy, strip: [0, M.t, M.l, hh - M.b] };
+    K.axes.decorate(svg, axes.second, { x: sx, y: sy }, [M.l, M.t, PW - M.r, hh - M.b]);
+    opts.labels = { x: xAxisLabel(sc), y: sec.label }; opts.points = () => pts; opts.plot = [M.l, M.t, PW - M.r, hh - M.b];
+  }
+
+  // ---------- selection across subgroup points ----------
+  // A subgroup point carries every row of its subgroup (data-rows); data-i is its first row. Selecting the point selects all of
+  // its rows, and a point looks selected when any of its rows is.
+  let prevSel = new Set(), guard = false;
+  function groups() { const out = []; if (!last) return out; asArr(last.rows).forEach((r, i) => { const rows = asArr(r); if (rows.length > 1) out.push({ rep: rows[0], rows }); }); return out; }
+  function applySel() {
+    K.select.apply(root);
+    const sel = K.select.get(); const any = sel.size > 0;
+    root.querySelectorAll('[data-rows]').forEach((el) => {
+      const hit = el.getAttribute('data-rows').split(' ').some((r) => sel.has(Number(r)));
+      el.classList.toggle('sl-sel', hit); el.classList.toggle('sl-dim', any && !hit);
+    });
+  }
+  K.select.on((set) => {
+    if (guard) return;
+    const cur = new Set(set); let changed = false;
+    for (const g of groups()) {
+      const was = prevSel.has(g.rep), is = cur.has(g.rep);
+      if (is && !was) { for (const r of g.rows) if (!cur.has(r)) { cur.add(r); changed = true; } }
+      else if (!is && was) { for (const r of g.rows) if (cur.has(r)) { cur.delete(r); changed = true; } }
+    }
+    prevSel = cur;
+    if (changed) { guard = true; K.select.replace([...cur]); guard = false; prevSel = new Set(K.select.get()); }
+    applySel(); schedulePush(false);
+  });
+
+  // ---------- tables ----------
+  const ptList = (pts, max = 14) => { const p = asArr(pts).map((i) => i + 1); return p.length <= max ? p.join(', ') : `${p.slice(0, max).join(', ')}, … (${p.length})`; };
+  function limitsNode(sc) {
+    const type = sc.chart; const phs = asArr(sc.phases);
+    const cols = [{ key: 'name', label: 'Phase', align: 'text' }, { key: 'n_points', label: 'Points', align: 'num', fmt: fmt.int }, { key: 'center', label: type === 'levey_jennings' ? 'Mean' : type === 'cusum' ? 'Target' : 'Center', align: 'num' }];
+    if (!['p', 'np', 'u'].includes(type)) cols.push({ key: 'sigma', label: type === 'levey_jennings' ? 'SD' : 'Sigma', align: 'num' });
+    if (type !== 'cusum') cols.push({ key: 'ucl', label: 'UCL', align: 'num', fmt: (v, r) => (r.balanced ? fmt.best(v) : 'varies') }, { key: 'lcl', label: 'LCL', align: 'num', fmt: (v, r) => (r.balanced ? fmt.best(v) : 'varies') });
+    if (type === 'imr') cols.push({ key: 'mrbar', label: 'MR-bar', align: 'num' });
+    if (type === 'xbar_r') cols.push({ key: 'rbar', label: 'R-bar', align: 'num' });
+    if (type === 'xbar_s') cols.push({ key: 'sbar', label: 'S-bar', align: 'num' });
+    const kids = [K.table({ columns: cols, rows: phs.map((p) => ({ ...p, name: p.name || (phs.length > 1 ? '1' : 'All') })) })];
+    const note = []; note.push(`Limits at ${sg(sc.k)} sigma.`);
+    if (sc.chart === 'imr') note.push('Sigma = MR-bar / d2 (d2 for n = 2).'); if (sc.chart === 'xbar_r') note.push('Sigma = the mean of R / d2(n) over the subgroups.'); if (sc.chart === 'xbar_s') note.push('Sigma = the weighted mean of S / c4(n).');
+    if (type === 'ewma') note.push(`Lambda ${sg(sc.ewma.lambda)}; the limits use the exact variance of the EWMA, so they widen over the first points.`);
+    if (type === 'cusum') note.push(`Tabular two-sided CUSUM on standardized values: k = ${sg(sc.cusum.k)}, h = ${sg(sc.cusum.h)}; plus and minus sums are not reset after a signal.`);
+    if (asArr(sc.excluded).length) note.push(`${sc.excluded.length} point(s) left out of the center and sigma estimates (${sc.exclude_iterations} pass${sc.exclude_iterations === 1 ? '' : 'es'}); drawn open.`);
+    kids.push(h('div', { class: 'cc-note', text: note.join(' ') }));
+    return K.node('Limit Summaries', kids);
+  }
+  function constantsNode(sc) {
+    const c = sc.constants; if (!c || !['xbar_r', 'xbar_s', 'imr'].includes(sc.chart)) return null;
+    const used = new Set(asArr(sc.size)); if (sc.chart === 'imr') used.add(2);
+    const rows = asArr(c.n).map((n, i) => ({ n, d2: c.d2[i], d3: c.d3[i], c4: c.c4[i], A2: c.A2[i], A3: c.A3[i], D3: c.D3[i], D4: c.D4[i], B3: c.B3[i], B4: c.B4[i], _bold: used.has(n) }));
+    const col = (key, label) => ({ key, label, align: 'num', fmt: (v) => fmt.fixed(v, 4) });
+    return K.node('Control Chart Constants', [K.table({ columns: [{ key: 'n', label: 'n', align: 'num', fmt: fmt.int }, col('d2', 'd2'), col('d3', 'd3'), col('c4', 'c4'), col('A2', 'A2'), col('A3', 'A3'), col('D3', 'D3'), col('D4', 'D4'), col('B3', 'B3'), col('B4', 'B4')], rows }),
+      h('div', { class: 'cc-note', text: 'Computed from the formulas: d2 and d3 by numerical integration of the range of n standard normals, c4 from the gamma function. Bold rows are the subgroup sizes in this chart.' })], { collapsed: true });
+  }
+  function testsNode(sc) {
+    const rows = [];
+    for (const t of asArr(sc.tests)) rows.push({ id: `Test ${t.test}`, label: t.label, count: t.count, points: t.points });
+    const sec = sc.secondary; if (sec) rows.push({ id: `${sec.label} chart`, label: 'Point beyond a control limit', count: asArr(sec.violations).length, points: sec.violations });
+    if (sc.ewma) rows.push({ id: 'EWMA', label: 'EWMA beyond its limits', count: asArr(sc.ewma.signals).length, points: sc.ewma.signals });
+    if (sc.cusum) rows.push({ id: 'CUSUM', label: `A cumulative sum above h = ${sg(sc.cusum.h)}`, count: asArr(sc.cusum.signals).length, points: sc.cusum.signals });
+    if (!rows.length) return null;
+    const t = K.table({ columns: [{ key: 'id', label: 'Rule', align: 'text' }, { key: 'label', label: 'Description', align: 'text' }, { key: 'count', label: 'Points', align: 'num', fmt: fmt.int }, { key: 'plist', label: 'Point numbers', align: 'text' }],
+      rows: rows.map((r) => ({ ...r, plist: ptList(r.points) })) });
+    t.querySelectorAll('tbody tr').forEach((tr, i) => { if (rows[i].count > 0) tr.lastElementChild.previousElementSibling.classList.add('sig'); tr.lastElementChild.classList.add('cc-pts'); });
+    return K.node('Test Results', [t, h('div', { class: 'cc-note', text: 'A point is flagged where the pattern is completed. Point numbers count the plotted points from 1.' })]);
+  }
+  function westgardNode(sc) {
+    const w = asArr(sc.westgard); if (!w.length) return null;
+    const t = K.table({ columns: [{ key: 'rule', label: 'Rule', align: 'text' }, { key: 'type', label: 'Type', align: 'text' }, { key: 'label', label: 'Description', align: 'text' }, { key: 'count', label: 'Points', align: 'num', fmt: fmt.int }, { key: 'plist', label: 'Point numbers', align: 'text' }],
+      rows: w.map((r) => ({ ...r, plist: ptList(r.points) })) });
+    t.querySelectorAll('tbody tr').forEach((tr, i) => { if (w[i].count > 0) tr.children[3].classList.add('sig'); tr.lastElementChild.classList.add('cc-pts'); });
+    const bad = w.filter((r) => r.type === 'reject' && r.count > 0);
+    return K.node('Westgard Rules', [t, h('div', { class: 'cc-note', text: bad.length ? `Rejection rules broken: ${bad.map((r) => r.rule).join(', ')}. Hold the run and investigate before reporting results.` : 'No rejection rule is broken. 1-2s is a warning only.' })]);
+  }
+
+  // ---------- process capability ----------
+  function capPlot(c, key) {
+    const w = 520, hh = 280; const m = { l: 56, r: 18, t: 22, b: 44 };
+    const svg = S.create(w, hh); svg.setAttribute('class', 'sl-svg cc-plot'); svg.style.maxWidth = '520px'; svg.removeAttribute('height');
+    const opts = { plot: [m.l, m.t, w - m.r, hh - m.b], state: axes.cap, labels: {}, points: () => [] };
+    const paint = () => {
+      svg.replaceChildren(); const hist = c.histogram; const br = asArr(hist.breaks), ct = asArr(hist.counts); const bw = br[1] - br[0];
+      const xs = [...br, c.lsl, c.usl, c.target].filter(fin); const sx = S.linear(axes.cap.get('x', S.pad([Math.min(...xs), Math.max(...xs)], 0.04)), [m.l, w - m.r]);
+      const peak = (bw * c.n) / (c.sigma_overall * Math.sqrt(2 * Math.PI)); const ymax = Math.max(...ct, peak) * 1.12;
+      const sy = S.linear([0, ymax], [hh - m.b, m.t]); sy.ticks = (k) => S.niceTicks(0, ymax, k);
+      svg.append(S.el('rect', { x: m.l, y: m.t, width: w - m.l - m.r, height: hh - m.t - m.b, class: 'cc-frame' }));
+      const id = `cc-clip-cap${key}`; const defs = S.el('defs'); const cp = S.el('clipPath', { id }); cp.append(S.el('rect', { x: m.l, y: m.t, width: w - m.l - m.r, height: hh - m.t - m.b })); defs.append(cp); svg.append(defs);
+      const g = S.el('g', { 'clip-path': `url(#${id})` }); svg.append(g);
+      S.bars(g, br, ct, sx, sy);
+      const [d0, d1] = sx.domain; const curve = (sigma, cls) => { const xsC = [], ysC = []; for (let i = 0; i <= 160; i++) { const x = d0 + (d1 - d0) * i / 160; xsC.push(x); ysC.push(c.n * bw * Math.exp(-0.5 * ((x - c.mean) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI))); } S.path(g, xsC, ysC, sx, sy, cls); };
+      curve(c.sigma_overall, 'cc-curve'); if (fin(c.sigma_within) && c.sigma_within > 0 && Math.abs(c.sigma_within - c.sigma_overall) > 1e-9 * c.sigma_overall) curve(c.sigma_within, 'cc-curve-w');
+      const vline = (v, cls, name) => { if (!fin(v)) return; const x = sx(v); g.append(S.el('line', { x1: x, x2: x, y1: m.t, y2: hh - m.b, class: cls })); const t = S.el('text', { x: Math.min(w - m.r - 2, x + 3), y: m.t + 11, class: 'cc-lbl' }); t.setAttribute('text-anchor', x > w - m.r - 40 ? 'end' : 'start'); if (x > w - m.r - 40) t.setAttribute('x', x - 3); t.textContent = name; g.append(t); };
+      vline(c.lsl, 'cc-spec', 'LSL'); vline(c.usl, 'cc-spec', 'USL'); vline(c.target, 'cc-target', 'Target');
+      S.axisX(svg, sx, hh - m.b, { ticks: K.axes.ticks(axes.cap, 'x', sx.domain), label: spec.y || last.y }); S.axisY(svg, sy, m.l, { ticks: sy.ticks(5), label: 'Count' });
+      opts.x = { scale: sx, strip: [m.l, hh - m.b, w - m.r, hh] }; delete opts.y; opts.labels = { x: spec.y || last.y };
+      K.axes.decorate(svg, axes.cap, { x: sx }, opts.plot);
+    };
+    opts.redraw = () => { paint(); for (const f of Object.values(capRepaints)) if (f !== paint) f(); };
+    capRepaints[key] = paint;
+    K.select.bind(svg, { points: () => [], plot: opts.plot }); K.axes.bind(svg, opts); paint();
+    return svg;
+  }
+  let capRepaints = {};
+  function capSpecForm() {
+    const mk = (key, label) => { const i = h('input', { type: 'number', step: 'any', value: spec[key] == null ? '' : String(spec[key]), title: label }); i.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') go.click(); }); return [h('label', null, label, i), i]; };
+    const [l1, lsl] = mk('lsl', 'LSL'), [l2, usl] = mk('usl', 'USL'), [l3, tgt] = mk('target', 'Target');
+    const go = h('button', { class: 'sl-btn primary', type: 'button', text: 'Apply' });
+    go.addEventListener('click', () => { const v = (i) => (i.value.trim() === '' || !Number.isFinite(Number(i.value)) ? undefined : Number(i.value)); rerun({ lsl: v(lsl), usl: v(usl), target: v(tgt), capability: true }, { keepView: true }); });
+    return h('div', { class: 'cc-form' }, l1, l2, l3, go);
+  }
+  function idxRows(c) {
+    const f = (v) => (v == null ? '' : fmt.fixed(v, 4));
+    const row = (name, v, ci, extra = '') => (fin(v) ? { name, v, lo: ci ? ci.lower : null, hi: ci ? ci.upper : null, extra } : null);
+    return [row('Cp', c.cp, c.cp_ci, 'within sigma'), row('CPL', c.cpl, null), row('CPU', c.cpu, null), row('Cpk', c.cpk, c.cpk_ci, 'within sigma'),
+      row('Pp', c.pp, c.pp_ci, 'overall sigma'), row('PPL', c.ppl, null), row('PPU', c.ppu, null), row('Ppk', c.ppk, c.ppk_ci, 'overall sigma'), row('Cpm', c.cpm, null, 'overall sigma, with target')].filter(Boolean).map((r) => ({ ...r, f }));
+  }
+  function capabilityPhase(c, key, many) {
+    const title = many && c.phase ? `Process Capability, Phase ${c.phase}` : 'Process Capability';
+    if (c.message) return K.node(title, [h('div', { class: 'cc-note', text: c.message }), capSpecForm()]);
+    const level = Math.round(c.level * 100);
+    const t1 = K.table({ columns: [{ key: 'name', label: 'Index', align: 'text' }, { key: 'v', label: 'Value', align: 'num', fmt: (v) => fmt.fixed(v, 4) },
+      { key: 'lo', label: `Lower ${level}%`, align: 'num', fmt: (v) => (v == null ? '' : fmt.fixed(v, 4)) }, { key: 'hi', label: `Upper ${level}%`, align: 'num', fmt: (v) => (v == null ? '' : fmt.fixed(v, 4)) }, { key: 'extra', label: 'Based on', align: 'text' }], rows: idxRows(c) });
+    const pc = (v) => (v == null ? '' : fmt.fixed(100 * v, 4)), pp = (v) => (v == null ? '' : fmt.fixed(1e6 * v, 1));
+    const exo = c.expected_overall, exw = c.expected_within;
+    const oo = c.observed;
+    const rows = [['Below LSL', oo.below, exo.below, exw?.below], ['Above USL', oo.above, exo.above, exw?.above], ['Total outside', oo.total, exo.total, exw?.total]].filter((r, i) => i === 2 || r[1] != null).map(([name, o, e, w]) => ({ name, obs: o, obsp: o == null ? null : o / c.n, e, w }));
+    const t2 = K.table({ columns: [{ key: 'name', label: '', align: 'text' }, { key: 'obs', label: 'Observed count', align: 'num', fmt: (v) => (v == null ? '' : fmt.int(v)) }, { key: 'obsp', label: 'Observed %', align: 'num', fmt: pc },
+      { key: 'e', label: 'Expected overall %', align: 'num', fmt: pc }, { key: 'eppm', label: 'PPM', align: 'num', fmt: (v, r) => pp(r.e) }, ...(exw ? [{ key: 'w', label: 'Expected within %', align: 'num', fmt: pc }, { key: 'wppm', label: 'PPM', align: 'num', fmt: (v, r) => pp(r.w) }] : [])], rows });
+    const summary = K.kv([['N', fmt.int(c.n)], ['Mean', fmt.best(c.mean)], ['Within sigma', fmt.best(c.sigma_within)], ['Overall sigma', fmt.best(c.sigma_overall)], ['LSL', c.lsl == null ? '' : fmt.best(c.lsl)], ['USL', c.usl == null ? '' : fmt.best(c.usl)], ['Target', c.target == null ? '' : fmt.best(c.target)]]);
+    const norm = c.shapiro ? h('div', { class: 'cc-note', text: `Shapiro-Wilk W = ${fmt.f4(c.shapiro.w)}, Prob<W = ${fmt.p(c.shapiro.p)}. The indices and percents assume a normal distribution; ${c.shapiro.p < 0.05 ? 'this sample departs from normality, so treat them with caution' : 'no departure from normality is detected'}.` }) : null;
+    const left = h('div', null, capPlot(c, key), h('div', { class: 'cc-legend' }, h('span', { class: 'item' }, h('span', { class: 'cc-sw', style: { borderTopColor: '#d55e00' } }), 'Normal, overall sigma'), ...(fin(c.sigma_within) && Math.abs(c.sigma_within - c.sigma_overall) > 1e-9 * c.sigma_overall ? [h('span', { class: 'item' }, h('span', { class: 'cc-sw', style: { borderTopColor: '#2a8a3a', borderTopStyle: 'dashed' } }), 'Normal, within sigma')] : [])));
+    const right = h('div', null, K.node('Capability Indices', [t1, ...(c.within_message ? [h('div', { class: 'cc-note', text: c.within_message })] : [])]), K.node('Percent Out of Spec', t2), K.node('Summary', [summary, ...(norm ? [norm] : [])]));
+    return K.node(title, [h('div', { class: 'cc-cap' }, left, right), capSpecForm()]);
+  }
+  function capabilityNode(sc) {
+    if (!sc.capability) return null;
+    if (sc.capability.message) return withMenu(K.node('Process Capability', h('div', { class: 'cc-note', text: sc.capability.message })), () => [mi('Remove', false, () => rerun({ capability: undefined }, { keepView: true }))]);
+    capRepaints = {};
+    const ph = asArr(sc.capability.phases);
+    const nodes = ph.map((c, i) => withMenu(capabilityPhase(c, i, ph.length > 1), () => [mi('Remove', false, () => rerun({ capability: undefined }, { keepView: true }))]));
+    return nodes.length === 1 ? nodes[0] : K.node('Process Capability', nodes);
+  }
+
+  // ---------- the report ----------
+  function legend(sc) {
+    const items = [];
+    const sw = (color, style) => { const s = h('span', { class: 'cc-sw' }); s.style.borderTopColor = color; if (style) s.style.borderTopStyle = style; return s; };
+    if (sc.chart !== 'cusum') { items.push(h('span', { class: 'item' }, sw('#d0021b'), 'Control limits'), h('span', { class: 'item' }, sw('#3a9d47'), sc.chart === 'levey_jennings' ? 'Mean' : 'Center')); }
+    else items.push(h('span', { class: 'item' }, sw('#2f6189'), 'C+'), h('span', { class: 'item' }, sw('#8a5cc8'), 'C-'), h('span', { class: 'item' }, sw('#d0021b'), 'Decision interval h'));
+    if (on('zones') && sc.uz1) items.push(h('span', { class: 'item' }, sw('#8a8a8a', 'dashed'), '1 and 2 sigma'));
+    items.push(h('span', { class: 'item sl-muted' }, 'Red points break a test; labels show which. Open points are left out of the limits.'));
+    return h('div', { class: 'cc-legend' }, ...items);
+  }
+  function chartReport(sc) {
+    PH = sc.chart === 'cusum' || sc.chart === 'ewma' ? 300 : 310;
+    const kids = [interactivePlot('chart', (svg, opts) => paintMain(svg, opts, sc), { h: PH }), legend(sc)];
+    if (sc.secondary) kids.push(withMenu(K.node(`${sc.secondary.label} of ${sc.y}`, interactivePlot('second', (svg, opts) => paintSecond(svg, opts, sc), { h: 190 })), () => [mi('Remove', false, () => rerun({ chart: chartType() }))]));
+    else delete repaints.second;
+    const kids2 = [limitsNode(sc), westgardNode(sc), testsNode(sc), constantsNode(sc), capabilityNode(sc)].filter(Boolean);
+    const title = `${CHART_NAME[sc.chart]} Control Chart of ${sc.y}`;
+    return withMenu(K.node(title, [...kids, ...kids2]), mainMenu);
+  }
+
+  // ---------- render ----------
+  function sidePanel() {
+    if (!filterCols.length) return null;
+    const key = `${spec.dataset}#${filterCols.map((c) => c.name).join('|')}`;
+    if (!fpanel || fpanelKey !== key) {
+      fpanel = K.filter.panel({ columns: filterCols, state: fstate, onChange: () => rerun({}) }); fpanelKey = key;
+      if (!fstate.items.length) fpanel.firstChild.classList.add('collapsed');
+    }
+    const rowsPanel = K.rows.panel({ ...K.rows.tableFrom(last), ctx, rerun: () => rerun({}, { keepView: true }), spec: () => spec, onSubset: (item) => { fstate.items.push(item); fpanel = null; K.select.clear(); rerun({}); } });
+    return h('div', { class: 'cc-side' }, fpanel, rowsPanel);
+  }
+  function draw(changed, push = true) {
+    const sc = last; if (!sc) return;
+    closeMenu();
+    const report = chartReport(sc);
+    root.replaceChildren(...bar(sc), launchBox(), ...(notice ? [h('div', { class: 'cc-notice', text: notice })] : []),
+      ...[settingsBox(sc)].filter(Boolean), h('div', { class: 'cc-layout' }, sidePanel(), h('div', { class: 'cc-report' }, report)));
+    prevSel = new Set(K.select.get()); applySel();
+    if (push) pushNow(changed);
+    const rows = sc._nrow_total != null && sc._nrow !== sc._nrow_total ? ` · ${sc._nrow} of ${sc._nrow_total} rows` : '';
+    ctx?.status(`Control Chart (${sc.chart}) · ${sc.n_points} points${rows} · server call #${sc._call}`);
+  }
+  function render(sc, changed = false) {
+    if (sc.error) {
+      notice = sc.error; if (sc._spec) spec = { ...sc._spec };
+      if (!last) { root.replaceChildren(h('div', { class: 'cc-notice', text: sc.error })); ctx?.status('Control Chart: ' + sc.error); } else draw(false, false);
+      return;
+    }
+    last = sc; if (sc.columns) columns = sc.columns; if (sc._filter_columns) filterCols = sc._filter_columns;
+    if (!changed) { // a result pushed by the host: restore the saved axes, filter and selection
+      if (sc._spec) spec = { ...sc._spec };
+      axes = newAxes(spec.axes);
+      fstate = spec.filter_state?.items ? JSON.parse(JSON.stringify(spec.filter_state)) : stateFromArg(spec.filter); fpanel = null; K.select.clear();
+    }
+    notice = ''; draw(changed, true);
+  }
+
+  window.__tileDebug = { render: (sc) => render(sc, false), get spec() { return spec; }, get last() { return last; }, callOverride: null, lastPush: null, menu: null, setCtx: (c) => { ctx = c; K.chat?.init(c); },
+    openMenu: () => document.querySelector('.cc-has-menu .cc-rt')?.click() };
+  ctx = await K.connect({
+    toolName: 'control_chart',
+    onInput: () => ctx?.status('Running control_chart…'),
+    onResult: (r) => { if (r.structuredContent) render(r.structuredContent, false); else ctx.status('No structured content in result'); },
+  });
+  K.chat?.init(ctx);
+</script>
+</body>
+</html>

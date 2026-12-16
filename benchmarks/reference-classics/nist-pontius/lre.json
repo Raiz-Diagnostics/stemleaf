@@ -1,0 +1,98 @@
+{
+  "id": "nist-pontius",
+  "min_lre": 12.2,
+  "note": "LRE = -log10(relative error), capped at the printed significant digits",
+  "values": [
+    {
+      "key": "B0_estimate",
+      "certified": "0.673565789473684E-03",
+      "stemleaf": 0.00067356578947325,
+      "lre": 12.2,
+      "digits_printed": 15
+    },
+    {
+      "key": "B0_se",
+      "certified": "0.107938612033077E-03",
+      "stemleaf": 0.000107938612033069,
+      "lre": 13.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_estimate",
+      "certified": "0.732059160401003E-06",
+      "stemleaf": 7.32059160401003e-7,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "B1_se",
+      "certified": "0.157817399981659E-09",
+      "stemleaf": 1.57817399981647e-10,
+      "lre": 13.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "B2_estimate",
+      "certified": "-0.316081871345029E-14",
+      "stemleaf": -3.16081871345033e-15,
+      "lre": 13.9,
+      "digits_printed": 15
+    },
+    {
+      "key": "B2_se",
+      "certified": "0.486652849992036E-16",
+      "stemleaf": 4.86652849991999e-17,
+      "lre": 13.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "residual_sd",
+      "certified": "0.205177424076185E-03",
+      "stemleaf": 0.000205177424076169,
+      "lre": 13.1,
+      "digits_printed": 15
+    },
+    {
+      "key": "rsquare",
+      "certified": "0.999999900178537",
+      "stemleaf": 0.999999900178537,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_model",
+      "certified": "15.6040343244198",
+      "stemleaf": 15.6040343244198,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_model",
+      "certified": "7.80201716220991",
+      "stemleaf": 7.80201716220991,
+      "lre": 15,
+      "digits_printed": 15
+    },
+    {
+      "key": "f_ratio",
+      "certified": "185330865.995752",
+      "stemleaf": 185330865.99578,
+      "lre": 12.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "ss_error",
+      "certified": "0.155761768796992E-05",
+      "stemleaf": 0.00000155761768796969,
+      "lre": 12.8,
+      "digits_printed": 15
+    },
+    {
+      "key": "ms_error",
+      "certified": "0.420977753505385E-07",
+      "stemleaf": 4.20977753505321e-8,
+      "lre": 12.8,
+      "digits_printed": 15
+    }
+  ]
+}

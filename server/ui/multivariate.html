@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Multivariate</title>
+<style>
+/*__KIT_CSS__*/
+/* tile-local */
+.mv-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 2px 0 6px; font-size: 12px; }
+.mv-opts .sl-toolbar { margin: 0; }
+.mv-layout { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; }
+.mv-layout > .sl-filter { flex: 0 0 220px; }
+.mv-report { flex: 1 1 380px; min-width: 0; }
+.mv-scroll { overflow-x: auto; max-width: 100%; }
+table.mv-corr { border-collapse: collapse; }
+table.mv-corr th { font-weight: normal; white-space: nowrap; }
+table.mv-corr thead th { text-align: right; padding: 1px 6px; background: transparent; border: 0; }
+table.mv-corr tbody th { text-align: left; padding: 1px 8px 1px 2px; background: transparent; border: 0; }
+table.mv-corr td { text-align: right; padding: 1px 6px; font-variant-numeric: tabular-nums; border: 0; cursor: pointer; color: var(--sl-pos, #0000cc); }
+table.mv-corr td.diag, table.mv-corr.plain td { cursor: default; }
+table.mv-corr td:hover:not(.diag):not(.plain) { background: #eaf6fd; }
+table.mv-corr.plain td:hover { background: transparent; }
+table.mv-corr td.mv-sel { background: var(--sl-sel-bg, #cdebfa); outline: 1px solid var(--sl-sel, #2f6189); }
+.mv-note { margin: 6px 0 2px; font-size: 12px; }
+.mv-readout { min-height: 16px; margin: 2px 0 4px; font-size: 11px; color: var(--sl-muted, #555); }
+.mv-sm .mv-cellbg { fill: #fff; stroke: var(--sl-frame, #aab0ba); stroke-width: 1; shape-rendering: crispEdges; }
+.mv-sm .mv-diag .mv-cellbg { fill: #f4f4f4; }
+.mv-sm .sl-pt { fill: var(--sl-blue, #2f6189); fill-opacity: .85; }
+.mv-sm .sl-pt.sl-sel { fill-opacity: 1; }
+.mv-sm .mv-ell { fill: none; stroke: var(--sl-box-red, #d55e00); stroke-width: 1; pointer-events: none; }
+.mv-sm .mv-name { font-size: 12px; text-anchor: middle; dominant-baseline: middle; fill: #000; pointer-events: none; }
+.mv-sm .mv-dhist rect { fill: var(--sl-blue, #2f6189); fill-opacity: .55; stroke: #fff; stroke-width: .5; }
+.mv-sm .mv-tick text { font-size: 9px; fill: #333; }
+.mv-sm .mv-tick line { stroke: #777; stroke-width: 1; }
+.mv-sm .mv-hl { fill: none; stroke: var(--sl-sel, #2f6189); stroke-width: 2.5; display: none; pointer-events: none; }
+.mv-sm .mv-cell.mv-sel .mv-cellbg { fill: #fff9db; }
+.mv-sm .mv-cell.mv-sel .mv-hl { display: block; }
+.mv-cm .mv-cmcell { stroke: #fff; stroke-width: 1; cursor: pointer; }
+.mv-cm .mv-cmcell.diag { cursor: default; }
+.mv-cm .mv-hl { fill: none; stroke: #000; stroke-width: 2; display: none; pointer-events: none; }
+.mv-cm .mv-hl.mv-sel { display: block; }
+.mv-cm text { font-size: 11px; fill: #000; }
+.mv-cm .mv-legend-title { font-size: 11px; }
+.mv-err { color: #b40000; padding: 6px 2px; }
+/* options menu on the Multivariate node */
+.mv-hasmenu > .sl-node-head .sl-title::before { display: none; content: none; }
+.mv-menuwrap { position: relative; display: inline-flex; flex: none; margin-left: 4px; }
+.mv-menu { position: absolute; right: 0; top: 24px; z-index: 30; min-width: 236px; background: #fff; border: 1px solid #adadad; box-shadow: 2px 2px 6px rgba(0,0,0,.2); padding: 3px 0; font-size: 12px; font-weight: 400; text-align: left; cursor: default; }
+.mv-menu .mv-item { display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 8px; cursor: pointer; white-space: nowrap; }
+.mv-menu .mv-item:hover { background: #eaf6fd; }
+.mv-menu .mv-item.sub { padding-left: 28px; }
+.mv-menu .mv-item.off { color: #999; cursor: default; }
+.mv-menu .mv-item.off:hover { background: transparent; }
+.mv-menu .mv-check { width: 12px; text-align: center; color: #000; }
+.mv-menu .mv-sep { border-top: 1px solid #ddd; margin: 3px 0; }
+.mv-menu .mv-head { padding: 2px 8px 1px; color: #666; font-size: 11px; }
+/* pairwise and nonparametric tables */
+table.mv-pw tbody tr { cursor: pointer; }
+table.mv-pw tbody tr:hover td { background: #eaf6fd; }
+table.mv-pw tbody tr.mv-sel td { background: var(--sl-sel-bg, #cdebfa); }
+.mv-bar { display: inline-block; vertical-align: middle; }
+.mv-bar .mv-bar0 { stroke: #888; stroke-width: 1; }
+.mv-bar .pos { fill: var(--sl-blue, #2f6189); }
+.mv-bar .neg { fill: var(--sl-neg, #b40000); }
+/* distance plots */
+.mv-dist .sl-pt { fill: var(--sl-blue, #2f6189); }
+.mv-dist .mv-ucl { stroke: var(--sl-box-red, #d55e00); stroke-width: 1; stroke-dasharray: 4 3; }
+.mv-dist .mv-ucltext { font-size: 10px; fill: var(--sl-box-red, #d55e00); }
+</style>
+</head>
+<body>
+<div class="sl-report">
+  <div id="status" class="sl-status">Loading…</div>
+  <div id="root"></div>
+</div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+</script>
+<script>
+/*__KIT_JS__*/
+</script>
+<script type="module">
+  const K = window.StemleafKit;
+  const { h } = K;
+  const root = document.getElementById('root');
+
+  // The Multivariate options-menu items. The spec's `options` list (canonical order) says which report nodes are
+  // shown; R_BLOCKS are computed on the server, the rest are drawn here from the base result.
+  const OPTION_KEYS = ['correlations', 'covariance', 'pairwise', 'nonparametric', 'inverse', 'partial', 'simple', 'scatterplot', 'colormap', 'outliers', 'jackknife', 'reliability'];
+  const R_BLOCKS = new Set(['covariance', 'pairwise', 'nonparametric', 'inverse', 'partial', 'simple', 'outliers', 'jackknife', 'reliability']);
+  const DEFAULTS = ['correlations', 'scatterplot'];
+  const LABELS = { correlations: 'Correlations', covariance: 'Covariance Matrix', pairwise: 'Pairwise Correlations', nonparametric: 'Nonparametric Correlations', inverse: 'Inverse Correlations', partial: 'Partial Correlations', simple: 'Simple Statistics', scatterplot: 'Scatterplot Matrix', colormap: 'Color Map on Correlations', outliers: 'Mahalanobis Distances', jackknife: 'Jackknife Distances', reliability: 'Item Reliability' };
+  const MENU = [
+    { key: 'correlations' }, { key: 'covariance' }, { key: 'pairwise' }, { key: 'nonparametric' }, { key: 'inverse' }, { key: 'partial' }, { key: 'simple' },
+    { sep: true },
+    { key: 'scatterplot' },
+    { sub: 'ellipses', parent: 'scatterplot', label: 'Density Ellipses' },
+    { sub: 'alpha', parent: 'scatterplot', label: 'Ellipse α 0.95', value: 0.95 },
+    { sub: 'alpha', parent: 'scatterplot', label: 'Ellipse α 0.99', value: 0.99 },
+    { sub: 'histograms', parent: 'scatterplot', label: 'Histograms on Diagonal' },
+    { key: 'colormap' },
+    { sub: 'cluster', parent: 'colormap', label: 'Cluster the Correlations' },
+    { sep: true },
+    { head: 'Outlier Analysis' }, { key: 'outliers', indent: true }, { key: 'jackknife', indent: true },
+    { head: 'Item Reliability' }, { key: 'reliability', indent: true, label: 'Cronbach’s α' },
+  ];
+
+  let opts = { set: new Set(DEFAULTS), ellipses: true, alpha: 0.95, histograms: false, cluster: false };
+  let launchOpen = false;
+  let menuEl = null;       // the open options menu, if any
+  const refs = { td: [], sm: [], cm: [], pw: [] };
+  let ctx = null;          // set once the host handshake completes
+  let last = null;         // last structuredContent drawn
+  let pair = null;         // highlighted pair [i, j] (from the table, the color map or a pairwise row)
+  let readout = null;
+  let changedFlag = false; // true after the user changed columns, options or the filter in the frame
+  let geom = null, cellScale = [], lastCell = null; // scatterplot matrix geometry, for lasso hit-testing
+  let selBar = null;       // the Arrow/Box/Lasso toolbar, built once
+  let filterState = { items: [] }, filterPanel = null, filterDs = null, filterBusy = false, filterTimer = null;
+  let seq = 0;             // newest server call wins
+  let ctxTimer = null;     // debounced context push after a selection change
+
+  const status = (t) => { const el = document.getElementById('status'); if (el) el.textContent = t; };
+  const rid = (k) => (last && last.row_index ? last.row_index[k] : k); // complete-case row index of shown row k
+  const on = (k) => opts.set.has(k);
+  const optionList = () => OPTION_KEYS.filter((k) => opts.set.has(k));
+  const frameOnly = () => ({ ellipses: opts.ellipses, alpha: opts.alpha, histograms: opts.histograms, cluster: opts.cluster });
+  const f4 = (v) => (typeof v === 'number' ? K.fmt.f4(v) : '');
+  const best = (v) => (typeof v === 'number' ? K.fmt.best(v) : '');
+  const pairText = (sc, i, j) => `${sc.columns[i]} vs ${sc.columns[j]} r=${f4(sc.matrix[i][j])}`;
+  function svgPoint(svg, ev) { const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal; return { x: (ev.clientX - r.left) * vb.width / r.width, y: (ev.clientY - r.top) * vb.height / r.height }; }
+
+  // ---------- helpers ----------
+  function corrColor(r) { // Color map: blue at -1, white at 0, red at +1
+    if (typeof r !== 'number') return '#ddd';
+    const t = Math.max(-1, Math.min(1, r)), white = [255, 255, 255], red = [238, 34, 34], blue = [64, 64, 255];
+    const end = t >= 0 ? red : blue, u = Math.abs(t);
+    return `rgb(${white.map((w, k) => Math.round(w + (end[k] - w) * u)).join(',')})`;
+  }
+  function ellipsePath(mx, my, sx, sy, r, px, py) { // bivariate normal ellipse at the chosen coverage
+    const k = Math.sqrt(-2 * Math.log(1 - opts.alpha)), q = Math.sqrt(Math.max(0, 1 - r * r)); let d = '';
+    for (let s = 0; s <= 72; s++) {
+      const t = 2 * Math.PI * s / 72, c = Math.cos(t), sn = Math.sin(t);
+      d += (s ? 'L' : 'M') + px(mx + k * sx * c).toFixed(2) + ' ' + py(my + k * sy * (r * c + q * sn)).toFixed(2);
+    }
+    return d + 'Z';
+  }
+  const missing = (txt) => [h('div', { class: 'sl-muted', text: txt || (ctx ? 'Not computed in this result; re-run to compute it.' : 'Not computed in this result (no host connection to re-run).') })];
+  const blockErr = (b) => [h('div', { class: 'mv-err', text: b.error })];
+  function barCell(v) { // A small signed bar beside a correlation
+    const W = 72, mid = W / 2, svg = K.svg.create(W, 12, 'mv-bar'); svg.style.width = W + 'px'; svg.style.height = '12px';
+    svg.append(K.svg.el('line', { class: 'mv-bar0', x1: mid, x2: mid, y1: 1, y2: 11 }));
+    if (typeof v === 'number') { const w = Math.min(1, Math.abs(v)) * (mid - 2); svg.append(K.svg.el('rect', { class: v >= 0 ? 'pos' : 'neg', x: v >= 0 ? mid : mid - w, y: 2, width: w, height: 8 })); }
+    return svg;
+  }
+
+  // ---------- pair highlight (table, color map, pairwise rows) ----------
+  function selectPair(i, j) {
+    if (i === j) return;
+    pair = pair && ((pair[0] === i && pair[1] === j) || (pair[0] === j && pair[1] === i)) ? null : [i, j];
+    updatePair();
+  }
+  function updatePair() {
+    const isOn = (i, j) => !!pair && ((pair[0] === i && pair[1] === j) || (pair[0] === j && pair[1] === i));
+    for (const grid of [refs.td, refs.sm, refs.cm, ...refs.pw]) grid.forEach((row, i) => row.forEach((el, j) => el && el.classList.toggle('mv-sel', isOn(i, j))));
+    if (readout && last && !last.error) readout.textContent = pair ? `Selected pair: ${pairText(last, pair[0], pair[1])}` : 'Click a correlation, a color map cell or a pairwise row to highlight that pair’s scatterplot.';
+  }
+
+  // ---------- correlation table and the other p x p matrices ----------
+  function matrixTable(sc, matrix, fmtFn, { link = false, grid = null } = {}) {
+    const p = sc.columns.length;
+    const thead = h('thead', null, h('tr', null, h('th'), ...sc.columns.map((c) => h('th', { text: c }))));
+    const tbody = h('tbody', null, ...sc.columns.map((name, i) => h('tr', null, h('th', { text: name }), ...sc.columns.map((_, j) => {
+      const td = h('td', { class: i === j ? 'diag' : null, text: fmtFn(matrix[i][j]) });
+      if (link && i !== j) td.addEventListener('click', () => selectPair(i, j));
+      if (grid) grid[i][j] = td; return td;
+    }))));
+    return h('div', { class: 'mv-scroll' }, h('table', { class: 'sl-table mv-corr' + (link ? '' : ' plain') }, thead, tbody));
+  }
+  function drawCorrelations(sc) {
+    const p = sc.columns.length; refs.td = Array.from({ length: p }, () => []);
+    readout = h('div', { class: 'mv-readout' });
+    return [matrixTable(sc, sc.matrix, f4, { link: true, grid: refs.td }), nNote(sc), h('div', { class: 'mv-note', text: `The correlations are estimated by ${sc.method} method.` }), readout];
+  }
+  function nNote(sc) {
+    const total = sc._nrow_total ?? sc.nrow_total;
+    return h('div', { class: 'mv-note', text: `N: ${sc.n}` + (total > sc.n ? ` (of ${total} rows; rows excluded by the filter or with a missing value are left out)` : '') });
+  }
+  function drawBlockMatrix(sc, block, fmtFn) {
+    if (!block) return missing(); if (block.error) return blockErr(block);
+    return [matrixTable(sc, block.matrix, fmtFn)];
+  }
+
+  // ---------- pairwise and nonparametric tables ----------
+  function assocTable(sc, rows, spec) { // spec: { valueKey, valueLabel, probLabel, ci: {lower, upper} | null }
+    const p = sc.columns.length, idx = Object.fromEntries(sc.columns.map((c, i) => [c, i]));
+    const grid = Array.from({ length: p }, () => []); refs.pw.push(grid);
+    const head = ['Variable', 'by Variable', spec.valueLabel, 'Count', ...(spec.ci ? [spec.ci.lower, spec.ci.upper] : []), spec.probLabel, ''];
+    const thead = h('thead', null, h('tr', null, ...head.map((t, k) => h('th', { class: k >= 2 && k < head.length - 1 ? 'num' : null, text: t }))));
+    const tbody = h('tbody', null, ...rows.map((r) => {
+      const v = r[spec.valueKey], i = idx[r.variable], j = idx[r.by_variable];
+      const pt = h('td', { class: 'num p', text: K.fmt.p(r.prob) }); if (typeof r.prob === 'number' && r.prob < 0.05) pt.classList.add('sig');
+      const tr = h('tr', null, h('td', { text: r.variable }), h('td', { text: r.by_variable }), h('td', { class: 'num', text: f4(v) }), h('td', { class: 'num', text: K.fmt.int(r.count) }),
+        ...(spec.ci ? [h('td', { class: 'num', text: f4(r.lower) }), h('td', { class: 'num', text: f4(r.upper) })] : []), pt, h('td', null, barCell(v)));
+      if (i != null && j != null) { tr.addEventListener('click', () => selectPair(i, j)); grid[i][j] = tr; grid[j][i] = tr; }
+      return tr;
+    }));
+    return h('div', { class: 'mv-scroll' }, h('table', { class: 'sl-table mv-pw' }, thead, tbody));
+  }
+  function drawPairwise(sc) {
+    const b = sc.blocks?.pairwise; if (!b) return missing(); if (b.error) return blockErr(b);
+    const pct = Math.round((b.confidence ?? 0.95) * 100), sig = b.rows.filter((r) => typeof r.prob === 'number' && r.prob < 0.05).length;
+    return [assocTable(sc, b.rows, { valueKey: 'correlation', valueLabel: 'Correlation', probLabel: 'Signif Prob', ci: { lower: `Lower ${pct}%`, upper: `Upper ${pct}%` } }),
+      h('div', { class: 'sl-muted', text: `Pairwise deletion: each pair uses the rows complete for that pair. ${sig} of ${b.rows.length} correlations significant at 0.05. Limits by Fisher z transform.` })];
+  }
+  function drawNonparametric(sc) {
+    const b = sc.blocks?.nonparametric; if (!b) return missing(); if (b.error) return blockErr(b);
+    return [
+      K.node('Spearman’s ρ', [assocTable(sc, b.spearman, { valueKey: 'rho', valueLabel: 'Spearman ρ', probLabel: 'Prob>|ρ|', ci: null })]),
+      K.node('Kendall’s τb', [assocTable(sc, b.kendall, { valueKey: 'tau', valueLabel: 'Kendall τb', probLabel: 'Prob>|τ|', ci: null })]),
+      h('div', { class: 'sl-muted', text: 'Pairwise deletion. Kendall’s τb carries the tie correction; probabilities from the normal approximation.' }),
+    ];
+  }
+
+  // ---------- simple statistics, item reliability ----------
+  function drawSimple(sc) {
+    const b = sc.blocks?.simple; if (!b) return missing(); if (b.error) return blockErr(b);
+    return [K.table({ columns: [{ key: 'column', label: 'Column', align: 'text' }, { key: 'mean', label: 'Mean', align: 'num', fmt: f4 }, { key: 'std_dev', label: 'Std Dev', align: 'num', fmt: f4 }, { key: 'n', label: 'N', align: 'num', fmt: K.fmt.int }, { key: 'min', label: 'Min', align: 'num', fmt: best }, { key: 'max', label: 'Max', align: 'num', fmt: best }], rows: b }),
+      h('div', { class: 'sl-muted', text: 'Univariate statistics: each column on its own non-missing values.' })];
+  }
+  function drawReliability(sc) {
+    const b = sc.blocks?.reliability; if (!b) return missing(); if (b.error) return blockErr(b);
+    const rows = [{ col: 'Entire set', alpha: b.entire, std: b.entire_std, _bold: true }, ...b.items.map((it) => ({ col: it.column, alpha: it.alpha, std: it.alpha_std }))];
+    return [K.node('Cronbach’s α', [K.table({ columns: [{ key: 'col', label: 'Excluded Col', align: 'text' }, { key: 'alpha', label: 'α', align: 'num', fmt: f4 }, { key: 'std', label: 'Standardized α', align: 'num', fmt: f4 }], rows }),
+      h('div', { class: 'sl-muted', text: `The ${b.k} columns as items of one scale; each row gives α with that column deleted. Standardized α uses the mean inter-item correlation.` })])];
+  }
+
+  // ---------- outlier analysis ----------
+  function drawDistances(sc, block) {
+    if (!block) return missing(); if (block.error) return blockErr(block);
+    const d = block.distances, n = d.length, W = 560, H = 220, l = 48, t = 10, r = 16, bt = 36;
+    const svg = K.svg.create(W, H, 'mv-dist sl-interactive'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    let maxY = block.ucl; for (const v of d) if (typeof v === 'number' && v > maxY) maxY = v;
+    const sx = K.svg.linear([0.5, n + 0.5], [l, W - r]), sy = K.svg.linear([0, maxY * 1.08], [H - bt, t]);
+    svg.append(K.svg.el('rect', { class: 'sl-frame', x: l, y: t, width: W - r - l, height: H - bt - t }));
+    K.svg.axisX(svg, sx, H - bt, { label: 'Row Number', format: (v) => String(Math.round(v)) });
+    K.svg.axisY(svg, sy, l, { label: 'Distance', count: 5 });
+    svg.append(K.svg.el('line', { class: 'mv-ucl', x1: l, x2: W - r, y1: sy(block.ucl).toFixed(1), y2: sy(block.ucl).toFixed(1) }));
+    K.svg.text(svg, W - r - 3, sy(block.ucl) - 3, `UCL=${K.fmt.f2(block.ucl)}`, { class: 'mv-ucltext', 'text-anchor': 'end' });
+    const g = K.svg.el('g', { class: 'sl-pts' }), pts = [];
+    for (let k = 0; k < n; k++) {
+      const v = d[k]; if (typeof v !== 'number') continue;
+      const x = sx(k + 1), y = sy(v);
+      const c = K.svg.el('circle', { class: 'sl-pt', 'data-i': k, cx: x.toFixed(1), cy: y.toFixed(1), r: 2.4 });
+      const tip = K.svg.el('title'); tip.textContent = `row ${k + 1}: distance ${K.fmt.f4(v)}${v > block.ucl ? ' (above UCL)' : ''}`; c.append(tip);
+      g.append(c); pts.push({ i: k, x, y });
+    }
+    svg.append(g);
+    K.select.bind(svg, { points: () => pts, plot: [l, t, W - r, H - bt] });
+    return [h('div', { class: 'sl-plot' }, svg), h('div', { class: 'sl-muted', text: `${block.n_over} of ${block.n} rows above the UCL (p=${block.p}). ${block.note}` })];
+  }
+
+  // ---------- scatterplot matrix ----------
+  function drawMatrix(sc) {
+    const p = sc.columns.length, cs = Math.max(56, Math.min(120, Math.floor(540 / p)));
+    const L = 40, T = 6, R = 6, B = 22, W = L + p * cs + R, H = T + p * cs + B;
+    geom = { L, T, cs, p }; cellScale = Array.from({ length: p }, () => []);
+    const svg = K.svg.create(W, H, 'mv-sm'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    const doms = sc.data.map((col) => { let lo = Infinity, hi = -Infinity; for (const v of col) { if (v < lo) lo = v; if (v > hi) hi = v; } return K.svg.pad([lo, hi], 0.08); });
+    refs.sm = Array.from({ length: p }, () => []);
+    const defs = K.svg.el('defs'); svg.append(defs);
+    for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) {
+      const g = K.svg.el('g', { class: 'mv-cell' + (i === j ? ' mv-diag' : ''), transform: `translate(${L + j * cs} ${T + i * cs})` });
+      g.append(K.svg.el('rect', { class: 'mv-cellbg', x: 0.5, y: 0.5, width: cs - 1, height: cs - 1 }));
+      if (i === j) {
+        const name = sc.columns[i], fs = Math.max(8, Math.min(12, (cs - 8) / (name.length * 0.58)));
+        const hh = opts.histograms && sc.hists && sc.hists[i];
+        if (hh && hh.counts.length) { // histogram on the diagonal, name above it
+          const px = K.svg.linear(doms[i], [3, cs - 3]), maxC = Math.max(1, ...hh.counts), sy = K.svg.linear([0, maxC], [cs - 3, cs * 0.42]);
+          const gb = K.svg.el('g', { class: 'mv-dhist' });
+          for (let b = 0; b < hh.counts.length; b++) { const x1 = px(hh.breaks[b]), x2 = px(hh.breaks[b + 1]), y = sy(hh.counts[b]); gb.append(K.svg.el('rect', { x: Math.min(x1, x2).toFixed(1), y: y.toFixed(1), width: Math.abs(x2 - x1).toFixed(1), height: Math.max(0, cs - 3 - y).toFixed(1) })); }
+          g.append(gb);
+        }
+        const t = K.svg.el('text', { class: 'mv-name', x: cs / 2, y: hh ? cs * 0.22 : cs / 2, 'font-size': fs.toFixed(1) }); t.textContent = name; g.append(t);
+      } else {
+        const px = K.svg.linear(doms[j], [3, cs - 3]), py = K.svg.linear(doms[i], [cs - 3, 3]);
+        cellScale[i][j] = { px, py };
+        const id = `mvclip-${i}-${j}`;
+        const cp = K.svg.el('clipPath', { id }); cp.append(K.svg.el('rect', { x: 1, y: 1, width: cs - 2, height: cs - 2 })); defs.append(cp);
+        const pts = K.svg.el('g', { 'clip-path': `url(#${id})` });
+        const xs = sc.data[j], ys = sc.data[i];
+        for (let k = 0; k < xs.length; k++) pts.append(K.svg.el('circle', { class: 'sl-pt', 'data-i': rid(k), cx: px(xs[k]).toFixed(1), cy: py(ys[k]).toFixed(1), r: cs > 90 ? 2.2 : 1.8 }));
+        g.append(pts);
+        const r = sc.matrix[i][j];
+        if (opts.ellipses && typeof r === 'number') pts.append(K.svg.el('path', { class: 'mv-ell', d: ellipsePath(sc.means[j], sc.means[i], sc.std_devs[j], sc.std_devs[i], r, px, py) }));
+        const tip = K.svg.el('title'); tip.textContent = pairText(sc, i, j); g.append(tip);
+      }
+      g.append(K.svg.el('rect', { class: 'mv-hl', x: 1, y: 1, width: cs - 2, height: cs - 2 }));
+      refs.sm[i][j] = g; svg.append(g);
+    }
+    const ticks = K.svg.el('g', { class: 'mv-tick' }); svg.append(ticks); const nt = Math.max(3, Math.round(cs / 26));
+    for (let j = 0; j < p; j++) {
+      const sx = K.svg.linear(doms[j], [L + j * cs + 3, L + j * cs + cs - 3]);
+      for (const t of sx.ticks(nt)) { const x = sx(t); ticks.append(K.svg.el('line', { x1: x, x2: x, y1: T + p * cs, y2: T + p * cs + 3 })); const tx = K.svg.el('text', { x, y: T + p * cs + 13, 'text-anchor': 'middle' }); tx.textContent = K.fmt.best(t); ticks.append(tx); }
+    }
+    for (let i = 0; i < p; i++) {
+      const sy = K.svg.linear(doms[i], [T + i * cs + cs - 3, T + i * cs + 3]);
+      for (const t of sy.ticks(nt)) { const y = sy(t); ticks.append(K.svg.el('line', { x1: L - 3, x2: L, y1: y, y2: y })); const tx = K.svg.el('text', { x: L - 5, y: y + 3, 'text-anchor': 'end' }); tx.textContent = K.fmt.best(t); ticks.append(tx); }
+    }
+    // Selection: a lasso or box started in one cell picks rows by that cell's points; the shared selection then
+    // highlights the same rows in every cell. The cell under the pointer is recorded before the kit's handler runs.
+    svg.addEventListener('pointerdown', (ev) => {
+      const q = svgPoint(svg, ev), j = Math.floor((q.x - L) / cs), i = Math.floor((q.y - T) / cs);
+      lastCell = i >= 0 && j >= 0 && i < p && j < p ? { i, j } : null;
+    }, true);
+    K.select.bind(svg, { points: () => cellPoints(lastCell), plot: [L, T, L + p * cs, T + p * cs] });
+    const notes = [];
+    if (sc.points_shown < sc.n) notes.push(`Showing ${sc.points_shown} of ${sc.n} rows (evenly spaced); ellipses use all ${sc.n}.`);
+    if (opts.ellipses) notes.push(`Density ellipses at ${opts.alpha}.`);
+    return [h('div', { class: 'sl-plot mv-scroll' }, svg), notes.length ? h('div', { class: 'sl-muted', text: notes.join(' ') }) : null];
+  }
+  function cellPoints(c) {
+    if (!c || c.i === c.j || !last || !cellScale[c.i] || !cellScale[c.i][c.j]) return [];
+    const { px, py } = cellScale[c.i][c.j], xs = last.data[c.j], ys = last.data[c.i], { L, T, cs } = geom;
+    return xs.map((x, k) => ({ i: rid(k), x: L + c.j * cs + px(x), y: T + c.i * cs + py(ys[k]) }));
+  }
+
+  // ---------- color map ----------
+  function drawColorMap(sc) {
+    const p = sc.columns.length, cell = Math.max(22, Math.min(42, Math.floor(300 / p)));
+    const clustered = opts.cluster && Array.isArray(sc.cluster_order) && sc.cluster_order.length === p;
+    const order = clustered ? sc.cluster_order : sc.columns.map((_, i) => i);
+    const maxLen = Math.max(...sc.columns.map((c) => c.length)), labelW = Math.min(110, Math.round(maxLen * 6.2) + 8);
+    const T = 6, L = labelW, mapW = p * cell, bottom = Math.round(maxLen * 6.2 * 0.72) + 14, legendX = L + mapW + 22;
+    const W = legendX + 56, H = Math.max(T + p * cell + bottom, 190);
+    const svg = K.svg.create(W, H, 'mv-cm'); svg.style.maxWidth = '100%'; svg.style.height = 'auto';
+    refs.cm = Array.from({ length: p }, () => []);
+    const hls = K.svg.el('g');
+    for (let a = 0; a < p; a++) {
+      const i = order[a];
+      const lt = K.svg.el('text', { x: L - 6, y: T + a * cell + cell / 2 + 4, 'text-anchor': 'end' }); lt.textContent = sc.columns[i]; svg.append(lt);
+      for (let b = 0; b < p; b++) {
+        const j = order[b], r = sc.matrix[i][j];
+        const rect = K.svg.el('rect', { class: 'mv-cmcell' + (i === j ? ' diag' : ''), x: L + b * cell, y: T + a * cell, width: cell, height: cell, fill: corrColor(r) });
+        const tip = K.svg.el('title'); tip.textContent = pairText(sc, i, j); rect.append(tip);
+        if (i !== j) rect.addEventListener('click', () => selectPair(i, j));
+        svg.append(rect);
+        const hl = K.svg.el('rect', { class: 'mv-hl', x: L + b * cell + 1, y: T + a * cell + 1, width: cell - 2, height: cell - 2 });
+        refs.cm[i][j] = hl; hls.append(hl);
+      }
+    }
+    svg.append(hls);
+    for (let b = 0; b < p; b++) {
+      const cx = L + b * cell + cell / 2, cy = T + p * cell + 10;
+      const t = K.svg.el('text', { x: cx + 3, y: cy, 'text-anchor': 'end', transform: `rotate(-45 ${cx + 3} ${cy})` }); t.textContent = sc.columns[order[b]]; svg.append(t);
+    }
+    const defs = K.svg.el('defs'), grad = K.svg.el('linearGradient', { id: 'mv-grad', x1: 0, y1: 0, x2: 0, y2: 1 });
+    for (const [o, c] of [[0, corrColor(1)], [0.5, corrColor(0)], [1, corrColor(-1)]]) grad.append(K.svg.el('stop', { offset: o, 'stop-color': c }));
+    defs.append(grad); svg.append(defs);
+    const lh = 150, ly = T + 18;
+    const lt = K.svg.el('text', { class: 'mv-legend-title', x: legendX, y: T + 8 }); lt.textContent = 'Correlation'; svg.append(lt);
+    svg.append(K.svg.el('rect', { x: legendX, y: ly, width: 14, height: lh, fill: 'url(#mv-grad)', stroke: '#999', 'stroke-width': 0.5 }));
+    for (let v = 1; v >= -1.0001; v -= 0.2) {
+      const y = ly + (1 - v) / 2 * lh;
+      svg.append(K.svg.el('line', { x1: legendX + 14, x2: legendX + 18, y1: y, y2: y, stroke: '#555' }));
+      const tx = K.svg.el('text', { x: legendX + 22, y: y + 4 }); tx.textContent = (Math.abs(v) < 1e-9 ? 0 : v).toFixed(1); svg.append(tx);
+    }
+    return [h('div', { class: 'sl-plot mv-scroll' }, svg), clustered ? h('div', { class: 'sl-muted', text: `Clustered: variables ordered by hierarchical clustering of 1 − |r| (average linkage): ${order.map((i) => sc.columns[i]).join(', ')}.` }) : null];
+  }
+
+  // ---------- Data Filter ----------
+  function stateFromFilter(f) { return K.filter.fromToolArg(f); }
+  // The linked data table beside the report: rows select with the plots; Keep/Exclude selected adds a row subset to the filter.
+  function rowsPanel(sc) { return K.rows.panel({ ...K.rows.tableFrom(sc), ctx, rerun: () => recall({}, false), spec: () => sc._spec || {}, onSubset: (item) => { filterState.items.push(item); filterPanel = null; K.select.clear(); onFilterChange(); } }); }
+  function syncFilter(sc) { // keep the panel in step with the filter the displayed result was computed with
+    const want = JSON.stringify(sc._spec?.filter ?? null), have = JSON.stringify(K.filter.toToolArg(filterState) ?? null);
+    if (filterPanel && filterDs === sc.dataset && (filterBusy || want === have)) return;
+    filterDs = sc.dataset; filterState = stateFromFilter(sc._spec?.filter);
+    filterPanel = K.filter.panel({ columns: sc._filter_columns || [], state: filterState, onChange: onFilterChange });
+  }
+  function onFilterChange() { // debounce: checkboxes and sliders fire quickly, R takes a moment
+    filterBusy = true; clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      const arg = K.filter.toToolArg(filterState); // nothing to do when the edits cancelled out
+      if (JSON.stringify(arg ?? null) === JSON.stringify(last?._spec?.filter ?? null)) { filterBusy = false; return; }
+      recall({ filter: arg }, true);
+    }, 250);
+  }
+
+  // ---------- options (options menu) ----------
+  /** Turn a report node on or off. A server-computed block that is not in the last result needs a round trip. */
+  function setOption(key, val) {
+    const s = new Set(opts.set); if (val) s.add(key); else s.delete(key); opts.set = s; changedFlag = true;
+    if (val && R_BLOCKS.has(key) && !(last && last.blocks && last.blocks[key]) && ctx) { recall({ options: optionList() }); return; }
+    render();
+  }
+  function setFrameOption(sub, val) { opts[sub] = val; changedFlag = true; render(); }
+  function menuButton() {
+    const wrap = h('span', { class: 'mv-menuwrap' });
+    const btn = h('button', { class: 'mv-menubtn sl-opts', type: 'button', title: 'Multivariate options', 'aria-label': 'Options menu', 'aria-haspopup': 'menu' });
+    btn.addEventListener('click', (ev) => { ev.stopPropagation(); if (menuEl) closeMenu(); else openMenu(wrap, btn); });
+    wrap.append(btn);
+    return wrap;
+  }
+  function openMenu(wrap, btn) {
+    menuEl = h('div', { class: 'mv-menu', role: 'menu' });
+    menuEl.addEventListener('click', (ev) => ev.stopPropagation());
+    for (const it of MENU) {
+      if (it.sep) { menuEl.append(h('div', { class: 'mv-sep' })); continue; }
+      if (it.head) { menuEl.append(h('div', { class: 'mv-head', text: it.head })); continue; }
+      let checked, enabled = true, act;
+      if (it.key) { checked = on(it.key); act = () => setOption(it.key, !checked); }
+      else if (it.value != null) { enabled = on(it.parent); checked = opts.alpha === it.value; act = () => setFrameOption('alpha', it.value); }
+      else { enabled = on(it.parent); checked = !!opts[it.sub]; act = () => setFrameOption(it.sub, !checked); }
+      const row = h('div', { class: 'mv-item' + (it.sub || it.indent ? ' sub' : '') + (enabled ? '' : ' off'), role: 'menuitemcheckbox', 'aria-checked': String(!!checked), 'data-key': it.key || it.sub },
+        h('span', { class: 'mv-check', text: checked ? '✓' : '' }), h('span', { text: it.label || LABELS[it.key] }));
+      if (enabled) row.addEventListener('click', () => { closeMenu(); act(); });
+      menuEl.append(row);
+    }
+    wrap.append(menuEl); btn.classList.add('open');
+    setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0);
+  }
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } document.querySelectorAll('.mv-menubtn.open').forEach((b) => b.classList.remove('open')); }
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenu(); });
+
+  // ---------- launch panel and server round trip ----------
+  async function recall(patch, fromFilter = false) {
+    const fail = (msg) => { status('Error: ' + msg); if (fromFilter) filterDs = null; filterBusy = false; render(); };
+    if (!ctx) { status('No host connection yet; cannot re-run the analysis.'); filterBusy = false; render(); return; }
+    const my = ++seq;
+    try {
+      const args = { ...(last._spec || {}), options: optionList(), ...frameOnly(), ...patch, ...(last._filename ? { filename: last._filename } : {}) };
+      const res = await ctx.call(args);
+      if (my !== seq) return; // a newer call superseded this one
+      const sc = res.structuredContent;
+      if (res.isError || !sc || sc.error) { fail(sc?.error || res.content?.[0]?.text || 'call failed'); return; }
+      launchOpen = false; filterBusy = false; load(sc, true);
+    } catch (e) { if (my !== seq) return; if (e && e.standalone) { filterBusy = false; render(); return; } fail('call failed: ' + (e && e.message)); }
+  }
+  function launchPanel(sc) {
+    return K.launch({
+      columns: sc.available || sc.columns.map((name) => ({ name, type: 'continuous' })),
+      roles: [{ key: 'y', label: 'Y, Columns', multiple: true }],
+      values: { y: sc.columns },
+      onOk: (v) => {
+        const cont = new Set((sc.available || []).filter((c) => c.type === 'continuous').map((c) => c.name));
+        const names = v.y.filter((n) => !sc.available || cont.has(n));
+        if (names.length < 2) { status('Choose at least 2 continuous columns for Y, Columns.'); return; }
+        if (names.length < v.y.length) status('Nominal columns were left out; Multivariate needs continuous columns.');
+        recall({ columns: names });
+      },
+      onCancel: () => { launchOpen = false; render(); },
+    });
+  }
+  function toolbar() {
+    const btn = h('button', { class: 'sl-btn', type: 'button', text: 'Y, Columns…' });
+    btn.addEventListener('click', () => { launchOpen = !launchOpen; render(); });
+    const ask = K.chat ? K.chat.button(() => noteText() + ' Which relationships matter here?', () => pushSpec(last), () => numbers()) : null;
+    const fs = K.display ? K.display.fullscreenButton() : null;
+    return h('div', { class: 'mv-opts' }, btn, selBar, ask, fs);
+  }
+
+  // ---------- main render ----------
+  /** New data from the server: the row indices mean something new, so any selection is dropped. */
+  function load(sc, changed = false) {
+    last = sc; changedFlag = !!changed; pair = null;
+    opts = { set: new Set(Array.isArray(sc.options) ? sc.options : DEFAULTS), ellipses: sc.view?.ellipses !== false, alpha: typeof sc.view?.alpha === 'number' ? sc.view.alpha : 0.95, histograms: !!sc.view?.histograms, cluster: !!sc.view?.cluster };
+    K.select.clear();
+    render();
+  }
+  function render() {
+    const sc = last; refs.td = []; refs.sm = []; refs.cm = []; refs.pw = []; readout = null; menuEl = null;
+    root.replaceChildren();
+    if (!sc || sc.error) { root.append(h('div', { class: 'mv-err', text: 'Error: ' + (sc?.error || 'no result') })); status('Multivariate failed'); return; }
+    syncFilter(sc);
+    if (!selBar) selBar = K.select.toolbar();
+    const b = sc.blocks || {};
+    const kids = [];
+    if (on('correlations')) kids.push(K.node('Correlations', drawCorrelations(sc))); else kids.push(nNote(sc));
+    if (on('covariance')) kids.push(K.node('Covariance Matrix', drawBlockMatrix(sc, b.covariance, best)));
+    if (on('pairwise')) kids.push(K.node('Pairwise Correlations', drawPairwise(sc)));
+    if (on('nonparametric')) kids.push(K.node('Nonparametric Correlations', drawNonparametric(sc)));
+    if (on('inverse')) kids.push(K.node('Inverse Correlations', drawBlockMatrix(sc, b.inverse, f4)));
+    if (on('partial')) kids.push(K.node('Partial Correlations', drawBlockMatrix(sc, b.partial, f4)));
+    if (on('simple')) kids.push(K.node('Simple Statistics', drawSimple(sc)));
+    if (on('scatterplot')) kids.push(K.node('Scatterplot Matrix', drawMatrix(sc)));
+    if (on('colormap')) kids.push(K.node('Color Map on Correlations', drawColorMap(sc)));
+    if (on('outliers') || on('jackknife')) kids.push(K.node('Outlier Analysis', [
+      on('outliers') ? K.node('Mahalanobis Distances', drawDistances(sc, b.outliers)) : null,
+      on('jackknife') ? K.node('Jackknife Distances', drawDistances(sc, b.jackknife)) : null].filter(Boolean)));
+    if (on('reliability')) kids.push(K.node('Item Reliability', drawReliability(sc)));
+    const mv = K.node('Multivariate', kids); mv.classList.add('mv-hasmenu');
+    const head = mv.querySelector('.sl-node-head'); head.append(menuButton());
+    root.append(...[toolbar(), launchOpen ? launchPanel(sc) : null, h('div', { class: 'mv-layout' }, h('div', { class: 'sl-side' }, filterPanel, rowsPanel(sc)), h('div', { class: 'mv-report' }, mv))].filter(Boolean));
+    updatePair(); K.select.apply(root);
+    status(`Multivariate ${sc.dataset} · ${sc.columns.length} columns · n=${sc.n} · ${sc._nrow ?? sc.nrow_total} of ${sc._nrow_total ?? sc.nrow_total} rows · ${optionList().length} reports · server call #${sc._call}`);
+    pushContext();
+  }
+
+  // ---------- model context and the Claude bridge ----------
+  /** The spec saved with the tile must fit in 512 bytes of JSON: drop the column list, then the filter, if it does not. */
+  function pushSpec(sc) {
+    if (!sc) return {};
+    const base = { dataset: sc._spec?.dataset ?? sc.dataset, options: optionList() };
+    if (!opts.ellipses) base.ellipses = false; if (opts.alpha !== 0.95) base.alpha = opts.alpha; if (opts.histograms) base.histograms = true; if (opts.cluster) base.cluster = true;
+    const filter = K.filter.toToolArg(filterState);
+    const tries = [{ ...base, columns: sc.columns, ...(filter ? { filter } : {}) }, { ...base, ...(filter ? { filter } : {}) }, base, { dataset: base.dataset }];
+    return tries.find((t) => JSON.stringify(t).length <= 480) || { dataset: base.dataset };
+  }
+  function numbers() {
+    let maxAbs = 0; const m = last ? last.matrix : [];
+    for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) if (typeof m[i][j] === 'number') maxAbs = Math.max(maxAbs, Math.abs(m[i][j]));
+    return { n: last ? last.n : 0, n_columns: last ? last.columns.length : 0, max_abs_r: Math.round(maxAbs * 1e4) / 1e4 };
+  }
+  /** One readable paragraph about the current view, for the model. */
+  function noteText() {
+    const sc = last; if (!sc || sc.error) return 'Multivariate: no result.';
+    const b = sc.blocks || {}, parts = [];
+    const filt = (sc._nrow_total ?? sc.nrow_total) > (sc._nrow ?? sc.nrow_total);
+    parts.push(`Multivariate of ${sc.columns.join(', ')}: n=${sc.n}` + (filt ? ` after the Data Filter (${sc._nrow} of ${sc._nrow_total} rows)` : '') + '.');
+    if (sc.top_pairs?.length) parts.push(`Strongest correlations: ${sc.top_pairs.map((p) => `${p.a} vs ${p.b} r=${p.r.toFixed(2)}`).join('; ')}.`);
+    const nSel = K.select.size(); parts.push(nSel ? `${nSel} of ${sc.n} rows selected.` : 'No rows selected.');
+    if (pair) parts.push(`Highlighted pair: ${pairText(sc, pair[0], pair[1])}.`);
+    if (on('pairwise') && b.pairwise?.rows) parts.push(`${b.pairwise.rows.filter((r) => typeof r.prob === 'number' && r.prob < 0.05).length} of ${b.pairwise.rows.length} pairwise correlations significant at 0.05.`);
+    if (on('outliers') && b.outliers && !b.outliers.error) parts.push(`${b.outliers.n_over} rows above the Mahalanobis UCL ${b.outliers.ucl.toFixed(2)}.`);
+    if (on('jackknife') && b.jackknife && !b.jackknife.error) parts.push(`${b.jackknife.n_over} rows above the jackknife UCL.`);
+    if (on('reliability') && b.reliability && typeof b.reliability.entire === 'number') parts.push(`Cronbach's alpha ${b.reliability.entire.toFixed(3)}.`);
+    const extras = []; if (on('scatterplot')) { if (!opts.ellipses) extras.push('ellipses off'); else if (opts.alpha !== 0.95) extras.push(`ellipses at ${opts.alpha}`); if (opts.histograms) extras.push('diagonal histograms'); } if (on('colormap') && opts.cluster) extras.push('clustered color map');
+    parts.push(`Reports shown: ${optionList().map((k) => LABELS[k]).join(', ')}${extras.length ? ' (' + extras.join(', ') + ')' : ''}.`);
+    return parts.join(' ');
+  }
+  function pushContext() {
+    if (!ctx || !last || last.error) return;
+    ctx.pushContext(pushSpec(last), numbers(), changedFlag, noteText());
+  }
+  function scheduleContext() { clearTimeout(ctxTimer); ctxTimer = setTimeout(pushContext, 400); }
+
+  K.select.on(() => { K.select.apply(root); scheduleContext(); });
+  window.__tileDebug = {
+    render: (sc) => load(sc, false),
+    selectPair: (i, j) => { pair = null; selectPair(i, j); },
+    setOptions: (list) => { opts.set = new Set(list); if (last) render(); },
+    setView: (v) => { Object.assign(opts, v); if (last) render(); },
+    openMenu: () => { const b = root.querySelector('.mv-menubtn'); if (b) b.click(); },
+    note: () => noteText(),
+    spec: () => pushSpec(last),
+    state: () => ({ options: optionList(), view: frameOnly(), pair, changed: changedFlag, selected: K.select.size(), filter: K.filter.toToolArg(filterState) ?? null, menuOpen: !!menuEl }),
+  };
+
+  ctx = await K.connect({
+    toolName: 'multivariate',
+    onInput: () => {},
+    onResult: (r) => { if (r.structuredContent) load(r.structuredContent, false); else status('No structured content in result'); },
+  });
+  if (K.chat) K.chat.init(ctx);
+  pushContext(); // a result may have arrived before the handshake finished
+</script>
+</body>
+</html>

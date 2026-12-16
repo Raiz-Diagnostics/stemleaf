@@ -1,0 +1,89 @@
+{
+  "id": "spleen-ct-correlation",
+  "runs": {
+    "SUVmean": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "r": 0.382039954628291,
+        "p": 0.000157570334925861,
+        "n": 93
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "reading: SUVmax": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "r": 0.401570320866345,
+        "p": 0.0000662086540924577,
+        "n": 93
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "reading: SUVmean ratio": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "r": 0.320082645303786,
+        "p": 0.00176156454116302,
+        "n": 93
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    },
+    "reading: SUVmax ratio": {
+      "tool": "fit_y_by_x",
+      "error": null,
+      "values": {
+        "r": 0.319270743236892,
+        "p": 0.00181242973490566,
+        "n": 93
+      },
+      "missing": [],
+      "_provenance": {
+        "tool": "fit_y_by_x",
+        "server": "0.5.0",
+        "r": "Rscript (R) version 4.5.2 (2025-10-31)",
+        "table": {
+          "nrow": 93,
+          "ncol": 10,
+          "rows_used": 93,
+          "sha256": "50b38fdef42caea4521ea65c264271f554a2a0b9dfd469717ed6db7b079e9f5e"
+        }
+      }
+    }
+  }
+}
