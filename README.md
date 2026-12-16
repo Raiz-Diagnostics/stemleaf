@@ -4,13 +4,12 @@
 
 https://github.com/user-attachments/assets/d66f4131-cb85-4d9d-8227-636aca36b3f3
 
+![The Stemleaf Home tile](docs/screens/home.png)
+
 Interactive statistics inside Claude. Stemleaf is an MCP App server (Node and R) that gives Claude 33 statistics
 "tiles": live, linked reports (distributions, models, assay-validation studies, expression analysis, classifiers) that
 open in the conversation. Each analysis is computed in R, and each tile also has a JavaScript port of its R code,
 checked against R, so that saved HTML documents keep working without R.
-
-![The Stemleaf Home tile](docs/screens/home.png)
-
 
 Claude's role is plain: it calls the tools, you look at and click on the result, and it explains what you see. It does
 not compute the statistics. The numbers come from R and from ports that are compared with R by tests you can run.
@@ -145,6 +144,10 @@ Install Node, git and R yourself first. The installer script checks for Node and
 missing; it does not install them. It does install the one R package Stemleaf needs, `jsonlite`, into your user
 library when it is missing, without asking.
 
+**Platforms.** The server itself runs on Windows, macOS and Linux: the container image is Debian, and the test suite
+runs on Ubuntu (`.github/workflows/verify.yml`). The installer scripts are for Claude Desktop on Windows and macOS. On
+Linux, run the server over HTTP (section B) or add it to Claude Code by hand (below).
+
 ### A. Local, on your own computer (Claude Desktop)
 
 The server runs on your computer as a child process of Claude Desktop, over stdio. Nothing listens on the network.
@@ -227,6 +230,12 @@ A self-hosted HTTP server never stores tables.
 **Claude Code.** `claude mcp add --scope user stemleaf -e RSCRIPT="<path to Rscript>" -- node "<repo>/server/server.mjs" --stdio`.
 Claude Code shows the text results; the tiles render in Claude Desktop and on claude.ai. For the interactive view as a
 file, see "Saved HTML views" below.
+
+**Or ask Claude to do it.** In Claude Code, or the Code tab of the Claude desktop app (anywhere Claude can run commands
+on your computer), you can say: "Clone https://github.com/Raiz-Diagnostics/stemleaf and install it for Claude Desktop
+with the installer script in `scripts/`." Claude runs the same steps as above; Node and R must already be installed,
+or you approve their installation when it asks. Then quit Claude Desktop completely and open it again. A normal chat
+cannot do this, because it cannot run commands on your computer.
 
 ### B. Self-hosted HTTP server (for a group)
 
