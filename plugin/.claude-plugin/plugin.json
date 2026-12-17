@@ -1,6 +1,6 @@
 {
   "name": "stemleaf",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "description": "Interactive statistics tiles inside Claude (Distribution, Y by X and Matched Pairs with assumption checks, equivalence tests and effect sizes, Fit Model, Variability and Gauge R&R, Control Charts with Levey-Jennings, ROC and diagnostic performance, Response Screening with FDR, Fit Curve 4PL, Survival, DOE, Multivariate, PCA, Hierarchical Clustering, Chart Builder, Data Table, Tabulate, Sample Size and Power, Limit of Detection, Linearity, Precision Study, Reference Interval, Stability, Partition, a Workbench of linked reports, Expression QC, Differential Expression, Clustered Heatmap, Consensus Clustering, Classifier with lock and predict, Classification Performance, Enrichment, a Home tile with an Analyze menu), Tables tools (formula columns, stack, split, join, concatenate, sort, summary), matrix tools for expression tables, gene sets and signature scores, and a Journal that assembles live analyses into one document, computed in R on the Stemleaf MCP App server. Interactive tiles in Claude Desktop and claude.ai; a self-contained HTML document where tiles do not render.",
   "author": {
     "name": "Raiz Diagnostics"

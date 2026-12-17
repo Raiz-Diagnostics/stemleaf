@@ -298,9 +298,10 @@
         const Es = omnibus ? grp.idx.map((_, gidx) => Cm.map((a) => { let s = 0; for (let t = 0; t < p; t++) s += a[t] * f.beta[gidx][t]; return s; })) : null;
         const qq = omnibus ? cholQ(Wm, Es, rOm) : null;
         grp.idx.forEach((j, gidx) => {
-          dres[j] = f.df; s2[j] = f.rss[gidx] / f.df;
-          for (let ci = 0; ci < nC; ci++) { let s = 0; for (let t = 0; t < p; t++) s += Cw[ci][t] * f.beta[gidx][t]; est[ci][j] = s; vv[ci][j] = vs[ci]; }
-          if (qq) fq[j] = qq[gidx];
+          const yj = ys[gidx]; let flat = true; for (let i = 1; i < yj.length; i++) if (yj[i] !== yj[0]) { flat = false; break; } // one value on every row: contrasts and omnibus are exactly zero, as in R
+          dres[j] = f.df; s2[j] = flat ? 0 : f.rss[gidx] / f.df;
+          for (let ci = 0; ci < nC; ci++) { let s = 0; for (let t = 0; t < p; t++) s += Cw[ci][t] * f.beta[gidx][t]; est[ci][j] = flat ? 0 : s; vv[ci][j] = vs[ci]; }
+          if (qq) fq[j] = flat ? 0 : qq[gidx];
         });
       }
     }

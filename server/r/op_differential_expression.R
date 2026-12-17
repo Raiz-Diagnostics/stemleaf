@@ -358,13 +358,18 @@ op_differential_expression <- function(cols, args) {
       # differs between platforms. Noise is taken as zero: below 1e-22 of the feature's sum of squares.
       f$rss[f$rss <= 1e-22 * colSums(Yu^2)] <- 0
       dres[idx] <- f$df; s2[idx] <- f$rss / f$df
+      # A feature with one value on every row is fitted exactly by any class means: its contrasts, its omnibus statistic and its
+      # residual sum of squares are exactly zero, whatever rounding the arithmetic leaves.
+      flat <- apply(Yu, 2, function(v) max(v) == min(v))
+      s2[idx[flat]] <- 0
       E <- Cw %*% f$beta
+      E[, flat] <- 0
       est[, idx] <- E
       for (i in seq_len(nC)) vv[i, idx] <- as.numeric(Cw[i, ] %*% f$V %*% Cw[i, ])
       if (omnibus) {
         W <- Cm %*% f$V %*% t(Cm)
         qq <- de_chol_solve_q(W, Cm %*% f$beta)
-        if (!is.null(qq)) fq[idx] <- qq
+        if (!is.null(qq)) { qq[flat] <- 0; fq[idx] <- qq }
       }
     }
   }
