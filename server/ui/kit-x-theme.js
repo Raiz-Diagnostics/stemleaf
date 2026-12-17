@@ -26,7 +26,7 @@
   // The group colors of ui/kit.js (StemleafKit.palette), in order; a theme gives its own twelve.
   const GROUPS = ['#2f6189', '#00aeef', '#5c6471', '#e69f00', '#d55e00', '#009e73', '#cc79a7', '#7e57c2', '#a6761d', '#8fc33a', '#3b3b3b', '#9fd3ef'];
   const THEMES = {
-    // black points and red lines, as in JMP
+    // black points and red lines, the classic look of statistics packages
     classic: { a: '#000000', l: '#d0021b', f: '#d0021b', v: '#d0021b', b: '#d0021b', ba: 0.12, bar: '#c9ced6', edge: '#3d434d', mean: '#1a7f37', sel: '#00aeef',
       p: ['#000000', '#d0021b', '#1f6fb2', '#2e8b57', '#e08a00', '#8e44ad', '#00a0a0', '#a6761d', '#cc79a7', '#7f8c8d', '#8fc33a', '#5c6471'] },
     // no hue: for print and for journals that ask for black and white
