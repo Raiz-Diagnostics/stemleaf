@@ -146,6 +146,7 @@ function normalizeStates(s, nrow) {
   for (const k of ['excluded', 'hidden', 'labeled']) st[k] = [...new Set((Array.isArray(s[k]) ? s[k] : []).map(Number).filter(okRow))].sort((a, b) => a - b);
   for (const [k, v] of Object.entries(s.colors || {})) if (okRow(+k) && /^#[0-9a-fA-F]{6}$/.test(String(v))) st.colors[+k] = String(v).toLowerCase();
   for (const [k, v] of Object.entries(s.markers || {})) if (okRow(+k) && StemleafR.data.MARKERS.includes(String(v))) st.markers[+k] = String(v);
+  if (typeof s.theme === 'string' && s.theme !== 'default' && StemleafR.data.THEMES.includes(s.theme)) st.theme = s.theme;
   return st;
 }
 function normalizeSubsets(s, nrow) {

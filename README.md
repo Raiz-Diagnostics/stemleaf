@@ -16,6 +16,10 @@ not compute the statistics. The numbers come from R and from ports that are comp
 
 Built at Raiz Diagnostics. Licensed under the GNU GPL, version 3 or later.
 
+**Status: shared as is.** Stemleaf was built for our own work and is published so that others can use it and build on
+it. It is not a supported product: there is no support, no service commitment and no roadmap. Bug reports are welcome
+and are read when time allows.
+
 > **Research and educational use only.** Stemleaf is not a medical device and is not for clinical diagnosis or
 > patient-care decisions. It comes with no warranty, and you are responsible for verifying results. Do not load
 > protected health information into a server you do not control. See [DISCLAIMER.md](DISCLAIMER.md).
@@ -28,6 +32,13 @@ Every tile has interactive axes, box and lasso selection linked across plots and
 Hide, color, marker, label), named subsets, export to CSV or a workspace file, a Data Filter, an **Analyze**
 menu that opens any other tile on the same table, and an "Ask Claude about this view" button that sends what you
 selected or filtered into the conversation.
+
+**Plot colors.** A **Colors** menu at the top right of a report (it appears when the pointer is over the report) switches
+the plot colors between five themes: Default, Classic (black points, red lines), Grayscale, Pastel and Bold. A theme sets
+the colors of points, fit and limit lines, confidence bands, bars and groups. It belongs to the table, so every tile on
+that table follows it, and it is kept in a saved workspace, in exported figures and in print. You can also ask Claude
+("use the grayscale theme"). Colors you give to rows yourself stay as they are, and heat maps and other color maps keep
+their own scales.
 
 ## What it can do
 
@@ -45,7 +56,7 @@ analyses a little differently.
 | Tables and data | `data_table` | Data Table | Tile | Sortable, filterable grid (1,000 rows shown), with a new-column dialog. |
 | Tables and data | `tabulate` | Tabulate | Tile | Summary table with nested row and column groups and chosen statistics. |
 | Tables and data | `workbench` | Workbench | Tile | Several linked reports of one table in one window (up to 12 reports, table under 3 MB). |
-| Tables and data | `row_states` | Row states | Text | Exclude, hide, color, mark or label rows; named subsets. |
+| Tables and data | `row_states` | Row states | Text | Exclude, hide, color, mark or label rows; named subsets; the plot color theme of the table. |
 | Tables and data | `subset_table` | Subset table | Text | A new table from a subset or a filter. |
 | Tables and data | `add_column` | Add column (formula) | Text | A computed column from the formula language. |
 | Tables and data | `set_column` | Set column (values) | Text | Adds or overwrites a column from a list of values. |
@@ -414,7 +425,8 @@ once Actions are switched on for the repository.
 ## Feedback and contributing
 
 Use [GitHub issues](https://github.com/Raiz-Diagnostics/stemleaf/issues) for bugs, wrong numbers and ideas. Include the smallest synthetic table that
-shows the problem; never post patient data. Contributions are welcome and reviewed on a best-effort basis; see
+shows the problem; never post patient data. Stemleaf is shared as is, so issues are read when time allows and a reply
+or a fix is not promised. Contributions are welcome and reviewed on a best-effort basis; see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). A short guide for people using it:
 [docs/quick-start.md](docs/quick-start.md).
 

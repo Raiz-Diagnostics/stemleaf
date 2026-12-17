@@ -311,6 +311,8 @@
   // markers and labels decorate points. Row numbers count from 0 in the unfiltered table; subsets are named row sets.
   const emptyStates = () => ({ excluded: [], hidden: [], colors: {}, markers: {}, labeled: [] });
   const MARKERS = ['circle', 'square', 'diamond', 'triangle', 'plus', 'x'];
+  // Plot color themes (ui/kit-x-theme.js draws them). A table keeps its theme with its row states, so every tile on it agrees.
+  const THEMES = ['default', 'classic', 'grayscale', 'pastel', 'bold'];
   const PALETTE = ['#c0392b', '#2e86c1', '#27ae60', '#f39c12', '#8e44ad', '#16a085', '#7f8c8d', '#000000'];
   const hasOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
   // assigning to a plain object under the key __proto__ would replace its prototype; define the property instead
@@ -394,12 +396,13 @@
     for (const [id, c] of Object.entries(st.colors)) if (pos.has(+id)) colors[pos.get(+id)] = c;
     for (const [id, m] of Object.entries(st.markers)) if (pos.has(+id)) markers[pos.get(+id)] = m;
     const subsets = {}; for (const [name, rows] of Object.entries(ds.subsets || {})) subsets[name] = rows.length;
-    return { hidden, labeled, colors, markers, subsets, subset_rows: ds.subsets || {}, excluded_rows: st.excluded.slice(), counts: { total: ds.nrow, excluded: st.excluded.length, hidden: st.hidden.length, colored: Object.keys(st.colors).length, marked: Object.keys(st.markers).length, labeled: st.labeled.length } };
+    return { hidden, labeled, colors, markers, theme: st.theme || 'default', subsets, subset_rows: ds.subsets || {}, excluded_rows: st.excluded.slice(), counts: { total: ds.nrow, excluded: st.excluded.length, hidden: st.hidden.length, colored: Object.keys(st.colors).length, marked: Object.keys(st.markers).length, labeled: st.labeled.length } };
   }
   /**
    * updateStates(ds, args): the row_states tool. args: { excluded: {rows, on}, hidden: {rows, on}, labeled: {rows, on},
    * color: {rows, value|null}, marker: {rows, value|null}, clear: [excluded|hidden|labeled|colors|markers|all],
-   * subset: {name, rows} | {remove: name} | {rename: name, to: name} }. Row numbers count from 0 in the unfiltered table.
+   * subset: {name, rows} | {remove: name} | {rename: name, to: name}, theme: one of THEMES }. Row numbers count from 0 in the
+   * unfiltered table.
    */
   function updateStates(ds, args = {}) {
     const st = statesOf(ds); const n = ds.nrow;
@@ -408,6 +411,7 @@
     for (const key of ['excluded', 'hidden', 'labeled']) if (args[key] && typeof args[key] === 'object') setList(key, args[key].rows, args[key].on !== false);
     if (args.color && typeof args.color === 'object') { const v = args.color.value; if (v != null && !/^#[0-9a-fA-F]{6}$/.test(String(v))) throw new Error('color must be a #rrggbb value or null'); for (const i of ids(args.color.rows)) { if (v == null) delete st.colors[i]; else st.colors[i] = String(v).toLowerCase(); } }
     if (args.marker && typeof args.marker === 'object') { const v = args.marker.value; if (v != null && !MARKERS.includes(String(v))) throw new Error(`marker must be one of ${MARKERS.join(', ')} or null`); for (const i of ids(args.marker.rows)) { if (v == null) delete st.markers[i]; else st.markers[i] = String(v); } }
+    if (args.theme != null) { const v = String(args.theme); if (!THEMES.includes(v)) throw new Error(`theme must be one of ${THEMES.join(', ')}`); if (v === 'default') delete st.theme; else st.theme = v; }
     for (const c of [].concat(args.clear || [])) {
       if (c === 'all') { ds.states = emptyStates(); Object.assign(st, ds.states); ds.states = st; }
       else if (c === 'excluded' || c === 'hidden' || c === 'labeled') st[c] = [];
@@ -421,7 +425,7 @@
       else if (s.rename != null) { const from = String(s.rename), to = String(s.to || '').trim(); if (!hasOwn(ds.subsets, from)) throw new Error(`unknown subset '${from}'`); if (!to) throw new Error('rename needs a new name'); setOwn(ds.subsets, to, ds.subsets[from]); if (to !== from) delete ds.subsets[from]; }
       else { const name = String(s.name || '').trim().slice(0, 80); if (!name) throw new Error('subset needs a name'); const rows = [...new Set(ids(s.rows))].sort((a, b) => a - b); if (!rows.length) throw new Error('subset needs at least one row'); setOwn(ds.subsets, name, rows); }
     }
-    return { states: { excluded: st.excluded.slice(), hidden: st.hidden.slice(), labeled: st.labeled.slice(), colors: { ...st.colors }, markers: { ...st.markers } }, subsets: Object.fromEntries(Object.entries(ds.subsets).map(([k, v]) => [k, v.slice()])), counts: rowStatesOf(ds, null).counts };
+    return { states: { excluded: st.excluded.slice(), hidden: st.hidden.slice(), labeled: st.labeled.slice(), colors: { ...st.colors }, markers: { ...st.markers }, theme: st.theme || 'default' }, subsets: Object.fromEntries(Object.entries(ds.subsets).map(([k, v]) => [k, v.slice()])), counts: rowStatesOf(ds, null).counts };
   }
   const RESERVED = { excluded: '_excluded', hidden: '_hidden', color: '_color', marker: '_marker', label: '_label', subsetPrefix: '_subset:' };
   // A text cell a spreadsheet would run as a formula (=, @, or + or - that is not a plain number) gets a leading apostrophe, as
@@ -449,7 +453,7 @@
   function exportWorkspace(ds, views = []) {
     const st = statesOf(ds);
     return { format: 'stemleaf/workspace', version: 1, name: ds.name, saved_at: new Date().toISOString(), columns: ds.meta.map((m) => ({ name: m.name, type: m.type, ...(m.formula ? { formula: m.formula } : {}), ...(m.role ? { role: m.role } : {}) })),
-      rows: Array.from({ length: ds.nrow }, (_, i) => ds.names.map((n) => ds.columns[n][i])), states: { excluded: st.excluded, hidden: st.hidden, labeled: st.labeled, colors: st.colors, markers: st.markers }, subsets: ds.subsets || {}, views: Array.isArray(views) ? views : [], ...(ds.derived_from ? { derived_from: ds.derived_from } : {}) };
+      rows: Array.from({ length: ds.nrow }, (_, i) => ds.names.map((n) => ds.columns[n][i])), states: { excluded: st.excluded, hidden: st.hidden, labeled: st.labeled, colors: st.colors, markers: st.markers, ...(st.theme ? { theme: st.theme } : {}) }, subsets: ds.subsets || {}, views: Array.isArray(views) ? views : [], ...(ds.derived_from ? { derived_from: ds.derived_from } : {}) };
   }
   /** Splits reserved state columns out of parsed columns (names, columns {name: values}) into states and subsets. */
   function importStates(names, columns, nrow) {
@@ -618,7 +622,7 @@
     });
   }
 
-  const StemleafR = { runR, ops, hasOp: (op) => !!ops[op], data: { applyFilter, withDeclared, declare, applyColumnTypes, filterColumns, filterColumnsFor, columnsOf, tableOf, emptyStates, statesOf, rowStatesOf, updateStates, exportCsv, exportWorkspace, importStates, RESERVED, MARKERS, PALETTE }, stats: { mean, sd, variance, quantile6, pretty, histBins, histCounts, nclassSturges, boxStats, rankAverage, table, colType },
+  const StemleafR = { runR, ops, hasOp: (op) => !!ops[op], data: { applyFilter, withDeclared, declare, applyColumnTypes, filterColumns, filterColumnsFor, columnsOf, tableOf, emptyStates, statesOf, rowStatesOf, updateStates, exportCsv, exportWorkspace, importStates, RESERVED, MARKERS, THEMES, PALETTE }, stats: { mean, sd, variance, quantile6, pretty, histBins, histCounts, nclassSturges, boxStats, rankAverage, table, colType },
     dist: { pnorm, qnorm, dnorm, pt, qt, dt, pchisq, qchisq, pf, qf, qbeta, dbeta, lgamma, gammaP, gammaQ, ibeta, erfc }, sanitize, tests: { shapiroWilk, wilcoxSigned, psignrank }, stem };
   if (typeof module !== 'undefined' && module.exports) module.exports = StemleafR; else root.StemleafR = StemleafR;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

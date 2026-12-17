@@ -90,7 +90,7 @@ const FILTER_SCHEMA = z.array(z.object({
 
 // The data helpers (filters, row states, the linked rows table, export and import) live in ui/kit-r.js so that saved
 // documents, the harness and this server run one implementation; lib/engine.mjs loads them.
-const { applyFilter, filterColumns, filterColumnsFor, tableOf, rowStatesOf, updateStates, exportCsv, exportWorkspace, MARKERS } = StemleafR.data;
+const { applyFilter, filterColumns, filterColumnsFor, tableOf, rowStatesOf, updateStates, exportCsv, exportWorkspace, MARKERS, THEMES } = StemleafR.data;
 export { applyFilter, filterColumns, tableOf };
 const ROWS = z.array(z.number().int().min(0)).max(100000).describe('Row numbers, counting from 0 in the unfiltered table');
 const ROWS_ON = z.object({ rows: ROWS, on: z.boolean().optional().describe('true (default) sets the state, false clears it') });
@@ -316,7 +316,7 @@ export function buildServer() {
   server.registerTool('row_states', {
     title: 'Row states',
     description: 'Row states on a loaded table: exclude rows from every analysis, hide rows from point plots, color, mark and label points, ' +
-      'clear states, and keep named subsets (saved row selections) that filters and subset_table can use. Row numbers count from 0 in the ' +
+      'set the plot color theme of the table (default, classic, grayscale, pastel or bold; every tile on the table follows it), clear states, and keep named subsets (saved row selections) that filters and subset_table can use. Row numbers count from 0 in the ' +
       'unfiltered table. Pass only what changes; the result reports the counts and the subsets. The tiles call this themselves from their rows table.',
     inputSchema: {
       dataset: z.string().max(40).describe('Dataset id (ds_N)'),
@@ -328,6 +328,7 @@ export function buildServer() {
       clear: z.array(z.enum(['excluded', 'hidden', 'labeled', 'colors', 'markers', 'all'])).optional().describe('States to clear for every row'),
       subset: z.union([z.object({ name: z.string().max(80), rows: ROWS }), z.object({ remove: z.string().max(80) }), z.object({ rename: z.string().max(80), to: z.string().max(80) })]).optional()
         .describe('Save a named subset of rows, remove one, or rename one'),
+      theme: z.enum(THEMES).optional().describe('Plot color theme for this table: the colors of points, fit lines, confidence bands and groups in every tile'),
     },
   }, async (args, extra) => {
     calls += 1;
@@ -336,7 +337,7 @@ export function buildServer() {
       const r = updateStates(ds, args); const c = r.counts;
       const subsets = Object.entries(r.subsets).map(([k, v]) => `${k} (${v.length})`).join(', ');
       log(`row_states #${calls} ds=${ds.id} excluded=${c.excluded} hidden=${c.hidden} subsets=${Object.keys(r.subsets).length}`);
-      return { content: [{ type: 'text', text: `${ds.id}: ${c.excluded} of ${c.total} rows excluded, ${c.hidden} hidden, ${c.colored} colored, ${c.marked} marked, ${c.labeled} labeled${subsets ? '; subsets: ' + subsets : ''}.` }], structuredContent: { id: ds.id, ...r } };
+      return { content: [{ type: 'text', text: `${ds.id}: ${c.excluded} of ${c.total} rows excluded, ${c.hidden} hidden, ${c.colored} colored, ${c.marked} marked, ${c.labeled} labeled${subsets ? '; subsets: ' + subsets : ''}${r.states.theme !== 'default' ? '; plot theme: ' + r.states.theme : ''}.` }], structuredContent: { id: ds.id, ...r } };
     } catch (e) {
       return { isError: true, content: [{ type: 'text', text: `row_states failed: ${e.message}` }], structuredContent: { error: e.message } };
     }
