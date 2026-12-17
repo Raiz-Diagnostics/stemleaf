@@ -10,7 +10,7 @@
 #    every covariate, and `used` lists their positions;
 #  * the event cell is an event when it equals event_value (numerically when both are numbers), else censored;
 #  * the Greenwood standard error of S is S * sqrt(sum d / (n (n - d))); at S = 0 it and the limits are NA;
-#  * confidence limits: "log-log" (survfit's conf.type, NA where S is 0 or 1), "log" or "plain";
+#  * confidence limits: "log-log" (survfit's conf.type; NA where S is 0, and 1 where S is 1), "log" or "plain";
 #  * quantiles: the first time the curve falls to 1 - p, a plateau exactly at 1 - p giving the midpoint (survfit's findq);
 #    the limits are the first times the lower and the upper limit curves cross;
 #  * the log-rank test is survdiff (rho = 0); the Wilcoxon (Gehan-Breslow) test weights every event time by n at risk;
@@ -55,6 +55,7 @@ sv_ci <- function(S, sl, type, z) {
     ok <- S > 0 & S < 1
     se2 <- z * sl[ok] / log(S[ok])
     lo[ok] <- exp(-exp(log(-log(S[ok])) - se2)); up[ok] <- exp(-exp(log(-log(S[ok])) + se2))
+    one <- S == 1; lo[one] <- 1; up[one] <- 1   # before the first event: no variance, both limits 1 (as current survfit reports)
   }
   list(lower = lo, upper = up)
 }

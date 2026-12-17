@@ -137,7 +137,7 @@ try {
   const bases = [import.meta.url, pathToFileURL(join(process.cwd(), 'x.mjs')).href];
   if (process.env.PLAYWRIGHT_MODULE) bases.push(pathToFileURL(join(process.env.PLAYWRIGHT_MODULE, 'x.mjs')).href);
   try { bases.push(pathToFileURL(join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'x.mjs')).href); } catch { /* no npm */ }
-  for (const b of bases) { try { playwright = createRequire(b)('playwright'); break; } catch { /* next */ } }
+  for (const name of ['playwright', 'playwright-core']) { for (const b of bases) { try { playwright = createRequire(b)(name); break; } catch { /* next */ } } if (playwright) break; }
   if (!playwright) console.log('NOTE  playwright not found: skipping the browser checks');
   else {
     browser = await playwright.chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined });

@@ -144,8 +144,8 @@ Install Node, git and R yourself first. The installer script checks for Node and
 missing; it does not install them. It does install the one R package Stemleaf needs, `jsonlite`, into your user
 library when it is missing, without asking.
 
-**Platforms.** The server itself runs on Windows, macOS and Linux: the container image is Debian, and the test suite
-runs on Ubuntu (`.github/workflows/verify.yml`). The installer scripts are for Claude Desktop on Windows and macOS. On
+**Platforms.** The server itself runs on Windows, macOS and Linux: the hosted container image is Debian. The test suite
+is run on Windows, and a Linux run on Ubuntu (`.github/workflows/verify.yml`) is being brought to a full pass. The installer scripts are for Claude Desktop on Windows and macOS. On
 Linux, run the server over HTTP (section B) or add it to Claude Code by hand (below).
 
 ### A. Local, on your own computer (Claude Desktop)

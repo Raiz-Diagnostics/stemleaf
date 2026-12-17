@@ -106,7 +106,10 @@
       const z = Float64Array.from(y);
       for (let k = 0; k < p_; k++) { const v = q.V[k], m = n - k; let dot = 0; for (let i = 0; i < m; i++) dot += v[i] * z[k + i]; dot *= 2; for (let i = 0; i < m; i++) z[k + i] -= dot * v[i]; }
       const bt = backsolve(q.R, z, p_); beta.push(bt.map((b, j) => b / q.D[j]));
-      let s = 0; for (let i = p_; i < n; i++) s += z[i] * z[i]; rss.push(s);
+      let s = 0; for (let i = p_; i < n; i++) s += z[i] * z[i];
+      // rounding noise of an exact fit is taken as zero (as in R: below 1e-22 of the feature's sum of squares)
+      let yy = 0; for (let i = 0; i < n; i++) yy += y[i] * y[i]; if (s <= 1e-22 * yy) s = 0;
+      rss.push(s);
     }
     // R^-1 column by column, V = R^-1 R^-T / (D D')
     const Ri = Array.from({ length: p }, () => new Array(p).fill(0));

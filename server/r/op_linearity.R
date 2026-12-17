@@ -71,6 +71,10 @@ lin_fit_summary <- function(f, d, s) {
   list(degree = d, df = f$df, sse = f$rss, se_regression = sigma, terms = terms)
 }
 
+# The standard error of an exact fit is rounding noise, which differs between platforms and must not choose the degree: at or
+# below 1e-9 of the root mean square of the (weighted) responses it counts as zero, so the lowest exact degree wins.
+lin_se0 <- function(se, y, w) if (se <= 1e-9 * sqrt(sum(w * y * y) / length(y))) 0 else se
+
 # The polynomial method re-evaluated on the consecutive levels ia..ib: TRUE when every level in the block is within
 # its allowable nonlinearity (best polynomial of the block minus the block's own line).
 lin_block_passes <- function(x, y, w, lv, ia, ib, a) {
@@ -85,6 +89,7 @@ lin_block_passes <- function(x, y, w, lv, ia, ib, a) {
   }
   if (!length(betas)) return(FALSE)
   best <- 1
+  ses <- vapply(ses, lin_se0, 0, y = yb, w = wb)
   for (i in seq_along(betas)) if (ses[i] < ses[best] * (1 - 1e-12)) best <- i
   for (k in seq_len(Lb)) {
     ln <- lin_eval(betas[[1]], lb[k] / sb); bs <- lin_eval(betas[[best]], lb[k] / sb)
@@ -128,7 +133,7 @@ lin_report <- function(x, y, row, yname, xname, level, n_rows, a) {
   for (k in seq_len(L)) { yk <- y[x == lv[k]]; wk <- if (a$weighted) 1 / (lv[k] * lv[k]) else 1; pe_ss <- pe_ss + wk * sum((yk - mean(yk))^2) }
   pe_df <- n - L
   best <- 1
-  for (i in seq_along(fits)) if (fits[[i]]$se_regression < fits[[best]]$se_regression * (1 - 1e-12)) best <- i
+  for (i in seq_along(fits)) if (lin_se0(fits[[i]]$se_regression, y, w) < lin_se0(fits[[best]]$se_regression, y, w) * (1 - 1e-12)) best <- i
   nonlin_p <- NULL
   for (i in seq_along(fits)) {
     ft <- fits[[i]]; lof_df <- ft$df - pe_df; lof_ss <- ft$sse - pe_ss

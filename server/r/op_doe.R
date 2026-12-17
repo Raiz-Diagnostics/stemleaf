@@ -629,6 +629,9 @@ op_doe <- function(cols, args) {
     })
     # scaled (coded) estimates: Pareto and half-normal data over the non-intercept estimable columns
     js <- setdiff(kp, 1L); ab <- abs(beta[js]); m <- length(js)
+    # An effect that is rounding noise next to the largest one is taken as zero, so that Lenth's pseudo standard error and the
+    # order of the half-normal plot do not depend on the platform's arithmetic.
+    if (m) ab[ab <= 1e-10 * max(ab)] <- 0
     key <- floor(ab * 1e9 + 0.5)
     ord <- order(-key, seq_len(m)); tot <- sum(ab)
     pareto <- lapply(seq_len(m), function(i) { j <- js[ord[i]]; list(term = labels[j], estimate = beta[j], abs = ab[ord[i]], cum = if (tot > 0) sum(ab[ord[seq_len(i)]]) / tot else NA_real_) })

@@ -48,6 +48,7 @@
       const s = S[i]; if (!(s > 0)) continue;
       if (type === 'plain') { const se2 = sl[i] * s * z; lo[i] = Math.max(s - se2, 0); up[i] = Math.min(s + se2, 1); }
       else if (type === 'log') { const se2 = z * sl[i]; lo[i] = Math.exp(Math.log(s) - se2); up[i] = Math.min(Math.exp(Math.log(s) + se2), 1); }
+      else if (s === 1) { lo[i] = 1; up[i] = 1; } // before the first event: both limits 1, as in R
       else if (s < 1) { const se2 = (z * sl[i]) / Math.log(s); lo[i] = Math.exp(-Math.exp(Math.log(-Math.log(s)) - se2)); up[i] = Math.exp(-Math.exp(Math.log(-Math.log(s)) + se2)); }
     }
     return { lower: lo, upper: up };

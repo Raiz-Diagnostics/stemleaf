@@ -23,7 +23,9 @@ ref_linearity <- function(cols, args) {
       if (pdf > 0 && lof_df > 0 && pe > 0) { ss <- sse - pe; fr <- (ss / lof_df) / (pe / pdf); it$lack_of_fit <- list(df = lof_df, ss = ss, pe_df = pdf, pe_ss = pe, ms = ss / lof_df, f_ratio = fr, prob_f = pf(fr, lof_df, pdf, lower.tail = FALSE)) }
       fits[[length(fits) + 1]] <- it; coefs[[d]] <- coef(f)
     }
-    sees <- vapply(fits, function(f) f$se_regression, numeric(1)); bi <- which.min(sees); bd <- fits[[bi]]$degree   # which.min takes the first, the lower degree, on ties
+    sees <- vapply(fits, function(f) f$se_regression, numeric(1))
+    sees[sees <= 1e-9 * sqrt(mean(y^2))] <- 0   # an exact fit leaves rounding noise, which must not pick the degree
+    bi <- which.min(sees); bd <- fits[[bi]]$degree   # which.min takes the first, the lower degree, on ties
     ev <- function(cf, xv) sapply(xv, function(v) sum(cf * v^(seq_along(cf) - 1)))
     line <- ev(coefs[[1]], lv); best <- ev(coefs[[bd]], lv)
     # recovery limits are sorted below: a negative assigned value reverses their order

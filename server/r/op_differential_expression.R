@@ -354,6 +354,9 @@ op_differential_expression <- function(cols, args) {
       Yu <- Y[use, idx, drop = FALSE]
       f <- de_fit_block(X[use, , drop = FALSE], Yu)
       if (is.null(f)) next
+      # A feature the model fits exactly (a constant row, say) has a residual sum of squares that is rounding noise, and the noise
+      # differs between platforms. Noise is taken as zero: below 1e-22 of the feature's sum of squares.
+      f$rss[f$rss <= 1e-22 * colSums(Yu^2)] <- 0
       dres[idx] <- f$df; s2[idx] <- f$rss / f$df
       E <- Cw %*% f$beta
       est[, idx] <- E

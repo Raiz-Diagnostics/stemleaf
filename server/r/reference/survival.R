@@ -19,6 +19,9 @@ sr_prepare <- function(cols, args) {
 
 ref_survival <- function(cols, args) {
   P <- sr_prepare(cols, args); d <- P$d; type <- if (is.null(args$ci_type)) "log-log" else args$ci_type; k <- nlevels(d$g)
+  # At S = 1 (before the first event) the log-log limits are 1 in current releases of the survival package and NA in older
+  # ones; the reference is read the current way with either.
+  one1 <- function(v, s) ifelse(is.na(v) & !is.na(s) & s == 1, 1, v)
   curves <- list(); tps <- list(); haz <- list()
   tpv <- as.numeric(unlist(args$time_points))
   for (a in seq_len(k)) {
@@ -29,7 +32,7 @@ ref_survival <- function(cols, args) {
     mt <- max(da$t); tb <- summary(sf, rmean = mt)$table
     rm <- if (is.matrix(tb)) tb[1, ] else tb
     curves[[a]] <- list(n = nrow(da), events = sum(da$e), censored = sum(1 - da$e),
-      table = list(time = sm$time, n_risk = sm$n.risk, n_event = sm$n.event, n_censor = sm$n.censor, surv = sm$surv, se = ifelse(sm$surv > 0, sm$std.err, NA), lower = sm$lower, upper = sm$upper),
+      table = list(time = sm$time, n_risk = sm$n.risk, n_event = sm$n.event, n_censor = sm$n.censor, surv = sm$surv, se = ifelse(sm$surv > 0, sm$std.err, NA), lower = one1(sm$lower, sm$surv), upper = one1(sm$upper, sm$surv)),
       quantiles = lapply(1:3, function(i) list(time = unname(qt3$quantile[i]), lower = unname(qt3$lower[i]), upper = unname(qt3$upper[i]))),
       mean = unname(rm[grep("rmean$", names(rm))[1]]), mean_se = unname(rm[grep("se\\(rmean\\)", names(rm))[1]]), max_time = mt)
     for (u in tpv) {
@@ -37,7 +40,7 @@ ref_survival <- function(cols, args) {
       if (u > mt) { tps[[length(tps) + 1]] <- list(n_risk = nr); next }
       s <- summary(sf, times = u)
       if (u < min(da$t)) tps[[length(tps) + 1]] <- list(n_risk = nr, surv = 1, se = 0, lower = 1, upper = 1)
-      else tps[[length(tps) + 1]] <- list(n_risk = nr, surv = s$surv, se = if (s$surv > 0) s$std.err else NA, lower = s$lower, upper = s$upper)
+      else tps[[length(tps) + 1]] <- list(n_risk = nr, surv = s$surv, se = if (s$surv > 0) s$std.err else NA, lower = one1(s$lower, s$surv), upper = one1(s$upper, s$surv))
     }
     if (isTRUE(args$hazard)) { na <- survfit(Surv(t, e) ~ 1, data = da, ctype = 1); ev <- na$n.event > 0
       haz[[a]] <- list(time = c(0, na$time[ev]), cumhaz = c(0, na$cumhaz[ev]), se = c(0, na$std.chaz[ev])) }

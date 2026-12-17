@@ -559,7 +559,9 @@
         const ss = dot(bs, matVec(Bi, bs)); const f = dfe > 0 ? (ss / df1) / mse : null;
         return { term: nmT, df: df1, ss, f_ratio: f, prob_f: f == null ? null : pf(f, df1, dfe, false) };
       });
-      const js = kp.filter((j) => j !== 0); const ab = js.map((j) => Math.abs(beta[j])); const m = js.length; const key = ab.map((v) => Math.floor(v * 1e9 + 0.5));
+      const js = kp.filter((j) => j !== 0); const ab = js.map((j) => Math.abs(beta[j])); const m = js.length;
+      { const top = ab.reduce((x, v) => Math.max(x, v), 0); for (let i = 0; i < m; i++) if (ab[i] <= 1e-10 * top) ab[i] = 0; } // rounding noise next to the largest effect is zero, as in R
+      const key = ab.map((v) => Math.floor(v * 1e9 + 0.5));
       const ord = seq(m).sort((x, y2) => key[y2] - key[x] || x - y2); const tot = sum(ab);
       let cum = 0;
       const pareto = ord.map((o) => { cum += ab[o]; return { term: labels[js[o]], estimate: beta[js[o]], abs: ab[o], cum: tot > 0 ? cum / tot : null }; });

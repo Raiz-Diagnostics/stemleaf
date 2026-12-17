@@ -38,7 +38,7 @@ jobs:
           use-public-rspm: true
 
       - name: R packages
-        run: Rscript -e 'install.packages(c("jsonlite", "MASS"), repos = "https://packagemanager.posit.co/cran/__linux__/noble/latest")' -e 'library(jsonlite); library(MASS); cat(R.version.string, "| jsonlite", as.character(packageVersion("jsonlite")), "| MASS", as.character(packageVersion("MASS")), "\n")'
+        run: Rscript -e 'install.packages(c("jsonlite", "MASS"), repos = "https://packagemanager.posit.co/cran/__linux__/noble/latest")' -e 'library(jsonlite); library(MASS); cat(R.version.string, "| jsonlite", as.character(packageVersion("jsonlite")), "| MASS", as.character(packageVersion("MASS")), "| survival", as.character(packageVersion("survival")), "\n"); print(extSoftVersion()[c("BLAS")]); print(La_library())'
 
       - name: Install dependencies
         run: npm ci

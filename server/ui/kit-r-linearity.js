@@ -52,6 +52,9 @@
     if (rss < 1e-20 * b2) rss = 0; // an exact fit: the remainder is rounding noise
     return { beta, dinv, rss, df: n - p, p };
   }
+  // The standard error of an exact fit is rounding noise: at or below 1e-9 of the root mean square of the (weighted) responses
+  // it counts as zero, so the lowest exact degree wins (as in R).
+  function se0(se, y, w) { let q = 0; for (let i = 0; i < y.length; i++) q += w[i] * y[i] * y[i]; return se <= 1e-9 * Math.sqrt(q / y.length) ? 0 : se; }
   function evalPoly(beta, z) { let v = 0; for (let j = beta.length - 1; j >= 0; j--) v = v * z + beta[j]; return v; }
 
   const TERMS = ['Intercept', 'x', 'x^2', 'x^3'];
@@ -79,6 +82,7 @@
       betas.push(f.beta); ses.push(Math.sqrt(f.rss / f.df));
     }
     if (!betas.length) return false;
+    for (let i = 0; i < ses.length; i++) ses[i] = se0(ses[i], yb, wb);
     let best = 0; for (let i = 0; i < betas.length; i++) if (ses[i] < ses[best] * (1 - 1e-12)) best = i;
     for (let k = 0; k < Lb; k++) {
       const ln = evalPoly(betas[0], lb[k] / sb), bs = evalPoly(betas[best], lb[k] / sb);
@@ -120,7 +124,7 @@
     }
     const peDf = n - L;
     let best = 0;
-    for (let i = 0; i < fits.length; i++) if (fits[i].se_regression < fits[best].se_regression * (1 - 1e-12)) best = i;
+    for (let i = 0; i < fits.length; i++) if (se0(fits[i].se_regression, y, w) < se0(fits[best].se_regression, y, w) * (1 - 1e-12)) best = i;
     const nonlinP = [];
     fits.forEach((ft) => {
       const lofDf = ft.df - peDf, lofSs = ft.sse - peSs;
