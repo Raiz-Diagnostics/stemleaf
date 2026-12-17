@@ -1,5 +1,6 @@
-# Runs the whole verification (server/verify.mjs) on every push and pull request, once GitHub Actions is switched on
-# for the repository. The run takes about 90 minutes. Nothing here publishes or deploys.
+# Runs the whole verification (server/verify.mjs) on every push and pull request, on Ubuntu and on macOS, once GitHub
+# Actions is switched on for the repository. Each job also runs the Claude Desktop installer script and checks what it
+# wrote (scripts/check-install.mjs). A job takes 50 to 90 minutes. Nothing here publishes or deploys.
 name: verify
 
 on:
@@ -15,8 +16,13 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    name: verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: server
@@ -38,13 +44,23 @@ jobs:
           use-public-rspm: true
 
       - name: R packages
-        run: Rscript -e 'install.packages(c("jsonlite", "MASS"), repos = "https://packagemanager.posit.co/cran/__linux__/noble/latest")' -e 'library(jsonlite); library(MASS); cat(R.version.string, "| jsonlite", as.character(packageVersion("jsonlite")), "| MASS", as.character(packageVersion("MASS")), "| survival", as.character(packageVersion("survival")), "\n"); print(extSoftVersion()[c("BLAS")]); print(La_library())'
+        run: Rscript -e 'install.packages(c("jsonlite", "MASS"), repos = if (Sys.info()[["sysname"]] == "Linux") "https://packagemanager.posit.co/cran/__linux__/noble/latest" else "https://cloud.r-project.org")' -e 'library(jsonlite); library(MASS); cat(R.version.string, "| jsonlite", as.character(packageVersion("jsonlite")), "| MASS", as.character(packageVersion("MASS")), "| survival", as.character(packageVersion("survival")), "\n"); print(extSoftVersion()[c("BLAS")]); print(La_library())'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Chromium for the browser checks
         run: npx playwright-core install --with-deps chromium
+
+      # The installer a person runs for Claude Desktop (macOS and Linux): run it twice, as it says it is safe to, then check
+      # the config entry it wrote and start the server from that entry. Claude Desktop itself is not on the runner.
+      - name: Claude Desktop installer
+        working-directory: .
+        run: |
+          uname -a
+          bash scripts/install-claude-desktop.sh
+          bash scripts/install-claude-desktop.sh
+          node scripts/check-install.mjs
 
       - name: Verify
         run: npm run verify
@@ -58,6 +74,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
-          name: verify-logs
+          name: verify-logs-${{ matrix.os }}
           path: ${{ runner.temp }}/verify-logs
           if-no-files-found: ignore
