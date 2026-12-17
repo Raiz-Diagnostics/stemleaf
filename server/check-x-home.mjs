@@ -505,6 +505,8 @@ try {
     const wz = await hostPage(fyHtml, fres, { width: 900, height: 1000 });
     await waitFor(wz.hp, () => { const w = document.getElementById('app').contentWindow; return !!(w.document && w.document.querySelector('svg.sl-interactive [data-i]')); });
     const zf = wz.fr();
+    // the plot is fitted to the frame on timers up to 1.5 s after it is drawn: measure only once its size has stopped changing
+    for (let last = '', same = 0, i = 0; i < 30 && same < 5; i++) { const sp = await zf.evaluate(() => { const v = document.querySelector('svg.sl-interactive'); const r = v.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.left); }); same = sp === last ? same + 1 : 0; last = sp; await wz.hp.waitForTimeout(400); }
     const ctr = await zf.evaluate(() => { const b = [...document.querySelectorAll('svg.sl-interactive [data-i]')].map((p) => p.getBoundingClientRect()); const x0 = Math.min(...b.map((q) => q.left)), x1 = Math.max(...b.map((q) => q.right)), y0 = Math.min(...b.map((q) => q.top)), y1 = Math.max(...b.map((q) => q.bottom)); return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; });
     const off = await wz.hp.evaluate(() => { const r = document.getElementById('app').getBoundingClientRect(); return { x: r.left, y: r.top }; });
     const spread = () => zf.evaluate(() => { const b = [...document.querySelectorAll('svg.sl-interactive [data-i]')].map((p) => p.getBoundingClientRect()); return Math.round(Math.max(...b.map((q) => q.right)) - Math.min(...b.map((q) => q.left))); });
