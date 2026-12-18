@@ -65,7 +65,10 @@ try {
   const themedDoc = await callTool('fit_y_by_x', { ...args, filename: 'themed', html: true });
   const themedFile = join(dir, 'themed.html'); writeFileSync(themedFile, themedDoc.content[0].text);
   const tp = await browser.newPage({ viewport: { width: 1100, height: 900 } }); const tErr = []; tp.on('pageerror', (e) => tErr.push(e.message));
-  await tp.goto(pathToFileURL(themedFile).href); await tp.waitForSelector('.sl-report svg .sl-pt', { timeout: 20000 }); await tp.waitForTimeout(600);
+  await tp.goto(pathToFileURL(themedFile).href); await tp.waitForSelector('.sl-report svg .sl-pt', { timeout: 20000 });
+  const early = await tp.evaluate(() => ({ name: document.documentElement.getAttribute('data-sl-theme'), pt: getComputedStyle(document.querySelector('.sl-report svg .sl-pt')).fill }));
+  check('the theme is there with the first drawing, before the menu is added', early.name === 'grayscale' && early.pt === 'rgb(110, 110, 110)', JSON.stringify(early));
+  await tp.waitForFunction(() => !!document.querySelector('.sl-report > select.sl-theme-pick'), null, { timeout: 15000 }).catch(() => {});
   const t0 = await tp.evaluate(colors);
   check('a document saved from a table in Grayscale opens in Grayscale', t0.name === 'grayscale' && t0.on && t0.pt === 'rgb(110, 110, 110)' && t0.fit === 'rgb(110, 110, 110)', JSON.stringify({ name: t0.name, pt: t0.pt, fit: t0.fit }));
   check('its menu shows Grayscale', await tp.evaluate(() => (document.querySelector('select.sl-theme-pick') || {}).value) === 'grayscale');
@@ -77,7 +80,7 @@ try {
   const doc = await callTool('fit_y_by_x', { ...args, filename: 'plain', html: true });
   const file = join(dir, 'plain.html'); writeFileSync(file, doc.content[0].text);
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } }); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(pathToFileURL(file).href); await page.waitForSelector('.sl-report svg .sl-pt', { timeout: 20000 }); await page.waitForTimeout(600);
+  await page.goto(pathToFileURL(file).href); await page.waitForSelector('.sl-report svg .sl-pt', { timeout: 20000 }); await page.waitForFunction(() => !!document.querySelector('.sl-report > select.sl-theme-pick'), null, { timeout: 15000 }).catch(() => {});
   const d0 = await page.evaluate(colors);
   check('with the Default theme the report is untouched: no theme class, no theme rules', d0.name !== 'grayscale' && d0.on === false && d0.sheet === '' && d0.pt === 'rgb(47, 97, 137)', JSON.stringify({ on: d0.on, pt: d0.pt, sheet: d0.sheet.length }));
   const menu = await page.evaluate(() => { const s = document.querySelector('.sl-report > select.sl-theme-pick'); return s ? { n: s.options.length, v: s.value, label: s.getAttribute('aria-label'), names: window.StemleafKit.theme.names.join(',') } : null; });
@@ -113,7 +116,7 @@ try {
   const ccDoc = await callTool('control_chart', { dataset: ds, y: 'height', chart: 'imr', filename: 'cc', html: true });
   const ccFile = join(dir, 'cc.html'); writeFileSync(ccFile, ccDoc.content[0].text);
   const cc = await browser.newPage({ viewport: { width: 1100, height: 900 } }); const ccErr = []; cc.on('pageerror', (e) => ccErr.push(e.message));
-  await cc.goto(pathToFileURL(ccFile).href); await cc.waitForSelector('.sl-report svg .cc-ucl', { timeout: 20000, state: 'attached' }); await cc.waitForTimeout(600);
+  await cc.goto(pathToFileURL(ccFile).href); await cc.waitForSelector('.sl-report svg .cc-ucl', { timeout: 20000, state: 'attached' }); await cc.waitForFunction(() => !!document.querySelector('.sl-report > select.sl-theme-pick'), null, { timeout: 15000 }).catch(() => {});
   const lim = () => ({ ucl: getComputedStyle(document.querySelector('.sl-report svg .cc-ucl')).stroke, pt: getComputedStyle(document.querySelector('.sl-report svg .cc-pt')).fill });
   const c0 = await cc.evaluate(lim);
   await cc.evaluate(() => window.StemleafKit.theme.set('grayscale')); await cc.waitForTimeout(250); const c1 = await cc.evaluate(lim);

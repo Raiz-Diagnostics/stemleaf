@@ -38,7 +38,7 @@ which the skill explains. What the plugin provides:
 ```
 plugin/
 ├── .claude-plugin/
-│   ├── plugin.json        plugin manifest (name stemleaf, version 0.5.11)
+│   ├── plugin.json        plugin manifest (name stemleaf, version 0.5.12)
 │   └── marketplace.json   marketplace catalog, see MARKETPLACE.md
 ├── .mcp.json              the one MCP server entry (a placeholder address until you edit it)
 ├── README.md              this file

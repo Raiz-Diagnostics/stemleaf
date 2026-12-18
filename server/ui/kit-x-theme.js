@@ -161,10 +161,14 @@
 
   K.theme = { names: NAMES.slice(), labels: LABELS, get: () => current, set, css };
 
+  // The table's theme is applied as soon as a result arrives (hookRows), not when the menu is added, so a themed report
+  // does not show the default colors first. The menu is added a fixed short time after a change to the page: a pass that is
+  // already waiting is kept, so a page that keeps changing (plots being fitted, export buttons arriving) cannot put it off.
+  hookRows();
   let timer = null;
-  const schedule = (ms) => { clearTimeout(timer); timer = setTimeout(() => { try { install(); } catch (e) { if (window.console) console.error('plot theme', e); } }, ms); };
+  const schedule = (ms) => { if (timer) return; timer = setTimeout(() => { timer = null; try { install(); } catch (e) { if (window.console) console.error('plot theme', e); } }, ms); };
   function start() {
-    schedule(120);
+    hookRows(); schedule(120);
     try { new MutationObserver((muts) => { if (muts.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && !(n.classList && n.classList.contains('sl-theme-pick'))))) schedule(250); }).observe(document.body || document.documentElement, { childList: true, subtree: true }); } catch (_) { /* no observer: the first pass still runs */ }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
