@@ -60,7 +60,10 @@ check('d3 and D3 are different entries', G.lookup('d3')?.id !== G.lookup('D3')?.
 // ---------------------------------------------------------------- 2. coverage over every tile's saved document
 let harvest = null;
 try {
-  harvest = await harvestLabels({ url, resolve: true, log: (m) => console.log('  ' + m), extraPage: async (page) => { const probe = () => ({ marked: document.querySelectorAll('.gl-term').length, node: !!document.querySelector('[data-gl-node]'), has: !!(window.StemleafKit && window.StemleafKit.glossary) }); const top = await page.evaluate(probe); const kids = (await Promise.all(page.frames().slice(1).map((f) => f.evaluate(probe).catch(() => null)))).filter(Boolean); return { marked: top.marked + kids.reduce((n, k) => n + k.marked, 0), node: top.node || kids.some((k) => k.node), has: top.has, frames: kids.length, framesMarked: kids.reduce((n, k) => n + k.marked, 0), framesHave: kids.every((k) => k.has) }; } });
+  harvest = await harvestLabels({ url, resolve: true, log: (m) => console.log('  ' + m), extraPage: async (page) => { const probe = () => ({ marked: document.querySelectorAll('.gl-term').length, node: !!document.querySelector('[data-gl-node]'), has: !!(window.StemleafKit && window.StemleafKit.glossary) });
+    // the glossary marks terms a moment after the page stops changing: wait for the marks, do not look at a fixed moment
+    await page.waitForFunction(() => document.querySelectorAll('.gl-term').length > 0, null, { timeout: 3000 }).catch(() => {});
+    const top = await page.evaluate(probe); const kids = (await Promise.all(page.frames().slice(1).map((f) => f.evaluate(probe).catch(() => null)))).filter(Boolean); return { marked: top.marked + kids.reduce((n, k) => n + k.marked, 0), node: top.node || kids.some((k) => k.node), has: top.has, frames: kids.length, framesMarked: kids.reduce((n, k) => n + k.marked, 0), framesHave: kids.every((k) => k.has) }; } });
 } catch (e) { check('harvest of the tiles\' saved documents', false, e.message); }
 if (harvest) {
   const bad = harvest.docs.filter((d) => !d.ok);
@@ -80,7 +83,7 @@ if (harvest) {
   const dumpAt = process.argv.indexOf('--dump'); if (dumpAt > 0) writeFileSync(process.argv[dumpAt + 1], JSON.stringify(harvest.docs.map((d) => ({ tile: d.tile, label: d.label, items: d.items.filter((i) => !i.data).map((i) => [i.text, i.kind, i.term]) })), null, 0));
   check('coverage of distinct statistical headers is at least 95 percent', pct >= 95, `${pct.toFixed(1)} percent`);
   const marked = harvest.docs.filter((d) => d.ok && d.items.some((i) => i.term));
-  check('documents with resolvable labels get them marked in the page (underline class)', marked.every((d) => d.extra.marked > 0), `${marked.length} documents`);
+  check('documents with resolvable labels get them marked in the page (underline class)', marked.every((d) => d.extra.marked > 0), `${marked.length} documents` + (marked.some((d) => !(d.extra.marked > 0)) ? '; not marked: ' + marked.filter((d) => !(d.extra.marked > 0)).map((d) => `${d.tile} ${d.label ?? ''}`.trim()).join(', ') : ''));
   const wb = harvest.docs.filter((d) => d.tile === 'workbench' && d.ok);
   check('workbench: its frames carry the glossary and mark terms inside them', wb.length > 0 && wb.every((d) => d.extra.frames > 0 && d.extra.framesHave && d.extra.framesMarked > 0), wb.map((d) => `${d.extra.frames} frames, ${d.extra.framesMarked} terms marked`).join('; '));
   const withNode = harvest.docs.filter((d) => d.ok && d.extra.marked > 0 && !d.extra.node);
