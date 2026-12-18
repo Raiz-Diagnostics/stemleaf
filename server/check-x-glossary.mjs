@@ -116,6 +116,8 @@ else {
       return { ctx, page };
     };
     const tipState = (page) => page.evaluate(() => { const t = document.getElementById('gl-tip'); if (!t || t.hidden) return null; const b = t.getBoundingClientRect(); return { text: t.textContent, left: b.left, top: b.top, right: b.right, bottom: b.bottom, vw: document.documentElement.clientWidth, vh: document.documentElement.clientHeight, ask: !!t.querySelector('.gl-ask') }; });
+    // wait for the tooltip to be open (or closed), up to a limit, instead of looking a fixed moment after the action
+    const tipIs = (pg, shown, ms = 5000) => pg.waitForFunction((want) => { const t = document.getElementById('gl-tip'); return (!!t && !t.hidden) === want; }, shown, { timeout: ms }).catch(() => {});
     const { ctx, page } = await open({ viewport: { width: 1100, height: 800 } });
     const style = await page.evaluate(() => { const el = document.querySelector('th.gl-term'); return el ? getComputedStyle(el).textDecorationLine + ' ' + getComputedStyle(el).textDecorationStyle : ''; });
     check('a matching header cell is marked with a dotted underline', /underline dotted/.test(style), style);
@@ -125,28 +127,28 @@ else {
     await target.scrollIntoViewIfNeeded(); await target.hover();
     await page.waitForTimeout(350);
     check('passing over a term does not open the tooltip at once', (await tipState(page)) === null);
-    await page.waitForTimeout(900);
+    await tipIs(page, true);
     let st = await tipState(page);
     check('hover opens the tooltip with the definition', !!st && /squared deviations/.test(st.text), st ? st.text.slice(0, 60) : 'no tooltip');
     check('the tooltip stays inside the frame', !!st && st.left >= 0 && st.top >= 0 && st.right <= st.vw && st.bottom <= st.vh, st ? `${Math.round(st.left)},${Math.round(st.top)} to ${Math.round(st.right)},${Math.round(st.bottom)} of ${st.vw}x${st.vh}` : '');
     check('standalone frame (no host) offers no Ask Claude link', !!st && !st.ask);
     if (shotPath) { await page.screenshot({ path: shotPath }); console.log(`NOTE  screenshot written to ${shotPath}`); }
-    await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+    await page.keyboard.press('Escape'); await tipIs(page, false);
     check('Escape closes the tooltip', (await tipState(page)) === null);
     await page.mouse.move(5, 5); await page.waitForTimeout(400);
     await page.keyboard.press('Tab'); // focus opens a tip only when the keyboard moved it
     await page.evaluate(() => { const el = [...document.querySelectorAll('th.gl-term')].filter((x) => x.offsetParent !== null).find((x) => /^Std Error$/.test(x.textContent.trim())) || [...document.querySelectorAll('th.gl-term')].find((x) => x.offsetParent !== null); el.focus(); });
-    await page.waitForTimeout(100); st = await tipState(page);
+    await tipIs(page, true); st = await tipState(page);
     check('keyboard focus opens the tooltip', !!st && st.text.length > 20, st ? st.text.slice(0, 50) : 'no tooltip');
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await tipIs(page, false);
     // Ask Claude: fake a host the way the tiles' chat bridge sees one
     await page.evaluate(() => { window.__sent = null; window.StemleafKit.chat._ctx = { standalone: false, app: { sendMessage: async (m) => { window.__sent = m; return {}; }, updateModelContext: async () => ({}) } }; });
     await page.mouse.move(5, 5); await page.waitForTimeout(400);
-    const t2 = page.locator('th.gl-term:visible', { hasText: /^Sum of Squares$/ }).first(); await t2.click(); await page.waitForTimeout(150);
+    const t2 = page.locator('th.gl-term:visible', { hasText: /^Sum of Squares$/ }).first(); await t2.click(); await page.waitForFunction(() => { const t = document.getElementById('gl-tip'); return !!t && !t.hidden && !!t.querySelector('.gl-ask'); }, null, { timeout: 5000 }).catch(() => {});
     st = await tipState(page);
     check('with a host the tooltip offers Ask Claude', !!st && st.ask);
     if (st && st.ask) {
-      await page.locator('.gl-tip .gl-ask').click(); await page.waitForTimeout(200);
+      await page.locator('.gl-tip .gl-ask').click(); await page.waitForFunction(() => !!(window.__sent && window.__sent.content), null, { timeout: 5000 }).catch(() => {});
       const sent = await page.evaluate(() => window.__sent && window.__sent.content && window.__sent.content[0] && window.__sent.content[0].text);
       check('Ask Claude sends a question naming the tile, the term and the value', !!sent && /y by x/.test(sent) && /Sum of Squares/.test(sent) && /value shown is [0-9.<]/.test(sent), (sent || '').slice(0, 140));
     }
@@ -154,11 +156,11 @@ else {
     await ctx.close();
     // touch: a tap opens it, a tap elsewhere closes it, and it fits a phone-width frame
     const touch = await open({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
-    const tt = touch.page.locator('th.gl-term:visible', { hasText: /^Sum of Squares$/ }).first(); await tt.scrollIntoViewIfNeeded(); await tt.tap(); await touch.page.waitForTimeout(150);
+    const tt = touch.page.locator('th.gl-term:visible', { hasText: /^Sum of Squares$/ }).first(); await tt.scrollIntoViewIfNeeded(); await tt.tap(); await tipIs(touch.page, true);
     st = await tipState(touch.page);
     check('a tap opens the tooltip on a touch device', !!st && /squared deviations/.test(st.text));
     check('the tooltip fits a 390 px wide frame', !!st && st.left >= 0 && st.right <= st.vw, st ? `${Math.round(st.left)} to ${Math.round(st.right)} of ${st.vw}` : '');
-    await touch.page.touchscreen.tap(8, 8); await touch.page.waitForTimeout(150);
+    await touch.page.touchscreen.tap(8, 8); await tipIs(touch.page, false);
     check('a tap elsewhere closes it', (await tipState(touch.page)) === null);
     await touch.ctx.close();
     // the outline node listing
